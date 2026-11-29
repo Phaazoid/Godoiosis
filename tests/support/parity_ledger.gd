@@ -502,6 +502,10 @@ static func weathers() -> Dictionary:
 	var blizzard := gap("#117", "the AI does not foresee the water a blizzard freezes at the round's end (#1660) nor price its chill, as it is blind to rain's soak; the air it moves is priced through the damage it moves")
 	# A weather whose only rule is the air it moves (#1324): the AI reads that through the resolve.
 	var air := never("its only rule moves the air, which the AI prices through the damage it moves (Atmosphere.effective)")
+	# A sky that is a source (#1660, SubstanceMap.weathers): the AI's candidates ask the one fizzle
+	# predicate, which reads the board's weather, so a carving the sky feeds is a candidate anywhere. The
+	# rains and snows above are sources too; their rows say what the AI is still blind to.
+	var source := covered(TACTICS, "CellSubstances.fizzle_reason")
 	return {
 		"name": "weathers (Weather.Kind)",
 		"members": members,
@@ -524,9 +528,9 @@ static func weathers() -> Dictionary:
 			K.DUST: {"ai": inert()},
 			K.SANDSTORM: {"ai": inert()},
 			K.DUST_WALL: {"ai": inert()},
-			K.LIGHT_ASHFALL: {"ai": inert()},
-			K.ASHFALL: {"ai": inert()},
-			K.ASH_STORM: {"ai": inert()},
+			K.LIGHT_ASHFALL: {"ai": source},
+			K.ASHFALL: {"ai": source},
+			K.ASH_STORM: {"ai": source},
 		},
 	}
 

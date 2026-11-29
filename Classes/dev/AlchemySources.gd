@@ -1,8 +1,8 @@
 extends VBoxContainer
 class_name AlchemySources
 
-# THE ALCHEMY PAGE'S SOURCES TAB (#1532, AlchemyTool hosts it): SubstanceMap's four tables -- what each
-# tile state, gas, unit state and kind of materia vein (#696) is MADE of, which is what a carving cast
+# THE ALCHEMY PAGE'S SOURCES TAB (#1532, AlchemyTool hosts it): SubstanceMap's five tables -- what each
+# tile state, gas, unit state, kind of materia vein (#696) and weather (#1660) is MADE of, which is what a carving cast
 # beside one can draw on (CellSubstances). A GROUND is not here (#1315): what a tile is made of is its own made_of column,
 # edited per tile on the Tiles page (ObjectTool), which borrows this page's parser and readout.
 #
@@ -98,6 +98,8 @@ static func groups() -> Array[Dictionary]:
 			[Elemental.State.NONE], func(k: int) -> String: return Elemental.state_display_name(k as Elemental.State))},
 		{"title": "Veins", "table": &"veins", "members": _members(Vein.Kind.values(),
 			[Vein.Kind.NONE], func(k: int) -> String: return Vein.display_name(k as Vein.Kind))},
+		{"title": "Weathers", "table": &"weathers", "members": _members(Weather.Kind.values(),
+			[Weather.Kind.CLEAR], func(k: int) -> String: return Weather.display_name(k as Weather.Kind))},
 	]
 
 

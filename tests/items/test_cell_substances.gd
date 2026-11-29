@@ -484,3 +484,41 @@ func test_a_vein_with_an_empty_row_adds_nothing() -> void:
 func test_a_vein_answers_a_fizzle() -> void:
 	assert_str(_fizzle("Focus(F2) + Push(F2)", _board({}), null, _vein_map())).is_not_empty()
 	assert_str(_fizzle("Focus(F2) + Push(F2)", _vein_board(NEXT_DOOR, Vein.Kind.FIRE), null, _vein_map())).is_empty()
+
+
+# --- the sky (#1660) -------------------------------------------------------------------------
+
+# What a weather is made of is its SubstanceMap row, the fixture's own here: a vein's shape, but the
+# source is the board's weather, so it is present wherever the caster stands.
+func _sky_map() -> SubstanceMap:
+	var map := _map()
+	map.weathers = {
+		Weather.Kind.RAIN: PackedStringArray(["water"]),
+		Weather.Kind.FOG: PackedStringArray(),
+	}
+	return map
+
+
+func _under(weather: Weather.Kind) -> _SubstanceBoard:
+	var board := _board({})
+	board.weather = weather
+	return board
+
+
+func test_the_sky_makes_its_row_present_in_plenty_with_nothing_around() -> void:
+	assert_bool(_supply(_under(Weather.Kind.CLEAR), null, _sky_map()).has("water")).override_failure_message(
+			"fixture: water must not be present on a bare board under a clear sky").is_false()
+	assert_int(_supply(_under(Weather.Kind.RAIN), null, _sky_map()).get("water", 0)).is_equal(CellSubstances.PLENTY)
+
+
+# An empty row (FOG here) and a weather with no row at all (SNOW here) both hold nothing.
+func test_a_weather_with_an_empty_row_or_none_adds_nothing() -> void:
+	var bare := _supply(_under(Weather.Kind.CLEAR), null, _sky_map())
+	assert_array(_supply(_under(Weather.Kind.FOG), null, _sky_map()).keys()).contains_exactly_in_any_order(bare.keys())
+	assert_array(_supply(_under(Weather.Kind.SNOW), null, _sky_map()).keys()).contains_exactly_in_any_order(bare.keys())
+
+
+# The sky is a real source, not the air: it supplies any amount a recipe writes (dev, 2026-11-29).
+func test_the_sky_answers_a_fizzle_for_any_amount() -> void:
+	assert_str(_fizzle("Focus(3W2) + Push(3W2)", _under(Weather.Kind.CLEAR), null, _sky_map())).contains("source of water")
+	assert_str(_fizzle("Focus(3W2) + Push(3W2)", _under(Weather.Kind.RAIN), null, _sky_map())).is_empty()

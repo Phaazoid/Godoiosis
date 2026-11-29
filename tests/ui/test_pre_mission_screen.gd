@@ -653,6 +653,27 @@ func test_the_conditions_show_the_boards_weather_and_its_air() -> void:
 			+ "\n\n" + Glossary.short(Glossary.Term.ATMOSPHERE)))
 
 
+# The first line under the weather is what the sky is a source of (#1660), read off its SubstanceMap
+# row. The row here is the case's own, on a copy of the real map, so no authored row is read.
+func test_the_conditions_lead_with_what_the_sky_is_a_source_of() -> void:
+	var authored := SubstanceMap.authored()
+	var map := authored.duplicate(true) as SubstanceMap
+	var water := SubstanceMap.of_element(Elemental.Element.WATER)
+	map.weathers = { Weather.Kind.FOG: PackedStringArray([water]), Weather.Kind.RAIN: PackedStringArray() }
+	SubstanceMap._authored = map
+	var line := PreMissionScreen.source_line(Weather.Kind.FOG)
+	var does := PreMissionScreen.what_the_weather_does(Weather.Kind.FOG)
+	var empty_row := PreMissionScreen.source_line(Weather.Kind.RAIN)
+	var no_row := PreMissionScreen.source_line(Weather.Kind.SNOW)
+	SubstanceMap._authored = authored
+
+	assert_str(line).contains(SubstanceCatalog.name_of(water).to_lower())
+	assert_str(line).contains(Weather.display_name(Weather.Kind.FOG).to_lower())
+	assert_array(does).override_failure_message("the source line is not the first thing the weather says").is_not_empty()
+	assert_str(does[0]).is_equal(line)
+	assert_str(empty_row).override_failure_message("an empty row still claimed a source").is_empty()
+	assert_str(no_row).override_failure_message("a weather with no row claimed a source").is_empty()
+
 # Under the weather sits what it does (#1660): its soak, and what it strikes the ground with, one line
 # per reaction. Which weather says most is authored, so it is found off the files; the box still ends
 # on screen with it, the stash below giving up the height.

@@ -131,9 +131,11 @@ func test_a_gas_declared_inert_has_no_rules() -> void:
 	_assert_inert_has_no_rules(Ledger.gases(), func(kind: Variant) -> bool: return GasRules.for_kind(kind) != null)
 
 
+# A sky that is a source of something (#1660) is a rule too, though it has no WeatherRules file.
 func test_a_weather_declared_inert_has_no_rules() -> void:
 	_assert_inert_has_no_rules(Ledger.weathers(),
-		func(kind: Variant) -> bool: return WeatherRules.for_kind(kind) != null)
+		func(kind: Variant) -> bool:
+			return WeatherRules.for_kind(kind) != null or not SubstanceMap.authored().of_weather(kind).is_empty())
 
 
 # A wind declared inert has no rules (#1660, the gas and weather twin): the wind has been a rule since

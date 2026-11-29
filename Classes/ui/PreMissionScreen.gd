@@ -568,10 +568,14 @@ func _refresh_conditions() -> void:
 	_air_box.tooltip_text = UiText.wrap(tip)
 
 
-# What a weather does, for the conditions box (#1660): the soak it gives a unit at the end of its turn,
-# then what it strikes the ground with and from when, one line per reaction that strike fires.
+# What a weather does, for the conditions box (#1660): what the sky is a source of, the soak it gives a
+# unit at the end of its turn, then what it strikes the ground with and from when, one line per
+# reaction that strike fires.
 static func what_the_weather_does(kind: Weather.Kind) -> Array[String]:
 	var lines: Array[String] = []
+	var source := source_line(kind)
+	if source != "":
+		lines.append(source)
 	var rules := WeatherRules.for_kind(kind)
 	if rules == null:
 		return lines
@@ -585,6 +589,16 @@ static func what_the_weather_does(kind: Weather.Kind) -> Array[String]:
 			lines.append("   " + line)
 	return lines
 
+
+# What the sky supplies every carving under it (SubstanceMap.weathers, #1660), or "" for a weather
+# whose row is empty.
+static func source_line(kind: Weather.Kind) -> String:
+	var names: Array[String] = []
+	for id: String in SubstanceMap.authored().of_weather(kind):
+		names.append(SubstanceCatalog.name_of(id).to_lower())
+	if names.is_empty():
+		return ""
+	return "The %s is a source of %s for a carving." % [Weather.display_name(kind).to_lower(), " and ".join(names)]
 
 # A rules line per Label, small and wrapping, in place of whatever the box held.
 func _fill_lines(box: VBoxContainer, lines: Array[String]) -> void:

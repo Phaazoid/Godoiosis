@@ -39,3 +39,24 @@ veins = Dictionary[int, PackedStringArray]({
 6: PackedStringArray(),
 7: PackedStringArray("lightning")
 })
+weathers = Dictionary[int, PackedStringArray]({
+1: PackedStringArray("water"),
+2: PackedStringArray("water"),
+3: PackedStringArray("water"),
+4: PackedStringArray("water"),
+5: PackedStringArray("ice"),
+6: PackedStringArray("ice"),
+7: PackedStringArray("ice"),
+8: PackedStringArray(),
+9: PackedStringArray(),
+10: PackedStringArray(),
+11: PackedStringArray(),
+12: PackedStringArray(),
+13: PackedStringArray(),
+14: PackedStringArray(),
+15: PackedStringArray(),
+16: PackedStringArray(),
+17: PackedStringArray("ash"),
+18: PackedStringArray("ash"),
+19: PackedStringArray("ash")
+})

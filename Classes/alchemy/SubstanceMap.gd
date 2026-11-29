@@ -7,8 +7,10 @@ class_name SubstanceMap
 #   ELEMENTS, CARRIED_AS_TOO   code. What a hit of each element IS, read backwards to say what a
 #                              carving hits as. The element vocabulary, not a source.
 #   tile_states, gases,        AUTHORED (#1532), in Resources/SubstanceMap.tres. What each tile state,
-#   unit_states, veins         gas, unit state and materia vein (#696) holds: what a carving beside it
-#                              can draw on (CellSubstances). A row may name several substances
+#   unit_states, veins,        gas, unit state and materia vein (#696) holds: what a carving beside it
+#   weathers                   can draw on (CellSubstances). A weather's row (#1660) is what the SKY is
+#                              made of, present for every cast on the board; WeatherRules.ground, what
+#                              it strikes the ground with, is a declared second reading. A row may name several substances
 #                              (Burning is flame and heat, #1535); an empty row holds nothing (an
 #                              entrenchment, an alkahest vein).
 #
@@ -42,6 +44,7 @@ const CARRIED_AS_TOO: Dictionary[String, Elemental.Element] = {
 @export var gases: Dictionary[Gas.Kind, PackedStringArray] = {}
 @export var unit_states: Dictionary[Elemental.State, PackedStringArray] = {}
 @export var veins: Dictionary[Vein.Kind, PackedStringArray] = {}
+@export var weathers: Dictionary[Weather.Kind, PackedStringArray] = {}
 
 # The authored map, held so a reader per cell pays no path lookup. The dev tools edit and save this
 # same object (DevWidgets.save_over writes through to the owner of the path), so a live edit reaches
@@ -76,6 +79,10 @@ func of_state(state: Elemental.State) -> Array[String]:
 
 func of_vein(kind: Vein.Kind) -> Array[String]:
 	return _ids(veins.get(kind, PackedStringArray()))
+
+
+func of_weather(kind: Weather.Kind) -> Array[String]:
+	return _ids(weathers.get(kind, PackedStringArray()))
 
 
 static func of_element(element: Elemental.Element) -> String:
