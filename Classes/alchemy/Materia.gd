@@ -121,6 +121,12 @@ static func empowered_at(cell: Vector2i, board: BoardContext) -> Array[Elemental
 # cell within REACH of one of them -> the asked elements it offers, in `elements`' order. empowered_at
 # turned around, so a marked source is exactly one that would empower a stand in `cells`. A source
 # need not be standable itself: a river is drawn on from its bank.
+# The cells a cast made from `origin` can draw on: its own and every one within REACH. What the aim's
+# reach brackets mark (#1319), off the call the source search makes.
+static func reach_cells(origin: Vector2i) -> Array[Vector2i]:
+	return GridUtils.cells_within_manhattan_range(origin, REACH)
+
+
 static func sources_near(cells: Array[Vector2i], elements: Array[Elemental.Element],
 		board: BoardContext) -> Dictionary[Vector2i, Array]:
 	var found: Dictionary[Vector2i, Array] = {}
@@ -128,7 +134,7 @@ static func sources_near(cells: Array[Vector2i], elements: Array[Elemental.Eleme
 		return found
 	var seen: Dictionary[Vector2i, bool] = {}
 	for cell: Vector2i in cells:
-		for near: Vector2i in GridUtils.cells_within_manhattan_range(cell, REACH):
+		for near: Vector2i in reach_cells(cell):
 			if seen.has(near):
 				continue
 			seen[near] = true

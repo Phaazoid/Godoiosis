@@ -44,6 +44,7 @@ enum Layer {
 	TETHER_GLOW,
 	QUEUED_FOOTPRINT, QUEUED_STRIKES, QUEUED_STRIKES_FOCUS, QUEUED_BADGES,
 	SOURCE_EDGE,
+	SOURCE_REACH,
 }
 enum Kind { FILL, BRACKET, SPRITE, BILLBOARD, LINE }
 
@@ -217,6 +218,11 @@ const LAYERS: Dictionary[Layer, Dictionary] = {
 	# its own tint (ElementPalette), so the layer colour is WHITE.
 	Layer.SOURCE_EDGE: {"color": Color.WHITE, "sort": 13, "lift_sort": 5.5,
 		"beam": "source", "kind": Kind.LINE},
+	# ...and the REACH those sources must lie in (#1319, the dev's D4): the hover cursor's bracket on the
+	# cast's cell and each cell in Materia.REACH of it. `"shrink"` draws it a size inside the cell
+	# (SourceReach2D.REACH_BRACKET_INSET), so it never shares a plane with the cursor's own bracket.
+	# The element's colour and the flash arrive as the layer's modulate, so the authored colour is WHITE.
+	Layer.SOURCE_REACH: {"color": Color.WHITE, "sort": 2, "kind": Kind.BRACKET, "shrink": true},
 	# WHO CAN REACH THE CELL YOU ARE HOVERING (#1069) -- one mark per enemy whose field covers your
 	# candidate destination, running enemy -> that cell, drawn ONLY while you are choosing a move.
 	#
@@ -1531,7 +1537,11 @@ func _marker_transform(spec: Dictionary, cell: Vector3i, heights: BoardHeights) 
 	if spec["kind"] == Kind.BRACKET:
 		var centre := BoardSpace.cell_center(cell)
 		centre.y = BoardSpace.surface_y(cell.y) - selector_half_height() - drop
-		return Transform3D(Basis.IDENTITY, centre)
+		var basis := Basis.IDENTITY
+		if spec.get("shrink", false):
+			var share := 1.0 - 2.0 * SourceReach2D.REACH_BRACKET_INSET
+			basis = basis.scaled(Vector3(share, 1.0, share))
+		return Transform3D(basis, centre)
 	var surface := BoardSpace.lie_on(cell, _corners_under(cell, heights))
 	return Transform3D(surface.basis, surface.origin + Vector3.UP * (_lift_of(spec) - drop))
 

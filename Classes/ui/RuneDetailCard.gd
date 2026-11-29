@@ -494,7 +494,7 @@ static func cost_bars(carving: TransmutationData, wielder: Unit) -> Control:
 	for element: Elemental.Element in carving.distinct_elements():
 		var row: AuraRing.Row = rows.get(element)
 		if row == null:
-			push_error("RuneDetailCard: %s asks for an element the aura wheel has no row for" % carving.shown_name())
+			push_error("RuneDetailCard: %s asks for an element the aura wheel has no row for" % carving.display_name)
 			continue
 		for k in range(row.wanted):
 			bars.add_child(_cost_bar(element, AuraLine.tick_state(row, k)))

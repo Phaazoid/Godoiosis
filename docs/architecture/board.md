@@ -126,3 +126,16 @@ Moved verbatim out of [`CLAUDE.md`](../../CLAUDE.md) on 2026-10-20, when that fi
   - its glow, the focus edge's `outline_intensity`;
   - its colours, `ElementPalette`'s rows, whose writes repaint the outline.
 - **The Play API's `legal_targets` carries `sources`**, asked through the same door ([play-api.md](../play-api.md)).
+
+### The reach brackets ([#1319](https://github.com/Phaazoid/Godoiosis/issues/1319) slice 3, 2026-11-29)
+
+**While that outline is up, corner brackets mark the cell the cast is made from and every cell in `Materia.REACH` of it, in the colour of the element the carving draws on, and they flash.** This is the dev's D4 (2026-11-09), re-confirmed from a mock on 2026-11-29: all five brackets wear the one colour. The brackets say WHERE a source counts; the outline says where the sources are. Neither repeats the other, which is why the dev turned down the reading that coloured only the cells that are sources.
+
+- **Which cells: `Materia.reach_cells(origin)`**, one line over `GridUtils.cells_within_manhattan_range(origin, REACH)`. `sources_near` calls it too, so the brackets and the source search share one call. `game` keeps the cells the board has (`BoardContext.has_ground`).
+- **Which origin: `unit.get_projected_destination()`**, the aim's own `reach_origin`, so the brackets follow a queued move. The outline deliberately walks from `unit.movement.cell`; these two answer different questions.
+- **Which colour: `OverlayManager.reach_element`**, the first of `empowering_elements()` by the wheel, the outline's own tie-break. So they show exactly when the outline does: a weapon attack, or a carving with nothing to draw on, shows none.
+- **The store** is `OverlayManager.source_reach` with `source_reach_element` and `source_reach_version`, cleared beside the outline in `clear_selection_overlays`. `tests/runes/test_source_reach.gd` drives the real ring; its leaving-clears case was falsified against that clear.
+- **The flash is AimFlash2D's arrangement.** `SourceReach2D` draws the flat view and holds the clock and the pure rule (`level(t)`); `OverlayMirror._source_reach` copies `level_now()` onto the 3D layer's modulate every frame and keeps no clock, so the two views cannot drift and a modal freezes both. Photosensitivity holds them still at full brightness (`AimFlash2D.motion_allowed`, the one read of that setting for a board flash).
+- **The 3D layer is `BoardOverlays.Layer.SOURCE_REACH`, a BRACKET**, the hover cursor's shape. Its `"shrink"` key scales it inside the cell by `REACH_BRACKET_INSET`, so it never shares a plane with the cursor's own bracket on the same cell.
+- **Knobs** (Game tab, Aiming): the flash period, the dimmest point, and the inset. The inset re-places a standing reach through `restyle_source_reach`; the two flash values are read live.
+- **Known weak spots, accepted by the dev from real-game shots:** the default dimmest point nearly vanishes; Earth's tan is faint on sand, most of all in the flat view; tall grass hides the brackets, as it hides the cursor.

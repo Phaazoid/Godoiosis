@@ -2126,6 +2126,47 @@ func test_the_source_outline_reaches_the_diorama_in_each_elements_colour() -> vo
 			"the stroke outlived its aim in the diorama").is_equal(0)
 
 
+# The aim's reach brackets (#1319) reach the diorama as the store's cells on their own bracket layer, in
+# the element's colour at the flat view's level: no clock on this side. The store is written directly
+# here because it is this wire's input; tests/runes/test_source_reach.gd drives the aim that writes it.
+func test_the_reach_brackets_reach_the_diorama_at_the_flat_views_level() -> void:
+	var was_period := SourceReach2D.REACH_FLASH_PERIOD
+	var was_low := SourceReach2D.REACH_FLASH_LOW
+	var was_still := PlayerSettings.is_on(PlayerSettings.Setting.PHOTOSENSITIVITY)
+	SourceReach2D.REACH_FLASH_PERIOD = 2.0
+	SourceReach2D.REACH_FLASH_LOW = 0.25
+	PlayerSettings.set_on(PlayerSettings.Setting.PHOTOSENSITIVITY, false)
+	var cells: Array[Vector2i] = [Vector2i(2, 2), Vector2i(2, 1), Vector2i(3, 2)]
+	_om().show_source_reach(cells, Elemental.Element.FIRE)
+	await _settle()
+
+	assert_int(_overlays.cells_of(BoardOverlays.Layer.SOURCE_REACH).size()).override_failure_message(
+			"the reach's cells never reached the diorama").is_equal(cells.size())
+	var flat: SourceReach2D = _om().get_node("SourceReach2D")
+	var tint := ElementPalette.color_for_element(Elemental.Element.FIRE)
+
+	flat.clock = 0.0
+	_mirror._process(0.0)
+	var bright: Color = _overlays.layer_modulate(BoardOverlays.Layer.SOURCE_REACH)
+	flat.clock = 1.0
+	_mirror._process(0.0)
+	var dim: Color = _overlays.layer_modulate(BoardOverlays.Layer.SOURCE_REACH)
+
+	PlayerSettings.set_on(PlayerSettings.Setting.PHOTOSENSITIVITY, was_still)
+	SourceReach2D.REACH_FLASH_PERIOD = was_period
+	SourceReach2D.REACH_FLASH_LOW = was_low
+	assert_that(Color(bright, 1.0)).override_failure_message("the brackets wore %s, not fire's" % bright) \
+		.is_equal(Color(tint, 1.0))
+	assert_float(bright.a).is_equal_approx(tint.a, 0.001)
+	assert_float(dim.a).override_failure_message("the diorama did not follow the flat view's dim") \
+		.is_equal_approx(tint.a * 0.25, 0.001)
+
+	_om().clear_source_reach()
+	await _settle()
+	assert_int(_overlays.cells_of(BoardOverlays.Layer.SOURCE_REACH).size()).override_failure_message(
+			"the brackets outlived their aim in the diorama").is_equal(0)
+
+
 # The REACH lines (#1069, slice 1's channel re-pointed) reach the diorama -- lifted through the
 # same trace_point the focus stroke above is, and taken down with the gesture that drew them.
 func test_reach_lines_reach_the_diorama_and_leave_with_the_gesture() -> void:
