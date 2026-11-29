@@ -5,7 +5,9 @@ class_name SentryArchetype
 # 2026-10-21): every destination is clamped to zone∪post, and it fights anyone it can attack this turn
 # from there, wherever that enemy stands. With nobody in reach it pursues an intruder inside the zone;
 # with nobody there either it walks back to its post (the leader's scenario spawn cell), and at the post
-# it attacks whatever is in reach. Re-derived fresh each turn: no engaged/returning state is stored.
+# it attacks whatever is in reach. With nobody to engage it also steps off ground that burns or scalds
+# a member (#1656), inside the zone; Hold, and a Sentry with no zone, never do (dev, 2026-11-29).
+# Re-derived fresh each turn: no engaged/returning state is stored.
 static func take_squad_turn(squad: Squad, board: BoardContext, squad_manager: SquadManager) -> void:
 	var leader := squad.get_leader()
 	if squad.home_cell == Squad.NO_HOME:
@@ -28,11 +30,15 @@ static func take_squad_turn(squad: Squad, board: BoardContext, squad_manager: Sq
 		AITactics.engage(squad, target, board, squad_manager, allowed)
 		return
 
-	if leader.movement.cell != squad.home_cell:
+	# Off the post, or on ground that hurts (#1656): the walk to the safe cell nearest the post, and
+	# that is the whole turn. In harm with nowhere safe to go, it stays and fights below.
+	var harmed := AITactics.stands_in_harm(squad, board)
+	if leader.movement.cell != squad.home_cell or harmed:
 		var destination := AITactics.closest_reachable_cell_to(leader, squad.home_cell, board, allowed)
-		if destination != leader.movement.cell:
-			AITactics.group_move(squad, destination, board, squad_manager, allowed)
-		return
+		var stepped := (destination != leader.movement.cell or harmed) \
+				and AITactics.step_clear(squad, destination, board, squad_manager, allowed)
+		if stepped or not harmed:
+			return
 
 	# AT THE POST with nobody to engage: whatever a member can hit from where it stands (a longer attack
 	# than the one the fork reads included), then the fallback verbs -- a drill digs in, a chainsword

@@ -1497,11 +1497,7 @@ static func seek_positions(squad: Squad, default_destination: Vector2i, board: B
 	var live := {}
 	for member in squad.get_members():
 		live[member] = member.movement.cell
-	var watches := _hostile_watches(leader.get_faction(), board)
-	var drift: Dictionary = _round_gas(board) \
-			if _leads_squadmates(leader) and AIProfiles.of(leader).avoids_hazards else {}
-	for member in squad.get_members():
-		out.hazards[member] = _hazards_of(member, board, watches, drift)
+	out.hazards = hazards_by_member(squad, board)
 	var wins: Array[BaseAction] = []
 	var stakes := _stakes_for(null, board, null)
 	var threat: Array = []   # the ThreatField the dry fall-back reads, built the first time it is asked
@@ -1674,10 +1670,7 @@ static func _hazards_of(unit: Unit, board: BoardContext, watches: Array[Watch], 
 # sees as a red tether (SplitForecast.round_leavers, #1430), avoided before it happens (#1514).
 static func _is_hazard(unit: Unit, cell: Vector2i, board: BoardContext, watches: Array[Watch],
 		drift: Dictionary = {}) -> bool:
-	if board.terrain_states != null \
-			and RulesService.occupant_damage_for(unit.state, board.terrain_states.states_at(cell)) > 0:
-		return true
-	if board.gas != null and RulesService.gas_damage_at(unit.state, board.gas.packed_at(cell)) > 0:
+	if _hurts_to_stand(unit, cell, board):
 		return true
 	if not drift.is_empty() and _leads_squadmates(unit) \
 			and SquadCohesion.reach_in(unit.state, int(drift.get(cell, 0))) < SquadCohesion.reach_at(unit.state, cell, board):
@@ -1688,6 +1681,68 @@ static func _is_hazard(unit: Unit, cell: Vector2i, board: BoardContext, watches:
 		if PlanResolver.watch_fires_at(watch, unit, cell, {}):
 			return true
 	return false
+
+
+# The damage half of _is_hazard: what the end of the turn charges whoever stands on `cell` -- the
+# ground's burn, or the gas's scald (#1331).
+static func _hurts_to_stand(unit: Unit, cell: Vector2i, board: BoardContext) -> bool:
+	if board.terrain_states != null \
+			and RulesService.occupant_damage_for(unit.state, board.terrain_states.states_at(cell)) > 0:
+		return true
+	return board.gas != null and RulesService.gas_damage_at(unit.state, board.gas.packed_at(cell)) > 0
+
+
+# Is a member that avoids hazards standing where the turn's end will hurt it (#1656)? Burn and scald
+# only: a unit standing still trips no watch.
+static func stands_in_harm(squad: Squad, board: BoardContext) -> bool:
+	for member in squad.get_members():
+		if _in_harm(member, board):
+			return true
+	return false
+
+
+static func _in_harm(member: Unit, board: BoardContext) -> bool:
+	return member.is_active() and AIProfiles.of(member).avoids_hazards \
+			and _hurts_to_stand(member, member.movement.cell, board)
+
+
+# Unit -> the cells it avoids ending on (_hazards_of), for every member: what the seek and the
+# solver both read.
+static func hazards_by_member(squad: Squad, board: BoardContext) -> Dictionary:
+	var leader := squad.get_leader()
+	var watches := _hostile_watches(leader.get_faction(), board)
+	var drift: Dictionary = _round_gas(board) \
+			if _leads_squadmates(leader) and AIProfiles.of(leader).avoids_hazards else {}
+	var out := {}
+	for member in squad.get_members():
+		out[member] = _hazards_of(member, board, watches, drift)
+	return out
+
+
+# A walk with no fight in it -- a Sentry stepping off harm, or going home (#1656): the group move
+# with every member's hazards. A leader that stays moves only pinned members (GroupMoveSolver.plan),
+# so each member in harm is pinned to its first safe follow cell. True when a move was queued.
+static func step_clear(squad: Squad, destination: Vector2i, board: BoardContext, squad_manager: SquadManager,
+		allowed = null) -> bool:
+	var leader := squad.get_leader()
+	var hazards := hazards_by_member(squad, board)
+	var pins := {}
+	if destination == leader.movement.cell:
+		var placed := {}
+		for member in squad.get_members():
+			placed[member] = member.movement.cell
+		for member in squad.get_members():
+			if member == leader or not _in_harm(member, board):
+				continue
+			var avoided: Dictionary = hazards[member]
+			var cells := _member_cells(squad, member, destination, board, allowed, placed, avoided)
+			if cells.is_empty() or avoided.has(cells[0][0]):
+				continue   # safe ground is searched first: there is none
+			pins[member] = cells[0][0]
+			placed[member] = cells[0][0]
+		if pins.is_empty():
+			return false
+	return group_move(squad, destination, board, squad_manager, allowed, pins, hazards)
 
 
 # The gas the round tick will leave (GasField.next_round: spill, fade and what spreading fire gives

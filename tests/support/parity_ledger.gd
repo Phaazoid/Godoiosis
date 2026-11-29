@@ -63,7 +63,7 @@ static func gap(issue: String, note: String) -> Dictionary:
 static func action_type(type: BaseAction.ActionType) -> Dictionary:
 	return {"stance": Stance.ACTION_TYPE, "type": type}
 
-# Tile-state AI stances, checked against RulesService.occupant_damage_for -- what _is_hazard reads.
+# Tile-state AI stances, checked against RulesService.occupant_damage_for -- what _is_hazard reads, through _hurts_to_stand.
 static func hazard() -> Dictionary:
 	var s := covered(TACTICS, "occupant_damage_for")
 	s["harms"] = true
@@ -75,7 +75,7 @@ static func harmless(reason: String) -> Dictionary:
 	return s
 
 # A gas whose end-of-turn damage the AI avoids ending in (#1331), checked against
-# RulesService.gas_damage_for -- the rule _is_hazard reads through gas_damage_at.
+# RulesService.gas_damage_for -- the rule _is_hazard reads (in _hurts_to_stand) through gas_damage_at.
 static func gas_hazard() -> Dictionary:
 	var s := covered(TACTICS, "gas_damage_at")
 	s["harms"] = true
@@ -368,7 +368,7 @@ static func plan_lists() -> Dictionary:
 			"cell_effects": {"play": covered(SESSION, ".play_landing("),
 					"ai": gap("#117", "lingering deposits are not priced: ground left burning or soaked, a fire wall an attack lays (#894), a smoke cloud a carving lays (#1421; so the AI never casts one), steam blown onto anyone, or a cloud blown for a later turn; a blow is aimed only to smoke an enemy leader (#1514)")},
 			"tile_hits": {"play": covered(SESSION, ".tile_hits"),
-					"ai": gap("#117", "the end-of-turn burn, steam's scald and its soak are not scored (ending on burning ground or in scalding steam is avoided through _is_hazard)")},
+					"ai": gap("#117", "the end-of-turn burn, steam's scald and its soak are not scored (ending on burning ground or in scalding steam is avoided through _is_hazard, and a posted Sentry steps off it, #1656)")},
 			# Who those rows speak for (#1428): the board's health bars read it, through TurnBoundary.forecast.
 			"end_of_turn_subjects": {"play": never("who tile_hits speaks for, not a consequence: the rows are the answer"),
 					"ai": never("who tile_hits speaks for, not a consequence: the rows are the answer")},

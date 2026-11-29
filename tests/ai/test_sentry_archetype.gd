@@ -228,3 +228,186 @@ func test_missing_zone_falls_back_to_hold() -> void:
 	var aims: Array[AttackAction] = _attack_aims(squad)
 	assert_int(aims.size()).is_equal(1)
 	assert_that(aims[0].target_cell).is_equal(intruder.movement.cell)
+
+
+# --- #1656: a posted Sentry steps off ground that hurts it ------------------------------------------
+#
+# With nobody to engage, a squad with a member on burning or scalding ground walks to the safe cell
+# nearest its post, inside its zone, and that is its whole turn. Hold never does (dev, 2026-11-29).
+
+# The board's own context (terrain states and gas included), under this suite's zones.
+func _live(board: Dictionary, zones: ZoneManager) -> BoardContext:
+	var context: BoardContext = board.squad_manager.board_source.call()
+	context.zones = zones
+	return context
+
+
+func _burn(board: Dictionary, cell: Vector2i) -> void:
+	var fire := ResolvedCellEffect.new()
+	fire.cell = cell
+	fire.states_added.assign([Terrain.TileState.BURNING])
+	(board.terrain_states as TerrainStateManager).apply(fire)
+
+
+func _burns(board: Dictionary, unit: Unit, cell: Vector2i) -> bool:
+	return RulesService.occupant_damage_for(unit.state, (board.terrain_states as TerrainStateManager).states_at(cell)) > 0
+
+
+func _assert_safe_in_zone(board: Dictionary, zones: ZoneManager, unit: Unit, cell: Vector2i) -> void:
+	assert_bool(zones.cells_in(ZONE).has(cell)).override_failure_message(
+			"%s stepped out of its zone, to %s" % [unit.name, cell]).is_true()
+	assert_bool(_burns(board, unit, cell)).override_failure_message(
+			"%s stepped onto another burning cell, %s" % [unit.name, cell]).is_false()
+
+
+func test_on_a_burning_post_it_steps_to_safe_ground_in_its_zone() -> void:
+	var board: Dictionary = _build_board()
+	var zones: ZoneManager = _make_zone_manager()
+	var guard: Unit = _spawn(board, Team.Faction.ENEMY, Vector2i(1, 1))
+	var squad: Squad = _bind_sentry(guard, Vector2i(1, 1))
+	_burn(board, Vector2i(1, 1))
+	assert_bool(_burns(board, guard, Vector2i(1, 1))).override_failure_message(
+			"fixture: the burning post hurts nobody, so there is nothing to step off").is_true()
+
+	SentryArchetype.take_squad_turn(squad, _live(board, zones), board.squad_manager)
+
+	var moves := _move_destinations(squad)
+	assert_int(moves.size()).override_failure_message("the sentry stood in the fire").is_equal(1)
+	_assert_safe_in_zone(board, zones, guard, moves[0])
+	assert_int(H.given_orders(squad).size()).override_failure_message(
+			"stepping off is the whole turn, and something else was queued").is_equal(1)
+
+
+# The gas twin (#1331): steam that scalds is the same end-of-turn damage.
+func test_in_scalding_steam_it_steps_clear() -> void:
+	var board: Dictionary = _build_board()
+	var zones: ZoneManager = _make_zone_manager()
+	var guard: Unit = _spawn(board, Team.Faction.ENEMY, Vector2i(1, 1))
+	var squad: Squad = _bind_sentry(guard, Vector2i(1, 1))
+	(board.gas_field as GasField).set_level(Vector2i(1, 1), Gas.Kind.STEAM, Gas.MAX_LEVEL)
+	assert_int(RulesService.gas_damage_for(guard.state, Gas.Kind.STEAM, Gas.MAX_LEVEL)).override_failure_message(
+			"fixture: thick steam scalds nobody, so there is nothing to step out of").is_greater(0)
+
+	SentryArchetype.take_squad_turn(squad, _live(board, zones), board.squad_manager)
+
+	var moves := _move_destinations(squad)
+	assert_int(moves.size()).override_failure_message("the sentry stood in the steam").is_equal(1)
+	assert_that(moves[0]).is_not_equal(Vector2i(1, 1))
+	assert_bool(zones.cells_in(ZONE).has(moves[0])).is_true()
+
+
+func test_a_member_in_the_fire_steps_while_its_leader_stays() -> void:
+	var board: Dictionary = _build_board()
+	var zones: ZoneManager = _make_zone_manager()
+	var leader: Unit = _spawn(board, Team.Faction.ENEMY, Vector2i(0, 1))
+	var member: Unit = _spawn(board, Team.Faction.ENEMY, Vector2i(2, 1))
+	board.squad_manager.join_squad(member, leader.squad)
+	var squad: Squad = _bind_sentry(leader, Vector2i(0, 1))
+	_burn(board, Vector2i(2, 1))
+	assert_bool(_burns(board, member, Vector2i(2, 1))).override_failure_message(
+			"fixture: the fire hurts nobody").is_true()
+
+	SentryArchetype.take_squad_turn(squad, _live(board, zones), board.squad_manager)
+
+	assert_that(leader.get_projected_destination()).override_failure_message(
+			"the leader left a post that was safe").is_equal(Vector2i(0, 1))
+	var at := member.get_projected_destination()
+	assert_that(at).override_failure_message("the member stood in the fire").is_not_equal(Vector2i(2, 1))
+	_assert_safe_in_zone(board, zones, member, at)
+
+
+# The only safe ground is outside the zone: it never leaves, and takes its turn at the post as before.
+func test_with_its_whole_zone_burning_it_stays_and_takes_its_turn() -> void:
+	var board: Dictionary = _build_board()
+	var zones: ZoneManager = _make_zone_manager()
+	var guard: Unit = _spawn(board, Team.Faction.ENEMY, Vector2i(1, 1))
+	var squad: Squad = _bind_sentry(guard, Vector2i(1, 1))
+	for cell: Vector2i in zones.cells_in(ZONE):
+		_burn(board, cell)
+	assert_bool(_burns(board, guard, Vector2i(4, 1))).override_failure_message(
+			"fixture: the ground outside the zone must be safe, or leaving was never an option").is_false()
+
+	SentryArchetype.take_squad_turn(squad, _live(board, zones), board.squad_manager)
+
+	assert_array(_move_destinations(squad)).override_failure_message(
+			"the sentry moved with nowhere safe inside its zone").is_empty()
+	assert_int(H.given_orders(squad).size()).override_failure_message(
+			"a sentry with nowhere to step took no turn at its post").is_greater(0)
+
+
+func test_a_profile_that_ignores_hazards_stays_on_its_burning_post() -> void:
+	var heedless := AIProfile.new()
+	heedless.avoids_hazards = false
+	AIProfiles.use_fixtures({"": heedless})
+	var board: Dictionary = _build_board()
+	var zones: ZoneManager = _make_zone_manager()
+	var guard: Unit = _spawn(board, Team.Faction.ENEMY, Vector2i(1, 1))
+	var squad: Squad = _bind_sentry(guard, Vector2i(1, 1))
+	_burn(board, Vector2i(1, 1))
+
+	SentryArchetype.take_squad_turn(squad, _live(board, zones), board.squad_manager)
+
+	assert_array(_move_destinations(squad)).is_empty()
+
+
+# Beside a post that still burns, on the safe cell nearest it: nothing nearer is safe, so it waits.
+func test_it_waits_beside_a_post_that_still_burns() -> void:
+	var board: Dictionary = _build_board()
+	var zones: ZoneManager = _make_zone_manager()
+	var guard: Unit = _spawn(board, Team.Faction.ENEMY, Vector2i(2, 1))
+	var squad: Squad = _bind_sentry(guard, Vector2i(1, 1))
+	_burn(board, Vector2i(1, 1))
+
+	SentryArchetype.take_squad_turn(squad, _live(board, zones), board.squad_manager)
+
+	assert_array(_move_destinations(squad)).override_failure_message(
+			"the sentry walked back onto a burning post, or wandered").is_empty()
+
+
+# The walk home steers members too: the cell the formation would give this one burns. Two cells from
+# the post, so the smoke it gives off next round does not reach the leader's own cell (#1514).
+func test_walking_home_no_member_is_placed_on_a_burning_cell() -> void:
+	var board: Dictionary = _build_board()
+	var zones: ZoneManager = _make_zone_manager()
+	var leader: Unit = _spawn(board, Team.Faction.ENEMY, Vector2i(3, 1))
+	var member: Unit = _spawn(board, Team.Faction.ENEMY, Vector2i(5, 1))
+	board.squad_manager.join_squad(member, leader.squad)
+	var squad: Squad = _bind_sentry(leader, Vector2i(0, 1))
+	var unsteered := Vector2i(-1, -1)
+	for move in GroupMoveSolver.plan(squad, Vector2i(0, 1), _live(board, zones), SentryArchetype._zone_set(squad, _live(board, zones))):
+		if move.actor == member:
+			unsteered = move.destination
+	assert_that(unsteered).override_failure_message(
+			"fixture: the formation gives the member no cell to burn").is_not_equal(Vector2i(-1, -1))
+	_burn(board, unsteered)
+
+	SentryArchetype.take_squad_turn(squad, _live(board, zones), board.squad_manager)
+
+	assert_that(leader.get_projected_destination()).is_equal(Vector2i(0, 1))
+	assert_that(member.get_projected_destination()).override_failure_message(
+			"the walk home placed the member on the burning cell").is_not_equal(unsteered)
+
+
+# Hold never moves (ruling 17, kept 2026-11-29): Hold is a sentry whose area is its own tile.
+func test_a_hold_squad_stays_on_burning_ground() -> void:
+	var board: Dictionary = _build_board()
+	var guard: Unit = _spawn(board, Team.Faction.ENEMY, Vector2i(1, 1))
+	guard.squad.archetype = AIArchetype.Type.HOLD
+	_burn(board, Vector2i(1, 1))
+	assert_bool(_burns(board, guard, Vector2i(1, 1))).is_true()
+
+	AIController.plan_squad(guard.squad, board.squad_manager.board_source.call(), board.squad_manager)
+
+	assert_array(_move_destinations(guard.squad)).is_empty()
+
+
+func test_a_sentry_with_no_zone_stays_on_burning_ground() -> void:
+	var board: Dictionary = _build_board()
+	var zones: ZoneManager = auto_free(ZoneManager.new())
+	var guard: Unit = _spawn(board, Team.Faction.ENEMY, Vector2i(1, 1))
+	var squad: Squad = _bind_sentry(guard, Vector2i(1, 1))
+	_burn(board, Vector2i(1, 1))
+
+	SentryArchetype.take_squad_turn(squad, _live(board, zones), board.squad_manager)
+
+	assert_array(_move_destinations(squad)).is_empty()
