@@ -54,8 +54,10 @@ static func of(outcome: ResolvedOutcome, fired: AttackData = null) -> Array[Fact
 	# `popups`: the badge is the dock's spelling, the resolver's dramatic word is the long one.
 	# A FIZZLE (Deep Alchemy Phase 2): the carving lands nothing. Its outcome reads no HP, so this is
 	# the row's whole readout.
+	# The chip's hover is the resolve's sentence (#1319 slice 4); the card's pill keeps the one word.
 	if outcome.fizzled:
-		facts.append(_event(ActionQueueRow.BADGE_FIZZLED, PlanResolver.FIZZLED_POPUP))
+		facts.append(Fact.new(QueueStyle.ink(QueueStyle.Role.EVENT_TINT), ActionQueueRow.BADGE_FIZZLED,
+				PlanResolver.FIZZLED_POPUP, UiText.wrap(outcome.fizzle_reason)))
 	# A WHIFF (#1350): the target is already gone by this swing, but the swing still happens.
 	if outcome.whiffed:
 		facts.append(_event(ActionQueueRow.BADGE_WHIFFED, PlanResolver.WHIFFED_POPUP))

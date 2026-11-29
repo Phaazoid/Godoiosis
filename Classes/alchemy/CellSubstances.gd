@@ -158,15 +158,42 @@ static func fizzle_reason(attack: AttackData, cell: Vector2i, board: BoardContex
 # What `attack` needs beyond the AIR, wherever it is cast ("Works anywhere", "Needs a source of
 # lightning within 1 tile"), or "" for anything but a legal carving. No board, no caster: the carving's
 # own fact, what a boardless readout (the gear hover, the rune card) can say. The fizzle's walk, run on.
-static func needs_text(attack: AttackData) -> String:
+#
+# A CARRIER'S CONDUITS ARE NAMED (#1319 slice 4): one that holds what the carving is short of joins the
+# line ("Works anywhere: your Yellow Diamond supplies the lightning"), and the needs are what is left
+# with it. Only its conduits: a state it wears now (Wet) is the board's fact, not the carving's.
+static func needs_text(attack: AttackData, carrier: UnitState = null) -> String:
 	var carving := attack as TransmutationData
 	if carving == null:
 		return ""
 	var recipe := carving.parsed()
 	if not recipe.is_legal():
 		return ""
-	var presence := presence_near(Vector2i.ZERO, null)
-	return recipe.needs_text(presence.free, {}, presence.held)
+	var bare := presence_near(Vector2i.ZERO, null)
+	var line := recipe.needs_text(bare.free, {}, bare.held)
+	if carrier == null:
+		return line
+	var carried := presence_near(Vector2i.ZERO, null)
+	var supplies: Array[String] = []
+	for item: Item in carrier.inventory:
+		var conduit := item as ConduitData
+		if conduit == null or conduit.substance == null:
+			continue
+		var alone := presence_near(Vector2i.ZERO, null)
+		_carry(alone, conduit)
+		if recipe.needs_text(alone.free, {}, alone.held) == line:
+			continue   # it holds nothing this carving is short of
+		_carry(carried, conduit)
+		supplies.append("your %s supplies the %s" % [conduit.shown_name(), conduit.substance.display_name.to_lower()])
+	if supplies.is_empty():
+		return line
+	return "%s: %s" % [recipe.needs_text(carried.free, {}, carried.held), " and ".join(supplies)]
+
+
+# A conduit's substance joins `presence` as presence_near adds it: PLENTY, its parts lent.
+static func _carry(presence: Presence, conduit: ConduitData) -> void:
+	_add(presence.free, conduit.substance.id(), PLENTY)
+	_lend_parts(presence, SubstanceCatalog.get_all(), true)
 
 
 # Everything here is a real source, so all of it is PLENTY.

@@ -182,7 +182,14 @@ var skipped: bool = false
 # (CellSubstances, Deep Alchemy Phase 2). Always beside `skipped`, which is what every reader of
 # "will not happen" already reads -- this only says WHY, for the queue's badge, the Play API and the
 # validator's red ("Fizzles where they'll be standing"). Nothing lands: no damage, no reaction, no deposit, no payload.
-var fizzled: bool = false
+#
+# THE REASON IS THE STORE (#1319 slice 4): the sentence CellSubstances.fizzle_reason gave the resolver,
+# kept so the queue's chip, the validator's red and the Play API say what the ring said. `fizzled` is a
+# read of it, so there is never a fizzle with no reason or a reason on a cast that landed.
+var fizzle_reason := ""
+var fizzled: bool:
+	get:
+		return fizzle_reason != ""
 
 # The swing WHIFFED (#1350, dev 2026-10-21: "It should whiff and still spend"): an earlier hit in the
 # same pass already took the target off the board, so this one lands on nobody. NOT `skipped`, which

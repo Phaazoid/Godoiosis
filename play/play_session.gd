@@ -1534,6 +1534,7 @@ func _describe_attack(atk: AttackAction) -> Dictionary:
 		"lethality": lethality,   # NONE / DOWNED / KILLED (mirrors Unit.take_damage — Law #2)
 		"skipped": skipped,       # counter-er was downed/killed earlier this pass -> no counter
 		"fizzled": fizzled,       # ...or its carving had nothing to work with where it stood
+		"fizzle_reason": r.fizzle_reason if r != null else "",   # ...and why, in the ring's words (#1319)
 		"whiffed": whiffed,       # thrown at a body this pass already killed: lands nothing, still spends
 	}
 

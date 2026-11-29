@@ -340,7 +340,7 @@ func boardless_text(wielder: UnitState) -> String:
 	var lines: Array[String] = []
 	if wielder != null:
 		lines.append(_summary_text(wielder))
-	var needs := CellSubstances.needs_text(self)
+	var needs := CellSubstances.needs_text(self, wielder)
 	if needs != "":
 		lines.append(needs)
 	var form_line := form_text(wielder)

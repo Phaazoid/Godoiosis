@@ -1095,3 +1095,20 @@ func test_a_formless_volley_header_draws_no_chips() -> void:
 
 	assert_int(header.consequence.get_child_count()).override_failure_message(
 		"a header whose aim fired no form and spent no vial drew a chip").is_equal(0)
+
+
+# A fizzle's chip says WHY on hover (#1319 slice 4): the outcome's own sentence, the ring's words. The
+# card's word stays the one-word popup.
+func test_a_fizzle_chip_says_why_on_hover() -> void:
+	var outcome := ResolvedOutcome.new()
+	outcome.skipped = true
+	outcome.fizzle_reason = "Fizzles: needs a test substance %s" % Materia.reach_text()
+	var fizzle: OutcomeFacts.Fact = null
+	for fact: OutcomeFacts.Fact in OutcomeFacts.of(outcome):
+		if fact.badge == ActionQueueRow.BADGE_FIZZLED:
+			fizzle = fact
+	assert_object(fizzle).override_failure_message("a fizzled outcome drew no Fizzle chip").is_not_null()
+	if fizzle == null:
+		return
+	assert_str(fizzle.tip.replace("\n", " ")).contains("needs a test substance")
+	assert_str(fizzle.word).is_equal(PlanResolver.FIZZLED_POPUP)

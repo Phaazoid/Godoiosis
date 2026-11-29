@@ -185,3 +185,40 @@ func test_a_conduit_cannot_be_used_like_a_vial() -> void:
 	assert_str(carrier.use_vial(at)).is_not_empty()
 	assert_bool(carrier.inventory[at] is ConduitData).override_failure_message(
 			"using the conduit took it out of the pack").is_true()
+
+
+# The needs line names the carrier's conduit (#1319 slice 4): with nobody, or a carrier without one, it
+# is the carving's bare line; with the conduit, what is left to need, then who supplies the rest.
+func test_the_needs_line_names_the_carriers_conduit() -> void:
+	var holds := _held()
+	if holds == null:
+		return
+	var carving := _draws(holds)
+	var caster := _alchemist(HERE, carving)
+	var bare := CellSubstances.needs_text(carving)
+	assert_str(bare).override_failure_message(
+			"fixture: the carving needs nothing beyond the air, so no conduit has anything to supply") \
+		.is_not_equal(_draws_nothing_line())
+	assert_str(CellSubstances.needs_text(carving, caster.state)).override_failure_message(
+			"a carrier with no conduit changed the line").is_equal(bare)
+
+	var conduit := _conduit(holds)
+	assert_bool(caster.add_item(conduit)).is_true()
+	var line := CellSubstances.needs_text(carving, caster.state)
+
+	assert_str(line).override_failure_message("the line still asks for what the conduit holds: %s" % line) \
+		.starts_with(_draws_nothing_line())
+	assert_str(line).contains(conduit.shown_name())
+	assert_str(line).contains(holds.display_name.to_lower())
+	# ...and it reaches the boardless readout the gear hover and the rune card draw.
+	assert_str(carving.boardless_text(caster.state)).override_failure_message(
+			"the hover's text does not carry the conduit line").contains(line)
+	assert_str(CellSubstances.needs_text(carving)).override_failure_message(
+			"the carving's own line moved with who carries it").is_equal(bare)
+
+
+# What a carving that needs nothing says: asked of one, never typed.
+func _draws_nothing_line() -> String:
+	var free := TransmutationData.new()
+	free.recipe = "Break(F, A) + Push(F2)"
+	return CellSubstances.needs_text(free)
