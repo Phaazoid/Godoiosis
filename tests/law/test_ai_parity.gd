@@ -73,13 +73,20 @@ func test_every_verb_an_archetype_tries_has_a_builder() -> void:
 		+ "or move the verb to MAIN_ACTION_NEVER.") % ", ".join(unbuilt)).is_empty()
 
 
+# The damage half of the AI's hazard rule, and the proof _is_hazard still asks it.
+func _hazard_damage_body() -> String:
+	var caller: String = Ledger.function_body(Ledger.TACTICS, "static func _is_hazard(")
+	assert_bool(caller.contains("_hurts_to_stand(")).override_failure_message("AITactics._is_hazard no longer asks _hurts_to_stand, so no hazard row means anything").is_true()
+	return Ledger.function_body(Ledger.TACTICS, "static func _hurts_to_stand(")
+
+
 # A tile state's AI row says whether standing on it HARMS. The AI avoids ending on ground that does
-# through _is_hazard, which asks RulesService.occupant_damage_for -- so the row is checked against
-# that rule, and _is_hazard against still asking it.
+# through _is_hazard, whose damage half (_hurts_to_stand, #1656) asks RulesService.occupant_damage_for --
+# so the row is checked against that rule, and the pair against still asking it.
 func test_a_tile_states_hazard_row_agrees_with_the_rule() -> void:
-	var body: String = Ledger.function_body(Ledger.TACTICS, "static func _is_hazard(")
+	var body: String = _hazard_damage_body()
 	assert_bool(body.contains("occupant_damage_for")).override_failure_message(
-		"AITactics._is_hazard no longer asks RulesService.occupant_damage_for, so no hazard row means anything").is_true()
+		"AITactics._hurts_to_stand no longer asks RulesService.occupant_damage_for, so no hazard row means anything").is_true()
 	var sm: SquadManager = H.make_manager(self)
 	var unit: Unit = H.spawn_solo(self, sm, Team.Faction.ENEMY, Vector2i(0, 0))
 	var axis: Dictionary = Ledger.tile_states()
@@ -102,13 +109,13 @@ func test_a_tile_states_hazard_row_agrees_with_the_rule() -> void:
 
 
 # The gas twin (#1331): a gas that deals end-of-turn damage at its thickest is one the AI avoids ending
-# in, through _is_hazard asking RulesService.gas_damage_at -- so a row that says it harms must deal
+# in, through _is_hazard's damage half asking RulesService.gas_damage_at -- so a row that says it harms must deal
 # damage, and a gas that deals damage must say so (or declare the gap). Asked of a unit with no
 # insulation, so the authored number is what speaks.
 func test_a_gas_that_harms_is_declared_a_hazard() -> void:
-	var body: String = Ledger.function_body(Ledger.TACTICS, "static func _is_hazard(")
+	var body: String = _hazard_damage_body()
 	assert_bool(body.contains("gas_damage_at")).override_failure_message(
-		"AITactics._is_hazard no longer asks RulesService.gas_damage_at, so no gas hazard row means anything").is_true()
+		"AITactics._hurts_to_stand no longer asks RulesService.gas_damage_at, so no gas hazard row means anything").is_true()
 	var sm: SquadManager = H.make_manager(self)
 	var unit: Unit = H.spawn_solo(self, sm, Team.Faction.ENEMY, Vector2i(0, 0))
 	var axis: Dictionary = Ledger.gases()

@@ -57,6 +57,8 @@ Build under test: `main` at `e64c760f` (v0.340.1) unless an entry says otherwise
 - **Where:** The Lime Kiln, Medium profile.
 - **What happened:** the guards took the scald for two rounds and did not step to a clear tile in
   their zone. The hazard rule only ranks cells when a unit is already choosing where to move.
+- **Fixed 2026-11-29 (#1656):** a posted Sentry with a member on burning or scalding ground steps
+  to the safe cell nearest its post, inside its zone. Hold still never moves.
 
 ### S3. A Stab cannot reach up a one-level ledge and a Spring can
 

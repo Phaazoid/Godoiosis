@@ -1,6 +1,6 @@
 # AI Tactics — the archetype layer's integration contract
 
-**Canon checked through #1461 (2026-10-23); #1440 (a watch main never counters) and #1445 (one attack chooser) folded in 2026-10-23; smoke and the leash (#1514) folded in 2026-10-28; a squad freed mid-turn (#1557) folded in 2026-11-03; a rescuer who attacks instead (#1563) folded in 2026-11-03; a load keeps a Sentry's post (#1564) folded in 2026-11-03; a load keeps the squad order (#1566) folded in 2026-11-03; the AI's pick ends with its aim (#1598) folded in 2026-11-03; only an entry trips a watch, and the watch aim skips the enemy's own cell (#1654) folded in 2026-11-11; #1660 slice 2 (the wind leans on a shove) folded in 2026-11-12; #1657 (drowning becomes its own state) folded in 2026-11-12.**
+**Canon checked through #1461 (2026-10-23); #1440 (a watch main never counters) and #1445 (one attack chooser) folded in 2026-10-23; smoke and the leash (#1514) folded in 2026-10-28; a squad freed mid-turn (#1557) folded in 2026-11-03; a rescuer who attacks instead (#1563) folded in 2026-11-03; a load keeps a Sentry's post (#1564) folded in 2026-11-03; a load keeps the squad order (#1566) folded in 2026-11-03; the AI's pick ends with its aim (#1598) folded in 2026-11-03; only an entry trips a watch, and the watch aim skips the enemy's own cell (#1654) folded in 2026-11-11; #1660 slice 2 (the wind leans on a shove) folded in 2026-11-12; #1657 (drowning becomes its own state) folded in 2026-11-12; #1656 (a posted Sentry steps off ground that hurts it; Hold never moves, kept) folded in 2026-11-29.**
 
 **Status: BUILT 2026-07-22, #78 CLOSED 2026-07-23 (commit `239555b`)** — ratified and hand-typed the same day; full suite 444/444 green. Feel iteration continues through ordinary playtesting (the v1 approximations below are the watch-list). The #29-era archetype layer (Rushdown/Hold/Sentry, painted zones, Crisis stances — see CLAUDE.md's architecture map *(now [`docs/architecture/ai.md`](../architecture/ai.md) → *Archetype AI*; CLAUDE.md keeps only the rule)*) is the substrate; this doc covers the #78 rebuild of *how the AI decides*, and the standing contract that keeps it from rotting again. *(2026-08-09: the Crisis-stance piece of that substrate is GONE — [#158](https://github.com/Phaazoid/Godoiosis/issues/158) made Crisis a deterministic equipped ability, deleting `CRISIS_STANCES`/`accepts_crisis` with the accept/decline question they answered; enemy Crisis access is authored content now.)*
 
@@ -211,7 +211,7 @@ After the seek's rounds, every member nobody pinned is asked, in member order, w
 - **It can hit someone from another follow cell** (ruling 9): it is pinned to the first such cell in `GroupMoveSolver.follow_cells` order, so it never leaves the leash. Judged by GEOMETRY, with no resolve (`_hits_from`, the candidate builder's own answer), which is what keeps it cheap.
 - **It can hit nobody from any follow cell** (ruling 12): if its archetype's list has RESCUE and it can carry, it walks beside the most urgent body (lowest downed clock), one rescuer per body.
 - **It has NOTHING TO FIRE** (ruling 5; `get_selectable_attacks()` empty -- literally nothing, not merely nothing in range): it rescues first under the same conditions, else it falls back to the follow cell the fewest enemies could reach, read off `ThreatField.build` from the AI's own side and built once per squad decision, lazily. A dry LEADER of an armed squad keeps leading; leading nobody armed, it falls back the same way.
-- **Hold never moves** (ruling 17): none of this runs for Hold, which has no movement step at all.
+- **Hold never moves** (ruling 17), kept 2026-11-29, #1656): none of this runs for Hold, which has no movement step at all.
 
 **No cell is ended on a HAZARD while a safe one offers the same** (rulings 15 and 19). A hazard is a cell that takes end-of-turn damage (`RulesService.occupant_damage_for`, and since [#1331](https://github.com/Phaazoid/Godoiosis/issues/1331) a gas's scald through `RulesService.gas_damage_at`, so scalding steam is avoided like fire) or that a hostile watch would fire on (`PlanResolver.watch_fires_at`, the resolve's own predicate); the cell a unit stands on is never a watch hazard. Safe cells are searched first, WITHIN a tier: a kill from a burning tile still beats a scratch from safe ground, but damage is never taken from fire while a safe firing cell exists. It is applied at the three places a cell is chosen: the approach ladder (`_approach_beats`), the seek's search order, and `GroupMoveSolver`'s placement (a per-member hazard set, optional, so the player's own preview is untouched).
 
@@ -243,6 +243,23 @@ Smoke deals no damage, so it is no hazard in the sense above. It shortens a lead
   - From there the resolve and the score price it as a squad break. The seek builds its candidates through the same door (`_first_opportunity`), so a Hard unit can walk to a cell it blows from, as for any break (#760).
 
 Its limits are under *Known v1 approximations*.
+
+### A posted Sentry steps off ground that hurts it ([#1656](https://github.com/Phaazoid/Godoiosis/issues/1656), 2026-11-29)
+
+The hazard rule above is only asked when a squad chooses a cell. A Sentry at its post with nobody to engage chose none, so it stood in fire or scalding steam until it died, and lighting its post was a free kill.
+
+- **The rule.** With nobody to engage, a squad with a member on ground that burns or scalds it (`AITactics.stands_in_harm`) walks to the safe cell nearest its post, inside its zone. That is its whole turn, like the walk home.
+- **It adds no new rule.** The leader's cell is the walk home's own pick (`closest_reachable_cell_to`, which ranks safe ground above distance), asked in one more case. The members get their hazards through the solver (`AITactics.step_clear`).
+- **A leader on safe ground stays**, and each member in harm is pinned to its first safe follow cell, since a leader that stays moves only pinned members.
+- **Only burn and scald count** (`_hurts_to_stand`, the damage half of `_is_hazard`). A unit standing still trips no watch.
+- **Nowhere safe inside the zone:** it stays and takes its turn at the post as before. It never leaves its zone (#1377).
+- **Next turn** the walk home brings it back if the post is safe, and it waits on the safe cell nearest the post if not.
+- **The walk home steers members too.** Before, only the leader was kept off hazards on that walk.
+- **`avoids_hazards` off** (Easy): it burns, as the band table says.
+
+**Hold never moves, kept** (ruling 17; dev, 2026-11-29, choosing between a Hold squad that steps and one that does not): *"If we really think about what hold is, it's a sentry squad, but with a sentry area of only its own tile. If we wanted it to be able to move, we'd make it a sentry unit instead."* And: *"Maybe this means that we'll have to rethink hold units in the future, as more transmutation effects come into play. But for now I think it's more important to keep the identity intact."* A Sentry with no painted zone falls through to Hold and stays too. A squad meant to hold and dodge is authored as a Sentry with a small zone.
+
+**What it does not do.** It steps to a cell that is safe NOW. It does not forecast where fire will spread next round, so on ground that keeps burning a member can be caught again and step again. The "never end on a hazard" setting ([#1230](https://github.com/Phaazoid/Godoiosis/issues/1230)) stays deferred, and a squad still walks onto a burning cell to attack (ruling 15).
 
 ## Attack scoring (ratified 2026-07-22; rebuilt onto the SQUAD'S PLAN 2026-09-02, #117)
 
