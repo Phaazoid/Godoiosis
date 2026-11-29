@@ -16,6 +16,7 @@ class_name AuraLine
 # already spend the alpha channel); an affinity not grown (dim); an element never growable (faint
 # grey). What the carving asks is an UNDERLINE under that many ticks, where the ring drew an arc
 # (#1022). An element the carving does not ask for is knocked back by saturation, never alpha.
+# tick_state has a second reader: the carving rows' cost bars (RuneDetailCard.cost_bars).
 #
 # AUTHORED INK: the line sits on ModalCard's frame, dark under both palettes (#814's question, asked).
 
