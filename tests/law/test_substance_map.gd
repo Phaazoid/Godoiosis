@@ -139,6 +139,12 @@ func test_every_vein_says_what_it_is() -> void:
 	assert_array(_check_rows(SubstanceMap.authored().veins, members, Vein.Kind.keys(), "Vein")).is_empty()
 
 
+# An empty weather row is legal too: most skies are a source of nothing (#1660).
+func test_every_weather_says_what_it_is() -> void:
+	var members := _members_except(Weather.Kind.values(), [Weather.Kind.CLEAR])
+	assert_array(_check_rows(SubstanceMap.authored().weathers, members, Weather.Kind.keys(), "Weather")).is_empty()
+
+
 func test_every_vial_names_its_substance_or_says_why_not() -> void:
 	var vials := VialCatalog.get_variants()
 	assert_bool(vials.is_empty()).override_failure_message("no vials scanned").is_false()

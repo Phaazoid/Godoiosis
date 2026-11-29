@@ -49,8 +49,9 @@ class Presence:
 
 # The substances present for a cast from `cell`, and how much of each (id -> amount): the ambient
 # baseline at AIR, then everything within Materia.REACH -- each tile's made_of, its tile states, any
-# gas, its vein, a lit prop, and the states of whoever stands there -- then the caster's own states and
-# the conduits it carries, all at PLENTY, then every compound's parts, recursively, at their compound's
+# gas, its vein, a lit prop, and the states of whoever stands there -- then what the board's weather is
+# made of (#1660: the sky is a source everywhere under it), then the caster's own states and the
+# conduits it carries, all at PLENTY, then every compound's parts, recursively, at their compound's
 # amount: free, or held where the compound holds them. Deduped, in that order; a substance found twice
 # keeps the larger amount.
 #
@@ -71,6 +72,7 @@ static func presence_near(cell: Vector2i, board: BoardContext, caster: UnitState
 	if board != null:
 		for near: Vector2i in GridUtils.cells_within_manhattan_range(cell, Materia.REACH):
 			_add_cell(found, near, board, hypo, map)
+		_add_all(found, map.of_weather(board.weather), PLENTY)
 	if caster != null:
 		for state: Elemental.State in caster.element_states:
 			_add_all(found, map.of_state(state), PLENTY)

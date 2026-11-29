@@ -23,6 +23,8 @@ const DRY := Vector2i(6, 7)           # past Materia.REACH of it
 const DRY_FOE := Vector2i(7, 7)
 
 var _sm: SquadManager
+var _sky := Weather.Kind.CLEAR      # the weather over the fixture board (#1660)
+var _authored_map: SubstanceMap    # the real map, put back after a case that swaps its own in
 
 
 class _SpringBoard extends BoardContext:
@@ -44,8 +46,17 @@ class _SpringBoard extends BoardContext:
 func before_test() -> void:
 	_sm = H.make_manager(self)
 	var grid: TileMapLayer = (_sm.board_source.call() as BoardContext).grid
+	_sky = Weather.Kind.CLEAR
+	_authored_map = null
 	_sm.board_source = func() -> BoardContext:
-		return _SpringBoard.new(grid, _sm._all_units(), _sm, { SPRING: Terrain.Kind.WATER })
+		var board := _SpringBoard.new(grid, _sm._all_units(), _sm, { SPRING: Terrain.Kind.WATER })
+		board.weather = _sky
+		return board
+
+
+func after_test() -> void:
+	if _authored_map != null:
+		SubstanceMap._authored = _authored_map
 
 
 func _board() -> BoardContext:
@@ -352,3 +363,44 @@ func test_the_aim_cycle_skips_a_carving_that_fizzles_here() -> void:
 	assert_bool(here.has(splash)).is_true()
 	assert_bool(here.has(tied)).override_failure_message(
 			"the aim cycle offered a carving that fizzles from where the unit stands").is_false()
+
+
+# ==============================================================================
+#  The sky is a source (#1660): the gate and the pass read the board's weather
+# ==============================================================================
+
+# The fixture's own sky: this weather is made of what the carving needs, on a copy of the real map, so
+# no case reads what an authored weather row says (tests/README.md rule 9).
+func _a_sky_of_water() -> Weather.Kind:
+	_authored_map = SubstanceMap.authored()
+	var map := _authored_map.duplicate(true) as SubstanceMap
+	map.weathers = { Weather.Kind.FOG: PackedStringArray([SubstanceMap.of_element(WATER)]) }
+	SubstanceMap._authored = map
+	return Weather.Kind.FOG
+
+
+func test_under_a_sky_made_of_its_material_the_gate_queues_the_carving_anywhere() -> void:
+	var carving := _tied()
+	var caster := _alchemist(PLAYER, DRY, carving)
+	var foe := _foe(DRY_FOE)
+	var sky := _a_sky_of_water()
+	assert_str(_sm.try_queue_action(caster.squad, _aim(caster, carving, foe.movement.cell))) \
+			.override_failure_message("fixture: under a clear sky the carving must fizzle at DRY").is_not_empty()
+
+	_sky = sky
+	assert_str(_sm.try_queue_action(caster.squad, _aim(caster, carving, foe.movement.cell))) \
+			.override_failure_message("the gate did not read the sky").is_empty()
+	assert_bool(_has_attack(caster.squad)).is_true()
+
+
+func test_under_a_sky_made_of_its_material_the_pass_lands_the_carving_anywhere() -> void:
+	var carving := _tied()
+	var caster := _alchemist(PLAYER, DRY, carving)
+	var foe := _foe(DRY_FOE)
+	_sky = _a_sky_of_water()
+	var plan := _resolve_one_aim(caster, carving, foe)
+
+	var hit: AttackAction = plan.attacks[0]
+	assert_bool(hit.resolved.fizzled).override_failure_message("the pass did not read the sky").is_false()
+	assert_int(hit.resolved.damage).is_greater(0)
+	_break_volleys(plan)
