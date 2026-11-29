@@ -1344,10 +1344,17 @@ func _show_source_edges(unit: Unit, aiming: AttackData) -> void:
 		elements = carving.empowering_elements()
 	if elements.is_empty():
 		overlay_manager.clear_source_edges()
+		overlay_manager.clear_source_reach()
 		return
 	var board := _board()
 	overlay_manager.show_source_edges(
 			Materia.sources_within_walk(unit.movement.cell, move_mode_range_for(unit), elements, board), board)
+	# ...and the reach those sources must lie in (#1319), round the cell the cast is made from.
+	var reach: Array[Vector2i] = []
+	for cell: Vector2i in Materia.reach_cells(unit.get_projected_destination()):
+		if board.has_ground(cell):
+			reach.append(cell)
+	overlay_manager.show_source_reach(reach, OverlayManager.reach_element(elements))
 
 # Generic "pick one highlighted unit" mode (rescue, future targeted actions):
 # overlay the candidates' cells, hand the clicked unit to on_pick. Attack targeting stays

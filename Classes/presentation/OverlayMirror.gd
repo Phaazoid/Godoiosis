@@ -63,6 +63,7 @@ var _last_reach_line_version := -1   # ...and the reach lines, #710 slice 1 by w
 var _last_strike_version := -1   # ...and the queued attacks' marks (#1247)
 var _last_outline_version := -1  # ...and the focus stroke's (slice 4)
 var _last_source_edges_version := -1   # ...and the aimed carving's source outline (#699)
+var _last_source_reach_version := -1   # ...and its reach brackets (#1319)
 var _last_squad_lines_version := -1   # ...and the squad's range and tethers (#1070)
 var _shake_pushed := 0.0   # the last pluck pushed, so a still tether costs no per-frame write
 var _moments_drawn := false   # whether the moment layers hold anything, so an idle board costs nothing (#367)
@@ -141,6 +142,7 @@ func _process(_delta: float) -> void:
 	_queued_strikes(om)
 	_focus_outline(om)
 	_source_edges(om)
+	_source_reach(om)
 	_squad_lines(om)
 	_tether_moments(om)
 	_arrows(om)
@@ -208,6 +210,7 @@ func _poll_geometry() -> void:
 	_last_strike_version = -1
 	_last_outline_version = -1
 	_last_source_edges_version = -1
+	_last_source_reach_version = -1
 	_last_squad_lines_version = -1
 
 
@@ -986,6 +989,23 @@ func _source_edges(om: OverlayManager) -> void:
 			marks.append([points])
 			tints.append(tint)
 	overlays.set_marks(BoardOverlays.Layer.SOURCE_EDGE, marks, Color.WHITE, [], [], tints)
+
+
+# The aimed carving's reach (#1319): the store's cells as brackets, re-placed when the store moves, and
+# their colour every frame -- the element's, at the flat view's level. No clock here: SourceReach2D
+# holds it, under Game, so a modal freezes both views together. set_layer_modulate skips an equal colour.
+func _source_reach(om: OverlayManager) -> void:
+	if om.source_reach_version != _last_source_reach_version:
+		_last_source_reach_version = om.source_reach_version
+		var cells: Array[Vector3i] = []
+		for cell: Vector2i in om.source_reach:
+			cells.append(BoardSpace.of_cell(cell, _row_of(cell)))
+		overlays.set_cells(BoardOverlays.Layer.SOURCE_REACH, cells, _heights())
+	if om.source_reach.is_empty():
+		return
+	var tint := ElementPalette.color_for_element(om.source_reach_element)
+	tint.a *= om.source_reach_level()
+	overlays.set_layer_modulate(BoardOverlays.Layer.SOURCE_REACH, tint)
 
 
 # The squad's lines (#1070): the range's stroke lies on the ground as the focus edge does, and each

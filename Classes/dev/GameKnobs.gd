@@ -502,6 +502,7 @@ const BOARD_SPACE_SCRIPT := "res://Classes/presentation/BoardSpace.gd"
 const SIGHT_TRACE_SCRIPT := "res://Classes/board/SightTrace2D.gd"
 const THREAT_LINES_SCRIPT := "res://Classes/board/ThreatLines2D.gd"
 const SOURCE_EDGES_SCRIPT := "res://Classes/board/SourceEdges2D.gd"
+const SOURCE_REACH_SCRIPT := "res://Classes/board/SourceReach2D.gd"
 const STRIKE_MARKS_SCRIPT := "res://Classes/board/StrikeMarks2D.gd"
 const AIM_FLASH_SCRIPT := "res://Classes/board/AimFlash2D.gd"
 const MOVE_GRID_SCRIPT := "res://Classes/board/MoveGrid.gd"
@@ -606,6 +607,15 @@ const CLASS_KNOBS: Array[Dictionary] = [
 	{"group": "Aiming", "label": "Source outline width (2D)", "static": "SOURCE_LINE_WIDTH", "script": SOURCE_EDGES_SCRIPT,
 		"min": 0.5, "max": 6.0, "step": 0.25,
 		"tip": "The flat view's stroke round a materia source while you aim a carving it would empower, in pixels of a 16-pixel tile. The 3D width is its own row above."},
+	{"group": "Aiming", "label": "Reach brackets: flash period", "static": "REACH_FLASH_PERIOD", "script": SOURCE_REACH_SCRIPT,
+		"min": 0.0, "max": 4.0, "step": 0.05,
+		"tip": "Seconds for one swing of the corner brackets round a caster while a carving that draws on a source is aimed: bright, dim, bright again. 0 holds them still."},
+	{"group": "Aiming", "label": "Reach brackets: dimmest", "static": "REACH_FLASH_LOW", "script": SOURCE_REACH_SCRIPT,
+		"min": 0.0, "max": 1.0, "step": 0.01,
+		"tip": "How bright the reach brackets are at the low point of their swing. 1 turns the flash off; 0 lets them vanish each swing."},
+	{"group": "Aiming", "label": "Reach brackets: inset (2D+3D)", "static": "REACH_BRACKET_INSET", "script": SOURCE_REACH_SCRIPT,
+		"min": 0.0, "max": 0.3, "step": 0.01,
+		"tip": "How far in from each edge of its tile a reach bracket sits, as a share of the tile. 0 puts it on the tile's own edge, where it shares a plane with the hover cursor's bracket and the two flicker."},
 
 	# The three tones of the range readout (#1066): your blue above (Move fill), your red, and the
 	# enemy's one field under both. Tune them as a STACK, never one at a time -- what the player
@@ -2106,6 +2116,9 @@ static func read_static(name: String) -> Variant:
 		"STRIKE_BADGE_GROUND": return StrikeMarks2D.STRIKE_BADGE_GROUND
 		"PAYLOAD_INSET": return InsetSquare.PAYLOAD_INSET
 		"SOURCE_LINE_WIDTH": return SourceEdges2D.SOURCE_LINE_WIDTH
+		"REACH_FLASH_PERIOD": return SourceReach2D.REACH_FLASH_PERIOD
+		"REACH_FLASH_LOW": return SourceReach2D.REACH_FLASH_LOW
+		"REACH_BRACKET_INSET": return SourceReach2D.REACH_BRACKET_INSET
 		"GRID_LINE_INSET": return MoveGrid.GRID_LINE_INSET
 		"GRID_LINE_WIDTH": return MoveGrid.GRID_LINE_WIDTH
 		"GRID_FILL_GAP": return MoveGrid.GRID_FILL_GAP
@@ -2529,6 +2542,17 @@ static func write_static(host: Node3D, name: String, value: Variant) -> void:
 		"SOURCE_LINE_WIDTH":
 			SourceEdges2D.SOURCE_LINE_WIDTH = value
 			_restyle_source_edges(host)
+			return
+		# The reach brackets (#1319): the flash is read live; the inset re-places a standing reach.
+		"REACH_FLASH_PERIOD":
+			SourceReach2D.REACH_FLASH_PERIOD = value
+			return
+		"REACH_FLASH_LOW":
+			SourceReach2D.REACH_FLASH_LOW = value
+			return
+		"REACH_BRACKET_INSET":
+			SourceReach2D.REACH_BRACKET_INSET = value
+			_restyle_source_reach(host)
 			return
 		# The movement grid (#1074). All four regenerate the one texture each view already holds.
 		"GRID_LINE_INSET":
@@ -3569,12 +3593,19 @@ static func _restyle_action_queue(host: Node3D) -> void:
 static func _restyle_element_colours(host: Node3D) -> void:
 	_restyle_action_queue(host)
 	_restyle_source_edges(host)
+	_restyle_source_reach(host)
 
 
 static func _restyle_source_edges(host: Node3D) -> void:
 	var manager := overlay_manager_of(host)
 	if manager != null:
 		manager.restyle_source_edges()
+
+
+static func _restyle_source_reach(host: Node3D) -> void:
+	var manager := overlay_manager_of(host)
+	if manager != null:
+		manager.restyle_source_reach()
 
 
 static func _refresh_guard_markers(host: Node3D) -> void:

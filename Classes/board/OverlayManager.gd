@@ -421,6 +421,12 @@ var focus_outline_version := 0
 var source_edges: Array[Dictionary] = []
 var source_edges_version := 0
 var _source_edges_2d: SourceEdges2D
+# The aimed carving's reach (#1319): the cells a cast from its origin can draw on, and the element the
+# brackets wear. Empty when nothing is shown.
+var source_reach: Array[Vector2i] = []
+var source_reach_element: Elemental.Element = Elemental.Element.NONE
+var source_reach_version := 0
+var _source_reach_2d: SourceReach2D
 # A SQUAD's lines (#1070): the stroke round its cohesion range, and a tether from each member to its
 # leader -- see SquadLines2D. Data the way the reach lines are: SquadLines2D draws it flat,
 # OverlayMirror lifts it, and the version is the mirror's change signal (#308). The tether CHORDS are
@@ -629,6 +635,12 @@ func _ready() -> void:
 	if hover_overlay is CanvasItem:
 		_source_edges_2d.z_index = (hover_overlay as CanvasItem).z_index
 	add_child(_source_edges_2d)
+	# ...and its reach brackets (#1319), in the same band.
+	_source_reach_2d = SourceReach2D.new()
+	_source_reach_2d.name = "SourceReach2D"
+	if hover_overlay is CanvasItem:
+		_source_reach_2d.z_index = (hover_overlay as CanvasItem).z_index
+	add_child(_source_reach_2d)
 	# Queued attacks (#1247): the marks in the same band as the other board lines, and their footprints
 	# under the range fills -- a plain FILL sheet, THREAT's borrow, placed beneath it in tree order the
 	# way its 3D sort sits beneath it.
@@ -1005,6 +1017,43 @@ func restyle_source_edges() -> void:
 	source_edges_version += 1
 	if _source_edges_2d != null:
 		_source_edges_2d.queue_redraw()
+
+
+# The aimed carving's reach (#1319 slice 3; dev's D4): `cells` are Materia.reach_cells of the cast's
+# origin that lie on the board, bracketed in `element`, the one the carving draws on. Both views draw
+# this store; the flat view's node holds the flash's clock (source_reach_level).
+func show_source_reach(cells: Array[Vector2i], element: Elemental.Element) -> void:
+	if cells == source_reach and element == source_reach_element:
+		return
+	source_reach = cells.duplicate()
+	source_reach_element = element
+	source_reach_version += 1
+	if _source_reach_2d != null:
+		_source_reach_2d.show_cells(source_reach, element)
+
+
+func clear_source_reach() -> void:
+	var none: Array[Vector2i] = []
+	show_source_reach(none, Elemental.Element.NONE)
+
+
+# A knob moved: geometry or colour unchanged in the store, both views redraw a standing reach.
+func restyle_source_reach() -> void:
+	if source_reach.is_empty():
+		return
+	source_reach_version += 1
+	if _source_reach_2d != null:
+		_source_reach_2d.queue_redraw()
+
+
+# How bright the brackets are this frame, 0 to 1: the flat view's clock, read by the 3D mirror.
+func source_reach_level() -> float:
+	return _source_reach_2d.level_now() if _source_reach_2d != null else 1.0
+
+
+# The one colour a carving's reach wears: the first of what it draws on, by the wheel.
+static func reach_element(elements: Array[Elemental.Element]) -> Elemental.Element:
+	return _first_on_the_wheel(elements) if not elements.is_empty() else Elemental.Element.NONE
 
 
 # An element off the wheel (none is offered today: every source is a sigil element) ranks after it.
@@ -2244,6 +2293,7 @@ func clear_selection_overlays():
 	clear_squad_lines()
 	# ...and the aimed carving's source outline (#699) goes with the reach it is drawn over.
 	clear_source_edges()
+	clear_source_reach()
 	# The player's reach goes with the move layer it belongs to (#1066) -- they are two halves of
 	# one answer about one unit, and a red halo outliving its blue names nobody. The THREAT layer
 	# is deliberately NOT here: an enemy field is up because of a key or a pin, not a selection.
