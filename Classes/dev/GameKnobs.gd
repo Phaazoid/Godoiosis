@@ -993,7 +993,7 @@ const CLASS_KNOBS: Array[Dictionary] = [
 		"tip": "Whether the bolt comes down out of the sky onto the aimed cell at all. It is drawn down the attack.s OWN trajectory, so a rune authored to clear any height falls almost vertically and one authored flat draws a horizontal rod instead -- there is nothing to tune about the angle because the content already decided it."},
 	{"group": "Shock: the strike", "label": "Strike height", "static": "strike_height", "script": ARC_LIGHTNING_SCRIPT,
 		"min": 0.0, "max": 40.0, "step": 0.5,
-		"tip": "How much of that trajectory is drawn, in cells above the tile it lands on. Zap.s authored clearance puts the apex some fifty cells up, so this is really 'how tall is the strike' -- past about twelve it leaves the top of any framing the camera holds."},
+		"tip": "How much of that trajectory is drawn, in cells above the tile it lands on. Spark.s authored clearance puts the apex some fifty cells up, so this is really 'how tall is the strike' -- past about twelve it leaves the top of any framing the camera holds."},
 	{"group": "Shock: the strike", "label": "Strike lifetime", "static": "strike_life", "script": ARC_LIGHTNING_SCRIPT,
 		"min": 0.05, "max": 2.0, "step": 0.05,
 		"tip": "How long the sky bolt lasts. Judge it against the volley.s own beat rather than on its own: a strike shorter than the camera.s push-in is over before anyone has looked at it."},
