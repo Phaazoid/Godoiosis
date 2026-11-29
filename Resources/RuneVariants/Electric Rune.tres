@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" uid="uid://bgbidu2bbf33l" path="res://Classes/alchemy/TransmutationData.gd" id="1_6pdr4"]
 [ext_resource type="Script" uid="uid://ckrp1phgirys0" path="res://Classes/alchemy/RuneData.gd" id="2_qbmec"]
-[ext_resource type="Resource" uid="uid://do43xhhg1ueb8" path="res://Resources/TransmutationData/Zap.tres" id="2_r24jr"]
+[ext_resource type="Resource" uid="uid://b52fxpcemhb1o" path="res://Resources/TransmutationData/Spark.tres" id="2_r24jr"]
 
 [resource]
 script = ExtResource("2_qbmec")

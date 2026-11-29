@@ -1,5 +1,7 @@
 # The Glass Walk
 
+> **Since 2026-11-29 (#1621 slice 3):** Zap is retired. The Electric Rune casts **Spark** now: power 4, where Zap had 5, and it needs no source of lightning. **This board's lock is gone:** it was built on Zap working only beside the one vein, and Spark works anywhere. Nothing here was retuned, and the board has not been played since, so every lock, key and damage figure below describes the Zap version.
+
 **CLAUDE-AUTHORED, unreviewed.** Board: `Scenarios/missions/TheGlassWalk.tres`. Built 2026-11-10 on
 `main` at v0.340.1. Tiny (13 x 7, 55 open tiles), Rout with a 10-round clock, no weather, Night
 look, a fixed cast of three and no roster. Five enemies in four groups.

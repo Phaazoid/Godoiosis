@@ -21,7 +21,7 @@
 [ext_resource type="Script" uid="uid://bgbidu2bbf33l" path="res://Classes/alchemy/TransmutationData.gd" id="19_4jjm4"]
 [ext_resource type="Resource" uid="uid://b45bpc5o2diob" path="res://Resources/TransmutationData/Rock Throw.tres" id="20_3w2ig"]
 [ext_resource type="Script" uid="uid://ckrp1phgirys0" path="res://Classes/alchemy/RuneData.gd" id="21_rjdh3"]
-[ext_resource type="Resource" uid="uid://do43xhhg1ueb8" path="res://Resources/TransmutationData/Zap.tres" id="22_cxwwc"]
+[ext_resource type="Resource" uid="uid://b52fxpcemhb1o" path="res://Resources/TransmutationData/Spark.tres" id="22_cxwwc"]
 [ext_resource type="Script" uid="uid://dro6dvoog6jyi" path="res://Classes/weapons/instances/SpringspearWeaponInstance.gd" id="23_vm6ht"]
 [ext_resource type="Resource" uid="uid://fx3dcqyslgbe" path="res://Resources/Weapons/MainVarieties/Springspear.tres" id="24_fnegk"]
 [ext_resource type="Resource" uid="uid://df4pvueay4oiy" path="res://Resources/TransmutationData/Fireball.tres" id="25_5ans3"]

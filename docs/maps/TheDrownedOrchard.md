@@ -1,5 +1,7 @@
 # The Drowned Orchard
 
+> **Since 2026-11-29 (#1621 slice 3):** Zap is retired. The Electric Rune casts **Spark** now: power 4, where Zap had 5, and it needs no source of lightning. Where these notes say Zap, read Spark; the damage figures below were measured with Zap and are not re-run.
+
 **CLAUDE-AUTHORED, unreviewed.** Board: `Scenarios/missions/TheDrownedOrchard.tres`. Built
 2026-11-10 on `main` at v0.340.1. Medium (20 x 13), Rout in 24 rounds, Basics roster with a cap of
 5. The weather is drawn at the start: Clear, Rain or Snow, a third each. Ten enemies in three

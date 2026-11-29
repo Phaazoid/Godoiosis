@@ -816,7 +816,7 @@ settles that the next ribbon effect inherits:
 - **`BoardOverlays.add_beam_strip` is the one spelling of the ribbon recipe**, static and appending,
   with `beam_tangents` beside it. The overlay's `set_line` is one caller of it.
 - **The STRIKE is the attack's own trajectory.** `Reach.sight_trace` already computes what the aim
-  gate judged, so an attack authored to clear any height (Zap's `arc_clearance` of 99) descends
+  gate judged, so an attack authored to clear any height (Spark's `arc_clearance` of 99) descends
   almost vertically and one authored flat draws a horizontal rod — the effect describes the content
   instead of overriding it, and there is no angle constant anywhere in it. `ArcLightning.strike_tail`
   takes the last N cells of that fall; `BoardSpace.trace_point` is the one conversion from a trace's
