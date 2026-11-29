@@ -474,8 +474,8 @@ static func _box_state(state: TransmutationData.Channel) -> QueueStyle.Channel:
 # a `+` for each spare point. Shipped flat at #1019, which is why they said so little -- the shape was
 # right and the vocabulary was missing.
 #
-# THE POOL IS WALKED DOWN A COPY, sigil by sigil, so a 2-Fire recipe against Fire 1 draws one paid bar
-# and one hollow rather than two of either -- the aura line's own per-tick rule, one surface along.
+# EACH ATOM'S STATE IS AuraLine.tick_state's (#1319), over AuraRing.rows: a 2-Fire recipe against
+# Fire 1 draws one paid bar and one hollow, because that is what the line's ticks say. No second walk.
 #
 # SKINNED, because these sit on the list's paper, where the line above takes AUTHORED off the card's
 # own dark frame. Two grounds on one card is #814's rule, not an inconsistency.
@@ -488,22 +488,27 @@ static func cost_bars(carving: TransmutationData, wielder: Unit) -> Control:
 	bars.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	bars.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
-	var left: Dictionary[Elemental.Element, int] = {}
+	var rows: Dictionary[Elemental.Element, AuraRing.Row] = {}
+	for row: AuraRing.Row in AuraRing.rows(wielder, carving):
+		rows[row.element] = row
 	for element: Elemental.Element in carving.distinct_elements():
-		left[element] = wielder.get_element_aura(element) if wielder != null else 0
-	for element: Elemental.Element in carving.distinct_elements():
-		for _i in range(carving.demand_of(element)):
-			var paid: bool = left.get(element, 0) > 0
-			if paid:
-				left[element] = left[element] - 1
-			bars.add_child(_cost_bar(element, 1.0 if paid else HOLLOW_SWATCH_FILL, not paid))
+		var row: AuraRing.Row = rows.get(element)
+		if row == null:
+			push_error("RuneDetailCard: %s asks for an element the aura wheel has no row for" % carving.shown_name())
+			continue
+		for k in range(row.wanted):
+			bars.add_child(_cost_bar(element, AuraLine.tick_state(row, k)))
 
-	# What is LEFT after paying is the spare -- the halo's own number, said again in the list so the
-	# line and the row cannot disagree about how much is going spare.
+	# Past the recipe, the ticks the line calls SPARE -- the halo's own number, said again in the list.
+	# Uncapped: the line stops at the ring's display cap, the list does not.
 	var spare: Array[Elemental.Element] = []
 	for element: Elemental.Element in carving.damage_elements():
-		for _i in range(maxi(0, left.get(element, 0))):
-			spare.append(element)
+		var row: AuraRing.Row = rows.get(element)
+		if row == null:
+			continue
+		for k in range(row.wanted, row.depth):
+			if AuraLine.tick_state(row, k) == AuraLine.Tick.SPARE:
+				spare.append(element)
 	if not spare.is_empty():
 		var plus := Label.new()
 		plus.text = "+"
@@ -512,11 +517,18 @@ static func cost_bars(carving: TransmutationData, wielder: Unit) -> Control:
 		plus.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		bars.add_child(plus)
 		for element: Elemental.Element in spare:
-			bars.add_child(_cost_bar(element, SPARE_ALPHA, false))
+			bars.add_child(_cost_bar(element, AuraLine.Tick.SPARE))
 	return bars
 
 
-static func _cost_bar(element: Elemental.Element, alpha: float, outlined: bool) -> Control:
+# One bar in a tick's look: held is solid, asked-and-unpaid is hollow with an edge, spare is lighter.
+static func _cost_bar(element: Elemental.Element, tick: AuraLine.Tick) -> Control:
+	var outlined := tick == AuraLine.Tick.ASKED
+	var alpha := 1.0
+	if outlined:
+		alpha = HOLLOW_SWATCH_FILL
+	elif tick == AuraLine.Tick.SPARE:
+		alpha = SPARE_ALPHA
 	var tint := QueueStyle.element_ink(element)
 	var box := StyleBoxFlat.new()
 	box.bg_color = Color(tint, alpha)
