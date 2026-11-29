@@ -109,7 +109,7 @@ func test_a_swing_that_would_fell_our_own_is_never_taken() -> void:
 
 
 # The control: the same line through a squadmate it only SCRATCHES is still taken. The floor
-# refuses a fall, never friendly fire as such -- that stays a price in the damage term.
+# refuses a fall, never friendly fire as such -- that is a price, ranked below a removal (#1655).
 func test_a_swing_that_only_hurts_our_own_is_still_weighed_on_its_merits() -> void:
 	var board := _build_board()
 	var s := _line_through(board, 99)
@@ -434,9 +434,9 @@ func test_a_leader_that_ignores_the_mission_kill_does_not_walk_to_the_escort() -
 # --- #1230: limbs -- above damage, below saves, both ways ------------------------------------------
 
 func test_the_limb_term_sits_between_saves_and_damage() -> void:
-	assert_bool(AIScore.of(0, 0, 0, 0, 1, 0, 0).beats(AIScore.of(0, 0, 0, 0, 0, 99, 0))) \
+	assert_bool(AIScore.of(0, 0, 0, 0, 0, 1, 0, 0).beats(AIScore.of(0, 0, 0, 0, 0, 0, 99, 0))) \
 		.override_failure_message("a limb must outrank any amount of damage").is_true()
-	assert_bool(AIScore.of(0, 0, 0, 1, 0, 0, 0).beats(AIScore.of(0, 0, 0, 0, 9, 0, 0))) \
+	assert_bool(AIScore.of(0, 0, 0, 0, 1, 0, 0, 0).beats(AIScore.of(0, 0, 0, 0, 0, 9, 0, 0))) \
 		.override_failure_message("a save must outrank any number of limbs").is_true()
 
 
@@ -555,3 +555,106 @@ func test_a_hit_that_sets_off_crisis_still_counts_its_limb() -> void:
 	var score := AITactics._score_plan(ENEMY, plan, null, AIProfile.new())
 	assert_int(score.limbs).is_equal(1)
 	assert_int(score.removals).is_equal(0)
+
+
+# --- #1655: what our own attack does to our own side -- below removals, above everything else ------
+#
+# Dev, 2026-11-11: a caster may hurt itself or its squad, "but the AI should weight that very
+# negatively". The removal half is the control above (a line that scratches a squadmate and removes
+# two enemies is still taken).
+
+func test_own_harm_sits_between_removals_and_squad_breaks() -> void:
+	assert_bool(AIScore.of(0, 0, 0, 0, 0, 0, 1, 0).beats(AIScore.of(0, 0, 1, 9, 9, 9, 99, 0))) \
+		.override_failure_message("a clean scratch must outrank a hit on our own side, whatever else it earns").is_true()
+	assert_bool(AIScore.of(0, 1, 99, 0, 0, 0, 0, 0).beats(AIScore.of(0, 0, 0, 9, 9, 9, 99, 0))) \
+		.override_failure_message("a removal must outrank any amount of harm to our own side").is_true()
+	assert_bool(AIScore.of(0, 1, 1, 0, 0, 0, 0, 0).beats(AIScore.of(0, 1, 2, 0, 0, 0, 99, 0))) \
+		.override_failure_message("between two removals, the one that hurts us less must win").is_true()
+
+
+# A line through a sturdy squadmate into two sturdy enemies: nobody falls, and it lands more on them
+# than on us, so at par it outscored the clean shot.
+func _line_that_only_hurts(board: Dictionary) -> Dictionary:
+	var sturdy := {Stats.Stat.MHP: 99}
+	var attacker := _spawn(board, ENEMY, Vector2i(0, 0))
+	var line: WeaponAttackData = _weapon_of(attacker).template.main_attack
+	line.power = 10
+	line.hits_allies = true
+	P.line(line, 3)
+	var clean := _give_clean_shot(attacker)
+	var ally := _spawn(board, ENEMY, Vector2i(1, 0), sturdy)
+	board.squad_manager.join_squad(ally, attacker.squad)
+	_spawn(board, PLAYER, Vector2i(2, 0), sturdy)
+	_spawn(board, PLAYER, Vector2i(3, 0), sturdy)
+	return {"attacker": attacker, "line": line, "clean": clean, "ally": ally}
+
+
+func test_a_clean_hit_is_chosen_over_a_bigger_one_that_hurts_our_own() -> void:
+	var board := _build_board()
+	var s := _line_that_only_hurts(board)
+	var attacker: Unit = s.attacker
+	var through: Array[BaseAction] = [H.stamped_attack(attacker, s.ally)]
+	var dirty: AIScore = AITactics._score_plan(ENEMY,
+			board.squad_manager.resolve_hypothetical(attacker.squad, through, _ctx(board)), null, AIProfile.new())
+	assert_bool(dirty.own_harm > 0 and dirty.damage > 0 and dirty.removals == 0).override_failure_message(
+			"fixture: the line must hurt our own, net damage in our favour and remove nobody; it scored %s" % dirty) \
+		.is_true()
+
+	AITactics.queue_main_action(attacker, _ctx(board), board.squad_manager, ATTACK_ONLY)
+
+	var aim := _queued_attack(attacker)
+	assert_object(aim).override_failure_message("fixture: the attacker queued nothing at all").is_not_null()
+	if aim == null:
+		return
+	assert_object(aim.fired_attack).override_failure_message(
+			"the AI hit its own squadmate for a bigger number when a clean shot was on offer").is_same(s.clean)
+
+
+# #711 stands: with nothing else to do, the cast that hurts us is still taken.
+func test_a_hit_that_hurts_our_own_is_still_taken_when_it_is_the_only_one() -> void:
+	var board := _build_board()
+	var s := _line_that_only_hurts(board)
+	var attacker: Unit = s.attacker
+	var none: Array[WeaponAttackData] = []
+	_weapon_of(attacker).template.extra_attacks = none
+
+	AITactics.queue_main_action(attacker, _ctx(board), board.squad_manager, ATTACK_ONLY)
+
+	var aim := _queued_attack(attacker)
+	assert_object(aim).override_failure_message(
+			"the AI passed up its only attack because it hurts our own").is_not_null()
+
+
+# A shock that arcs back through wet bodies to its own caster: the caster is a row of its own volley.
+func test_a_shock_that_arcs_back_to_its_caster_counts_as_own_harm() -> void:
+	var board := _build_board()
+	var sturdy := {Stats.Stat.MHP: 99}
+	var caster := _spawn(board, ENEMY, Vector2i(1, 1), sturdy)
+	_weapon_of(caster).template.main_attack.elemental_damage_type = Elemental.Element.SHOCK
+	var foe := _spawn(board, PLAYER, Vector2i(2, 1), sturdy)
+	caster.add_element_state(Elemental.State.WET)
+	foe.add_element_state(Elemental.State.WET)
+	var cast: Array[BaseAction] = [H.stamped_attack(caster, foe)]
+	var plan: ResolvedPlan = board.squad_manager.resolve_hypothetical(caster.squad, cast, _ctx(board))
+	var came_home := 0
+	for a in plan.attacks:
+		if a.target == caster and a.resolved != null:
+			came_home += a.resolved.damage
+	assert_int(came_home).override_failure_message(
+			"fixture: the current never arced back to its caster").is_greater(0)
+
+	assert_int(AITactics._score_plan(ENEMY, plan, null, AIProfile.new()).own_harm).is_equal(came_home)
+
+
+# What a counter costs us stays the last tie-break (w): the AI never chose it.
+func test_a_counters_damage_stays_out_of_own_harm() -> void:
+	var board := _build_board()
+	var sturdy := {Stats.Stat.MHP: 99}
+	var attacker := _spawn(board, ENEMY, Vector2i(1, 1), sturdy)
+	var defender := _spawn(board, PLAYER, Vector2i(2, 1), sturdy)
+	var swing: Array[BaseAction] = [H.stamped_attack(attacker, defender)]
+	var plan: ResolvedPlan = board.squad_manager.resolve_hypothetical(attacker.squad, swing, _ctx(board))
+	var score: AIScore = AITactics._score_plan(ENEMY, plan, null, AIProfile.new())
+	assert_int(score.taken).override_failure_message("fixture: the defender's counter landed nothing").is_greater(0)
+
+	assert_int(score.own_harm).override_failure_message("a counter was priced as our own attack hurting us").is_equal(0)

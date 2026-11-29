@@ -200,6 +200,10 @@ Build under test: `main` at `e64c760f` (v0.340.1) unless an entry says otherwise
   third of its own squad's health in one cast is not weighing its own side, and one that downs
   itself is a strange way to lose. The score "never fells its own side" (the AI note says so);
   it seems not to count the caster.
+- **2026-11-29 (#1655):** the score does count the caster; a Hard caster already refused a cast
+  that downs itself, and the self-down here was most likely a counter arcing home. What changed:
+  harm an AI attack does to its own side now ranks just below removals. The only-option cast and
+  the counter are still open on the issue.
 
 ### S21. An allied AI unit's line attack goes through the player's units
 

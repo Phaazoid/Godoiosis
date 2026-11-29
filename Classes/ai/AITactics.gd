@@ -775,11 +775,21 @@ static func _score_plan(faction: Team.Faction, plan: ResolvedPlan, stakes: _Stak
 	# enemy, which is exactly the head-to-head the dev ruled a body must lose. Asked of the LIVE
 	# board like the clamp it belongs to: a body the PLAN fells is a removal, not this. A drowning body
 	# (#1657) holds all its HP and is a body all the same.
+	#
+	# OUR OWN ATTACK HURTING OUR OWN SIDE IS ITS OWN TERM (#1655, dev 2026-11-11: "the AI should weight
+	# that very negatively"), ranked just below removals: the same capped number, summed over our side.
+	# `dealt` holds attack rows and sinks alone -- a reaction adds its victim at zero -- so what a
+	# counter costs us stays in w. The damage term keeps its subtraction; this one is compared first.
 	var net := 0
+	var own_harm := 0
 	for victim: Unit in dealt:
 		var cap: int = 1 if victim.awaits_rescue() else maxi(victim.get_current_hp(), 0)
 		var counted: int = mini(int(dealt[victim]), cap)
-		net += counted if Team.is_enemy(faction, victim.get_faction()) else -counted
+		if Team.is_enemy(faction, victim.get_faction()):
+			net += counted
+		else:
+			net -= counted
+			own_harm += counted
 	for patient: Unit in restored:
 		var gained: int = restored[patient]
 		net += -gained if Team.is_enemy(faction, patient.get_faction()) else gained
@@ -833,7 +843,7 @@ static func _score_plan(faction: Team.Faction, plan: ResolvedPlan, stakes: _Stak
 			if victim.must_survive and not victim.is_dead() \
 					and PlanResolver.projected_lifecycle(victim, plan.hypo) == Unit.LifecycleState.DEAD:
 				mission += 1 if Team.is_enemy(faction, Team.Faction.PLAYER) else -1
-	return AIScore.of(mission, removals, splits, saves, limbs, net, taken)
+	return AIScore.of(mission, removals, own_harm, splits, saves, limbs, net, taken)
 
 
 # The DERIVED rows: counters the plan drew, plus any watch shots it set off. Deliberately NOT
