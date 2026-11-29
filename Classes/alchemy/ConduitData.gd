@@ -6,7 +6,7 @@ extends Item
 #
 # The materia law's amendment (Phaazoid, 2026-10-11): a strong or rare carving MAY be gated by
 # materia, as long as that materia is not consumed -- a store the carving draws from, like the yellow
-# diamond holding the lightning Zap pushes. It supplies an ARGUMENT, never a verb, and only to the
+# diamond holding the lightning a carving pushes. It supplies an ARGUMENT, never a verb, and only to the
 # unit carrying it: CellSubstances counts its substance as present for that unit's casts, so a carving
 # needing it fizzles without it and holds with it.
 #

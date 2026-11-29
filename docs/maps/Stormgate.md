@@ -1,5 +1,7 @@
 # Stormgate
 
+> **Since 2026-11-29 (#1621 slice 3):** Zap is retired. The Electric Rune casts **Spark** now: power 4, where Zap had 5, and it needs no source of lightning. Where these notes say Zap, read Spark; the damage figures below were measured with Zap and are not re-run.
+
 **CLAUDE-AUTHORED, unreviewed.** Board: `Scenarios/missions/Stormgate.tres`. Built 2026-11-10 on
 `main` at v0.340.1. Medium (20 x 16), Rout, lost if an enemy enters the gate, Thunderstorm, Storm
 look, Warband roster with a cap of 5. Nine enemies in four groups, and three allied militia run by

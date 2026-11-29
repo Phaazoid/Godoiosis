@@ -34,11 +34,11 @@ extends Node3D
 # --- The knobs (Game tab -> Elemental -> Shock) -------------------------------------
 
 # THE SKY STRIKE. Drawn down the shot's OWN trajectory, which the aim gate already computed
-# (Reach.sight_trace) -- so an attack authored to clear any height, as Zap is, descends almost
+# (Reach.sight_trace) -- so an attack authored to clear any height, as Spark is, descends almost
 # vertically, and one authored flat draws a horizontal rod instead. That is the effect describing
 # the content rather than overriding it, and it is why there is no "angle" knob here.
 static var sky_strike := true
-# How much of that trajectory is drawn, in cells above where it lands. Zap's authored clearance puts
+# How much of that trajectory is drawn, in cells above where it lands. Spark's authored clearance puts
 # the apex some fifty cells up; this is the part of the fall you see.
 static var strike_height := 8.0
 static var strike_life := 0.45
@@ -153,7 +153,7 @@ var bolts_drawn := 0
 
 # The look the CURRENT strike is wearing (#900): the attack's own EffectLook for SHOCK, or an empty
 # one meaning every value falls through to the statics above. Never null, so every read below is one
-# call with no guard, and REPLACED per strike rather than merged -- a Zap's overrides leaking into
+# call with no guard, and REPLACED per strike rather than merged -- a Spark's overrides leaking into
 # the next Shock Rod is the failure this shape has.
 #
 # The six MATERIAL rows (the core's colour, both widths, both brightnesses, the edge) are shader
@@ -494,7 +494,7 @@ static func envelope(t: float, tail: float) -> float:
 # The DESCENDING TAIL of a trajectory: the last `height` cells of it, measured above where it lands.
 #
 # This is what turns an authored attack into a sky strike without either end inventing a number. A
-# shot authored to clear anything (Zap's arc_clearance of 99) has an apex tens of cells up, and this
+# shot authored to clear anything (Spark's arc_clearance of 99) has an apex tens of cells up, and this
 # takes the part of the fall worth watching; a shot authored FLAT never breaks the ceiling at all, so
 # the whole line comes back and it draws as a horizontal rod from the shooter. Both are correct, and
 # neither is a special case here.

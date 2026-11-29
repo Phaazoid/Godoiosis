@@ -49,7 +49,7 @@
 [ext_resource type="Texture2D" uid="uid://buny5e1sls61a" path="res://Art/Units/MapSprites/Orc rider_Downed.png" id="47_phj71"]
 [ext_resource type="Texture2D" uid="uid://djqlvi6dm8dd7" path="res://Art/Units/MapSprites/Orc rider.png" id="48_i7myh"]
 [ext_resource type="Texture2D" uid="uid://x6su4kl05dm1" path="res://Art/Units/MapSprites/Orc rider_Moving.png" id="49_yukml"]
-[ext_resource type="Resource" uid="uid://do43xhhg1ueb8" path="res://Resources/TransmutationData/Zap.tres" id="50_41b5t"]
+[ext_resource type="Resource" uid="uid://b52fxpcemhb1o" path="res://Resources/TransmutationData/Spark.tres" id="50_41b5t"]
 [ext_resource type="Script" uid="uid://r164wfj5hc04" path="res://Classes/alchemy/ConduitData.gd" id="51_eth27"]
 [ext_resource type="Resource" path="res://Resources/Substances/lightning.tres" id="52_2ofyh"]
 [ext_resource type="Texture2D" uid="uid://81alxmwnp6ll" path="res://Art/Units/MapSprites/Demon_B_Downed.png" id="53_xmsrl"]

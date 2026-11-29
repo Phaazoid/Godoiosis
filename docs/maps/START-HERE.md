@@ -1,5 +1,7 @@
 # Start here
 
+> **Since 2026-11-29 (#1621 slice 3):** Zap is retired. The Electric Rune casts **Spark** now: power 4, where Zap had 5, and it needs no source of lightning. Where these notes say Zap, read Spark; the damage figures below were measured with Zap and are not re-run.
+
 **CLAUDE-AUTHORED, unreviewed.** A one-page way into this folder, written after the twelfth board and updated for the thirteenth.
 Everything below is my read of my own work; none of it has been seen in the windowed game.
 

@@ -55,7 +55,7 @@
 [ext_resource type="Texture2D" uid="uid://b5tgfei3m0xaw" path="res://Art/Units/MapSprites/Necromancer_Moving.png" id="53_a6gx0"]
 [ext_resource type="Resource" uid="uid://migwb2q24cv7" path="res://Resources/RuneVariants/Fire Rune.tres" id="54_ue5j4"]
 [ext_resource type="Resource" uid="uid://oysqp74gyp72" path="res://Resources/Armor/AsbestosShroud.tres" id="55_kc5xv"]
-[ext_resource type="Resource" uid="uid://do43xhhg1ueb8" path="res://Resources/TransmutationData/Zap.tres" id="56_xtn40"]
+[ext_resource type="Resource" uid="uid://b52fxpcemhb1o" path="res://Resources/TransmutationData/Spark.tres" id="56_xtn40"]
 [ext_resource type="Script" uid="uid://r164wfj5hc04" path="res://Classes/alchemy/ConduitData.gd" id="57_ounvg"]
 [ext_resource type="Resource" uid="uid://bc2y2ol3e141c" path="res://Resources/Substances/lightning.tres" id="58_dgfl8"]
 [ext_resource type="Texture2D" uid="uid://81alxmwnp6ll" path="res://Art/Units/MapSprites/Demon_B_Downed.png" id="59_5b4ra"]

@@ -1,5 +1,7 @@
 # Meltwater
 
+> **Since 2026-11-29 (#1621 slice 3):** Zap is retired. The Electric Rune casts **Spark** now: power 4, where Zap had 5, and it needs no source of lightning. Where these notes say Zap, read Spark; the damage figures below were measured with Zap and are not re-run.
+
 **CLAUDE-AUTHORED, unreviewed.** Board: `Scenarios/missions/Meltwater.tres`. Built 2026-11-10 on
 `main` at v0.340.1. Medium (22 x 16), Capture, no clock, Light Snow (heat down one step), Overcast
 look, Warband roster with a cap of 5. Eight enemies in five groups.
