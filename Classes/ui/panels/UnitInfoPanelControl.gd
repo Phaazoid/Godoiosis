@@ -76,7 +76,7 @@ func set_unit(unit: Unit, can_act := false, board: BoardContext = null):
 	stats_section.set_unit(unit, board)
 	inventory_panel.set_unit(unit, can_act)
 	squad_panel.set_unit(unit)
-	states_bar.set_unit(unit)
+	states_bar.set_unit(unit, board)
 	unit.movement.movement_finished.connect(_refresh_derived_rows)
 
 # Re-read only the derived numbers. set_unit early-returns on the same unit (it's called on every
@@ -88,6 +88,7 @@ func _refresh_derived_rows():
 	if current_unit == null:
 		return
 	stats_section.set_unit(current_unit, current_board)
+	states_bar.set_unit(current_unit, current_board)
 
 # Whether the open unit's gear verbs are offered (#1351). game re-asks at each edge of a fact its gate
 # reads; only a CHANGE reaches the section, since re-gating closes whatever popup is open.

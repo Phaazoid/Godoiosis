@@ -105,11 +105,11 @@ func restyle() -> void:
 		_draw_tile(_tile_cell)
 
 # The unit card alone. world_pos anchors the top-or-bottom parking decision.
-func show_unit(unit: Unit, world_pos: Vector2, left_x: int = MARGIN) -> void:
+func show_unit(unit: Unit, world_pos: Vector2, left_x: int = MARGIN, board: BoardContext = null) -> void:
 	_tile_cell = GridUtils.NO_CELL
 	_follow = null
 	current_unit = unit
-	hover_gridcontainer.set_unit(unit)
+	hover_gridcontainer.set_unit(unit, board)
 	hover_panel.visible = true
 	_tile_panel.visible = false
 	_content_shown = true

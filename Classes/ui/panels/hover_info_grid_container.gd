@@ -10,6 +10,8 @@ const STATUS_ICON_SIZE := Vector2i(16, 16)
 const CRISIS_ICON := preload("res://Art/Icons/ActionIcons/CrisisIcon.png")
 
 var unit: Unit
+# The board the unit stands on, for a state held only while standing there (#1319).
+var board: BoardContext
 @onready var portrait_texture = $PortraitTexture
 @onready var name_label = $NameRow/NameLabel
 @onready var states_row = $NameRow/StatesRow
@@ -19,13 +21,14 @@ func restyle() -> void:
 	name_label.add_theme_color_override("font_color", QueueStyle.ink(QueueStyle.Role.TITLE_TEXT))
 	hp_label.add_theme_color_override("font_color", QueueStyle.ink(QueueStyle.Role.FRAME_TEXT))
 
-func set_unit(target: Unit):
+func set_unit(target: Unit, on_board: BoardContext = null):
 	if unit:
 		unit.unit_instance.hp_changed.disconnect(_on_hp_changed)
 		unit.unit_instance.died.disconnect(_on_unit_died)
 		unit.stats_changed.disconnect(_on_stats_changed)
 		unit.downed_countdown_changed.disconnect(_on_countdown_changed)
 	unit = target
+	board = on_board
 
 	if unit == null:
 		name_label.text = ""
@@ -67,7 +70,7 @@ func _refresh_hp():
 func _refresh_status_icons():
 	if unit == null:
 		return
-	StateIcons.populate(states_row, unit.element_states)
+	StateIcons.populate(states_row, GasRules.states_of(unit, board))
 	# The glyph says it is a body, the count says how long it has — two claims since #1002, because a
 	# heal stops the clock without standing anyone up.
 	if unit.awaits_rescue():

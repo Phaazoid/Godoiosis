@@ -67,6 +67,18 @@ static func states_while_standing(packed: int) -> Array[Elemental.State]:
 	return out
 
 
+# Every state `unit` is in right now (#1319): the ones it holds, then any it holds only while it stands
+# where it does. The one list a readout draws; a null board gives the held states alone.
+static func states_of(unit: Unit, board: BoardContext) -> Array[Elemental.State]:
+	var shown: Array[Elemental.State] = unit.element_states.duplicate()
+	if board == null:
+		return shown
+	for state: Elemental.State in states_while_standing(board.gas_at(unit.movement.cell)):
+		if not shown.has(state):
+			shown.append(state)
+	return shown
+
+
 # What standing in this kind at this level does, as the tile card says it ("Smoked: -2 COH"); empty
 # when it does nothing there.
 static func standing_text(kind: Gas.Kind, level: int) -> String:
