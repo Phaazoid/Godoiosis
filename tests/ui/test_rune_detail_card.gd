@@ -474,6 +474,109 @@ func test_a_held_rune_names_its_form_under_its_damage() -> void:
 	assert_str(lines[2]).is_equal(carving.form_text(wielder.state))
 
 
+# --- the form's plate (#1319 slice 7) ---------------------------------------------------------------
+
+# A formed carving whose form strikes a three-cell row where the carving strikes one cell.
+func _wide_form(name: String, form_name: String) -> TransmutationData:
+	var carving := _formed(name, form_name)
+	var stamp: Array[Vector2i] = [Vector2i(-1, 0), Vector2i.ZERO, Vector2i(1, 0)]
+	var shape := AttackShape.new()
+	shape.stamp = stamp
+	carving.empowered.attack_shape = shape
+	return carving
+
+
+# The cells a plate paints as COVERED, read off what it drew.
+static func _covered(plate: ShapePlate) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	for node: Node in plate.grid().get_children():
+		var cell := node as Control
+		var box := cell.get_theme_stylebox("panel") as StyleBoxFlat
+		if box != null and box.bg_color == OverlayManager.aim_fill_color():
+			var at: Vector2i = cell.get_meta(PathLines.CELL_META)
+			out.append(at)
+	return out
+
+
+static func _cell_px(plate: ShapePlate) -> float:
+	return (plate.grid().get_child(0) as Control).custom_minimum_size.x
+
+
+# The second plate draws the FORM, not the carving again: its covered cells are what a plate handed
+# the derived carving draws, and they differ from the base plate's beside it.
+func test_a_form_with_its_own_shape_gets_a_plate_of_its_own() -> void:
+	var carving := _wide_form("Ember", "Blaze")
+	var carvings: Array[TransmutationData] = [carving]
+	var card := await _open(_rune(carvings), _alchemist({FIRE: 3}))
+
+	assert_bool(card._form_frame.visible).override_failure_message(
+		"a form with its own shape drew no plate").is_true()
+	assert_str(card._base_name.text).is_equal("Ember")
+	assert_str(card._form_name.text).is_equal("Blaze")
+
+	var reference: ShapePlate = auto_free(ShapePlate.new())
+	reference.show_attack(carving.empowered_carving())
+	var form_cells := _covered(card._form_plate)
+	var base_cells := _covered(card._plate)
+	assert_int(form_cells.size()).override_failure_message("the form's plate covers nothing").is_greater(0)
+	assert_array(form_cells).is_equal(_covered(reference))
+	assert_bool(form_cells == base_cells).override_failure_message(
+		"the form's plate drew the carving's own shape again").is_false()
+
+
+# A form that changes no shape is already said in words, and a plain carving has nothing to add:
+# both keep the one large plate.
+func test_a_form_with_no_shape_and_a_plain_carving_keep_the_one_plate() -> void:
+	var carvings: Array[TransmutationData] = [_formed("Ember", "Blaze"), _circle("Push(F)", "Tap")]
+	var rune := _rune(carvings)
+	var card := await _open(rune, _alchemist({FIRE: 3}))
+
+	for i in range(rune.inscriptions.size()):
+		card._on_carving_picked(i)
+		var who: String = rune.inscriptions[i].display_name
+		assert_bool(card._form_frame.visible).override_failure_message(
+			"%s drew a form plate" % who).is_false()
+		assert_bool(card._base_name.visible).override_failure_message(
+			"%s named its lone plate" % who).is_false()
+		assert_int(card._plate.box_px).override_failure_message(
+			"%s drew its plate small" % who).is_equal(RuneDetailCard.PLATE_PX)
+
+
+# Through the PICKER, which refreshes the readout alone: the layout has to follow the pick both ways,
+# and the base plate has to come back to full size, not stay at the pair's.
+func test_picking_between_a_shaped_form_and_a_plain_carving_swaps_the_layout() -> void:
+	var carvings: Array[TransmutationData] = [_wide_form("Ember", "Blaze"), _circle("Push(F)", "Tap")]
+	var card := await _open(_rune(carvings), _alchemist({FIRE: 3}))
+
+	card._on_carving_picked(0)
+	var paired_px := _cell_px(card._plate)
+	assert_bool(card._form_frame.visible).is_true()
+
+	card._on_carving_picked(1)
+	assert_bool(card._form_frame.visible).override_failure_message(
+		"the form's plate outlived its carving").is_false()
+	assert_float(_cell_px(card._plate)).override_failure_message(
+		"the lone plate stayed at the pair's size").is_greater(paired_px)
+
+	card._on_carving_picked(0)
+	assert_bool(card._form_frame.visible).override_failure_message(
+		"the form's plate never came back").is_true()
+	assert_float(_cell_px(card._plate)).is_equal(paired_px)
+
+
+# The pair takes the one plate's room and no more, whatever the names are.
+func test_the_pair_is_no_wider_than_the_plate_it_replaces() -> void:
+	var long := "A carving name long enough to widen anything that let it"
+	var carvings: Array[TransmutationData] = [_wide_form(long, long)]
+	var card := await _open(_rune(carvings), _alchemist({FIRE: 3}))
+	await await_idle_frame()
+
+	assert_bool(card._form_frame.visible).is_true()
+	assert_float(card._plates.size.x).override_failure_message(
+		"the two plates are %.0fpx wide; the one plate's room is %d" % [
+			card._plates.size.x, RuneDetailCard.PLATE_PX]).is_less_equal(float(RuneDetailCard.PLATE_PX))
+
+
 # A blank rune OPENS rather than being a card with nothing on it: what it has room for, and that its
 # temper is still unspent, are the two facts a player opens it to learn.
 func test_a_blank_rune_opens_and_says_it_is_blank() -> void:

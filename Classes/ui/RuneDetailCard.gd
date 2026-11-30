@@ -17,6 +17,10 @@ extends ModalCard
 # verdict -- it explains its own marks and judges nothing, so whether a carving actually channels is
 # printed here, off the carving's own ladder.
 #
+# A FORM WITH A SHAPE OF ITS OWN GETS A SECOND PLATE (#1319 slice 7): the carving and what it becomes,
+# side by side at ShapePlate's own size, in exactly the one plate's room. Any other carving keeps the
+# one large plate, since a form that only hits harder or shoves further is already said in words.
+#
 # IT HAS BOTH OF QueueStyle'S GROUNDS, exactly as ModFittingCard does and for the same reason (#814):
 # ModalCard's frame is panel_box(), dark under either palette, so the line takes AUTHORED ink and the
 # readout labels take the FRAME roles -- while the carvings list is a section box, i.e. paper under
@@ -56,6 +60,12 @@ var _carving: TransmutationData
 
 var _picker: OptionButton
 var _plate: ShapePlate
+# The form's plate and the two names, shown only while the picked carving's form has its own shape.
+var _plates: HBoxContainer
+var _base_name: Label
+var _form_frame: VBoxContainer
+var _form_name: Label
+var _form_plate: ShapePlate
 var _line: AuraLine
 var _headline: Label
 var _damage: Label
@@ -134,8 +144,18 @@ func _build_readout(parent: Container) -> void:
 
 	# NEVER CROPPED: cropping the plate to buy the column some width was proposed and turned down (dev:
 	# "Keeping the full size helps give a sense of scale"), and since #1319 it takes the ring's room too.
+	_plates = HBoxContainer.new()
+	_plates.add_theme_constant_override("separation", STRIP_SEP)
+	_plates.alignment = BoxContainer.ALIGNMENT_CENTER
+	_plates.custom_minimum_size.x = PLATE_PX
+	strip.add_child(_plates)
+	_base_name = _plate_name()
 	_plate = ShapePlate.new(PLATE_PX)
-	strip.add_child(_plate)
+	_plates.add_child(_framed(_base_name, _plate))
+	_form_name = _plate_name()
+	_form_plate = ShapePlate.new()
+	_form_frame = _framed(_form_name, _form_plate)
+	_plates.add_child(_form_frame)
 
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 3)
@@ -179,6 +199,52 @@ func _build_readout(parent: Container) -> void:
 	dim.a = RECIPE_ALPHA
 	_recipe.add_theme_color_override("default_color", dim)
 	column.add_child(_recipe)
+
+
+# A plate under its name. The name is clipped at a plate's width, so a long one cannot widen the pair.
+func _framed(title: Label, plate: ShapePlate) -> VBoxContainer:
+	var frame := VBoxContainer.new()
+	frame.add_theme_constant_override("separation", 3)
+	frame.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	frame.add_child(title)
+	frame.add_child(plate)
+	return frame
+
+
+func _plate_name() -> Label:
+	var label := Label.new()
+	label.add_theme_font_size_override("font_size", 9)
+	label.add_theme_color_override("font_color", QueueStyle.ink(QueueStyle.Role.FRAME_TEXT))
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.clip_text = true
+	label.custom_minimum_size.x = ShapePlate.BOX_PX
+	label.visible = false
+	return label
+
+
+# The carving's plate alone at full size, or the carving and its form side by side (#1319 slice 7).
+func _refresh_plates() -> void:
+	var form := _shaped_form()
+	var paired := form != null
+	_plate.box_px = ShapePlate.BOX_PX if paired else PLATE_PX
+	_plate.show_attack(_carving)
+	_base_name.visible = paired
+	_form_frame.visible = paired
+	_form_name.visible = paired
+	if not paired:
+		return
+	_base_name.text = _carving_name(_carving)
+	_form_name.text = _carving_name(form)
+	_form_plate.show_attack(form)
+	# Hold the single plate's height, so picking between the two layouts does not move the card.
+	_plates.custom_minimum_size.y = PLATE_PX + 3 + _form_name.get_minimum_size().y
+
+
+# The picked carving's form, when it strikes a shape of its own; null for any other carving.
+func _shaped_form() -> TransmutationData:
+	if _carving == null or _carving.empowered == null or not _carving.empowered.has_own_shape():
+		return null
+	return _carving.empowered_carving()
 
 
 # WHAT THE LINE'S MARKS MEAN, spelled out (dev, 2026-09-18: *"add the legend row that you included
@@ -330,7 +396,7 @@ func _refresh_readout() -> void:
 	var carrier := "in the stash" if _wielder == null else "carried by %s" % _wielder.get_unit_name()
 	_headline.text = "%s  ·  %s rune  ·  %s" % [_rune.shown_name(), size_word, carrier]
 
-	_plate.show_attack(_carving)
+	_refresh_plates()
 	_line.set_carving(_carving)
 	# The boardless readout (#1319): the numbers scale off the WIELDER's aura, so a rune nobody holds
 	# shows none rather than a number computed against nobody -- only the carving's own facts, what it
