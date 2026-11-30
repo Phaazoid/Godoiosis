@@ -927,3 +927,28 @@ func test_both_kinds_of_chip_wear_the_same_chrome() -> void:
 	var b := plain.get_theme_stylebox("normal") as StyleBoxFlat
 	assert_bool(a.bg_color == b.bg_color).is_true()
 	assert_bool(a.border_color == b.border_color).is_true()
+
+
+# --- what this board's air does to the carving shown (#1319 slice 9) -------------------------------
+
+# The card reads the board's air once, at open, and says the roster's own line for the carving shown.
+func test_the_card_says_what_this_boards_air_does_to_the_carving() -> void:
+	var carving := _circle("Break(F, A) + Push(F2)", "Ember")
+	var carvings: Array[TransmutationData] = [carving]
+	var rune := _rune(carvings)
+	var wielder := _alchemist({FIRE: 3, AIR: 1})
+
+	sm.current_atmosphere = {} as Dictionary[String, int]
+	var plain := await _open(rune, wielder)
+	assert_str(plain._damage.text).override_failure_message(
+		"Normal air put an air line on the card").not_contains(" here")
+	plain.queue_free()
+
+	var reading: Dictionary[String, int] = {}
+	reading["vital_air"] = Atmosphere.normal_of("vital_air") + 2 * Atmosphere.step_of("vital_air")
+	sm.current_atmosphere = reading
+	var says := carving.air_line(sm.air_reading())
+	assert_str(says).override_failure_message(
+		"the fixture's air moves the fixture's carving by nothing, so there is nothing to say").is_not_empty()
+	var card := await _open(rune, wielder)
+	assert_str(card._damage.text).contains(says)

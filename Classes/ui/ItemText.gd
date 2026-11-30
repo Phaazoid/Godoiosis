@@ -18,12 +18,12 @@ extends Object
 # (dev, 2026-09-05), so the wielder-scaled terms drop out. Null is not a lesser caller to be
 # tolerated -- every term that needs a wielder is guarded, because a rune's carving detail reads
 # aura straight off the unit and would crash rather than degrade.
-static func hover(item: Item, unit: Unit = null) -> String:
+static func hover(item: Item, unit: Unit = null, air: Dictionary = {}) -> String:
 	if item == null:
 		return ""
 	# shown_name(), never display_name: a derived generic carries no name of its own (#745).
 	var lines: Array[String] = [item.shown_name()]
-	lines.append_array(_mechanical_lines(item, unit))
+	lines.append_array(_mechanical_lines(item, unit, air))
 	# describe(), never the field: a weapon inherits its family's wording when it carries none (#745).
 	if item.describe() != "":
 		lines.append("")
@@ -33,7 +33,7 @@ static func hover(item: Item, unit: Unit = null) -> String:
 
 # One branch per kind that has something a player decides on. A kind with no generator falls
 # through to its name alone, which is the honest answer rather than a placeholder.
-static func _mechanical_lines(item: Item, unit: Unit) -> Array[String]:
+static func _mechanical_lines(item: Item, unit: Unit, air: Dictionary = {}) -> Array[String]:
 	var lines: Array[String] = []
 
 	var weapon := item as WeaponInstance
@@ -82,6 +82,11 @@ static func _mechanical_lines(item: Item, unit: Unit) -> Array[String]:
 			var detail := t.boardless_text(UnitState.of(unit))
 			if detail != "":
 				lines.append(detail)
+			# What this board's air does to it, then why (#1319); nothing where no reading was handed.
+			var air_line := t.air_line(air)
+			if air_line != "":
+				lines.append(air_line)
+				lines.append_array(Atmosphere.step_lines(t.air_steps(air)))
 			if unit == null:
 				continue
 			var reason: String = rune.attack_block_reason(unit.state, t)

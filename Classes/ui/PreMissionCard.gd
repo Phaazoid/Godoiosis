@@ -794,9 +794,15 @@ func _item_row(item: Item) -> Control:
 	row.add_theme_stylebox_override("panel",
 		QueueStyle.row_box(reason != "", item == selected_item))
 
+	# The row's line, then under a rune what this board's air does to each carving it moves (#1319).
+	var body := VBoxContainer.new()
+	body.add_theme_constant_override("separation", 0)
+	row.add_child(body)
 	var line := HBoxContainer.new()
 	line.add_theme_constant_override("separation", 4)
-	row.add_child(line)
+	body.add_child(line)
+	for air_text: String in _air_lines(item):
+		body.add_child(_air_label(air_text))
 
 	var name_label := Label.new()
 	# shown_name(), never the field (#945): a DERIVED generic (#835) carries no name of its own and
@@ -823,12 +829,45 @@ func _item_row(item: Item) -> Control:
 
 	# What the piece SAYS is ItemText's (#137); the refusal stays here, because only a card has a
 	# wielder for a gate to be failed by.
-	var tip := ItemText.hover(item, unit)
+	var tip := ItemText.hover(item, unit, _air())
 	if reason != "":
 		tip += "\n%s" % reason
 	row.tooltip_text = UiText.wrap(tip)
 	row.mouse_filter = Control.MOUSE_FILTER_STOP
 	return row
+
+
+# The board's air as CONDITIONS shows it (#1319): the authored reading moved by the drawn weather.
+func _air() -> Dictionary:
+	if _controller == null:
+		return {}
+	var reading: Dictionary = _controller.game.scenario_manager.air_reading()   # game is untyped
+	return reading
+
+
+# "Fireball +2 here" for each carving on a rune that this board's air moves; nothing for other gear.
+func _air_lines(item: Item) -> Array[String]:
+	var lines: Array[String] = []
+	var rune := item as RuneData
+	if rune == null:
+		return lines
+	var reading := _air()
+	for carving: TransmutationData in rune.inscriptions:
+		var text := carving.air_line(reading)
+		if text != "":
+			lines.append(text)
+	return lines
+
+
+# IGNORE, so a hover or a drag landing on it reaches the row; the row's own tooltip says why.
+func _air_label(text: String) -> Label:
+	var label := Label.new()
+	label.text = "  %s" % text
+	label.clip_text = true
+	label.add_theme_font_size_override("font_size", 9)
+	label.add_theme_color_override("font_color", QueueStyle.ink(QueueStyle.Role.HEADER_TEXT))
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return label
 
 
 # The piece in hand, ghosted into the slot a click here would fill (#962): its name, what it would hit
@@ -857,7 +896,7 @@ func _ghost(row: GearRow) -> void:
 	if reason != "":
 		line.add_child(_warn_mark())
 
-	var tip := ItemText.hover(in_hand, unit)
+	var tip := ItemText.hover(in_hand, unit, _air())
 	if reason != "":
 		tip += "\n%s" % reason
 	row.tooltip_text = UiText.wrap(tip)

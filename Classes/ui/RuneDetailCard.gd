@@ -57,6 +57,8 @@ var _rune: RuneData
 # every wielder-dependent readout drops out, rather than being computed against nobody.
 var _wielder: Unit
 var _carving: TransmutationData
+# The board's air, read once at open (#1319); empty where the game has no board to ask.
+var _air: Dictionary = {}
 
 var _picker: OptionButton
 var _plate: ShapePlate
@@ -84,6 +86,9 @@ static func open(game_node: Node, rune: RuneData, wielder: Unit) -> RuneDetailCa
 	var card := RuneDetailCard.new()
 	card._rune = rune
 	card._wielder = wielder
+	var scenarios: Variant = game_node.get("scenario_manager")
+	if scenarios != null:
+		card._air = scenarios.air_reading()
 	game_node.card_layer.add_child(card)
 	card._build(game_node)
 	return card
@@ -252,12 +257,18 @@ func _effect_text() -> String:
 	var shown := _shown()
 	if shown == null:
 		return ""
+	var lines: Array[String] = []
 	var text := shown.boardless_text(UnitState.of(_wielder))
-	if shown == _carving:
-		return text
-	var when := "Fires beside a source%s of %s." % [
-		"s" if _carving.form_requires().size() > 1 else "", _carving.form_requires_text()]
-	return when if text == "" else "%s\n%s" % [text, when]
+	if text != "":
+		lines.append(text)
+	if shown != _carving:
+		lines.append("Fires beside a source%s of %s." % [
+			"s" if _carving.form_requires().size() > 1 else "", _carving.form_requires_text()])
+	# What this board's air does to it (#1319), the roster's own line.
+	var air_line := shown.air_line(_air)
+	if air_line != "":
+		lines.append(air_line)
+	return "\n".join(lines)
 
 
 # WHAT THE LINE'S MARKS MEAN, spelled out (dev, 2026-09-18: *"add the legend row that you included

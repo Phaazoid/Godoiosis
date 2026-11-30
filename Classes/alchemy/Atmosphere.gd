@@ -86,6 +86,16 @@ static func bonus_of(steps: Dictionary[String, int]) -> int:
 	return total
 
 
+
+# One line per substance the air moved a carving by: "Rich vital air: +2", "Thin vapor: -1". The one
+# wording, for the queue's damage tooltip and the readouts before a board (#1319).
+static func step_lines(steps: Dictionary[String, int]) -> Array[String]:
+	var lines: Array[String] = []
+	for id: String in steps:
+		var word := "Rich" if steps[id] > 0 else "Thin"
+		lines.append("%s %s: %+d" % [word, SubstanceCatalog.name_of(id).to_lower(), steps[id]])
+	return lines
+
 static func is_normal(reading: Dictionary) -> bool:
 	return off_normal(reading).is_empty()
 

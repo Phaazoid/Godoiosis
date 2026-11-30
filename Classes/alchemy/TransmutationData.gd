@@ -341,6 +341,21 @@ func _summary_text(wielder: UnitState) -> String:
 		parts.append("Wildcards %d" % deficit)
 	return "  ·  ".join(parts)
 
+# What `reading`'s air moves this carving by, per substance it draws from the air (#1324): the one
+# composition the pass stamps and every readout words. Nothing for a carving that deals no damage.
+func air_steps(reading: Dictionary) -> Dictionary[String, int]:
+	if deals_no_damage:
+		return {} as Dictionary[String, int]
+	return Atmosphere.steps_for(parsed(), reading)
+
+# "Fireball +2 here" (#1319): what the board's air does to this carving, before any cell is known.
+# "" where the air moves it by nothing. A gas on the caster's cell can move the hit further.
+func air_line(reading: Dictionary) -> String:
+	var bonus := Atmosphere.bonus_of(air_steps(reading))
+	if bonus == 0:
+		return ""
+	return "%s %+d here" % [display_name if display_name != "" else recipe, bonus]
+
 # The readout where there is NO BOARD (#1319): the gear hover and the rune card. mechanical_text's
 # lines with what the carving needs beyond the air between them (CellSubstances.needs_text), since no
 # cell is there to fizzle it. With nobody holding it, the needs line and the form's, unnumbered.
