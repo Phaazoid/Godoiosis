@@ -17,9 +17,9 @@ extends ModalCard
 # verdict -- it explains its own marks and judges nothing, so whether a carving actually channels is
 # printed here, off the carving's own ladder.
 #
-# A FORM WITH A SHAPE OF ITS OWN GETS A SECOND PLATE (#1319 slice 7): the carving and what it becomes,
-# side by side at ShapePlate's own size, in exactly the one plate's room. Any other carving keeps the
-# one large plate, since a form that only hits harder or shoves further is already said in words.
+# A CARVING WITH A FORM GETS A SWITCH (#1319 slice 7): two toggles under the picker, the carving and
+# what it becomes. The card shows ONE at a time (dev, 2026-11-30), on the one full-size plate; side by
+# side was built first and dropped, each plate fitting its own span. Only what a form may change swaps.
 #
 # IT HAS BOTH OF QueueStyle'S GROUNDS, exactly as ModFittingCard does and for the same reason (#814):
 # ModalCard's frame is panel_box(), dark under either palette, so the line takes AUTHORED ink and the
@@ -60,12 +60,11 @@ var _carving: TransmutationData
 
 var _picker: OptionButton
 var _plate: ShapePlate
-# The form's plate and the two names, shown only while the picked carving's form has its own shape.
-var _plates: HBoxContainer
-var _base_name: Label
-var _form_frame: VBoxContainer
-var _form_name: Label
-var _form_plate: ShapePlate
+# The carving / form switch, shown only while the picked carving has a form that can fire.
+var _switch: HBoxContainer
+var _base_button: Button
+var _form_button: Button
+var _showing_form := false
 var _line: AuraLine
 var _headline: Label
 var _damage: Label
@@ -144,18 +143,8 @@ func _build_readout(parent: Container) -> void:
 
 	# NEVER CROPPED: cropping the plate to buy the column some width was proposed and turned down (dev:
 	# "Keeping the full size helps give a sense of scale"), and since #1319 it takes the ring's room too.
-	_plates = HBoxContainer.new()
-	_plates.add_theme_constant_override("separation", STRIP_SEP)
-	_plates.alignment = BoxContainer.ALIGNMENT_CENTER
-	_plates.custom_minimum_size.x = PLATE_PX
-	strip.add_child(_plates)
-	_base_name = _plate_name()
 	_plate = ShapePlate.new(PLATE_PX)
-	_plates.add_child(_framed(_base_name, _plate))
-	_form_name = _plate_name()
-	_form_plate = ShapePlate.new()
-	_form_frame = _framed(_form_name, _form_plate)
-	_plates.add_child(_form_frame)
+	strip.add_child(_plate)
 
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 3)
@@ -171,6 +160,7 @@ func _build_readout(parent: Container) -> void:
 	_picker.add_theme_font_size_override("font_size", 11)
 	_picker.item_selected.connect(_on_carving_picked)
 	column.add_child(_picker)
+	_build_switch(column)
 
 	# Wraps rather than clipping: it carries the effect, the needs line and the form line (#1319).
 	_damage = _readout_label(column)
@@ -201,50 +191,73 @@ func _build_readout(parent: Container) -> void:
 	column.add_child(_recipe)
 
 
-# A plate under its name. The name is clipped at a plate's width, so a long one cannot widen the pair.
-func _framed(title: Label, plate: ShapePlate) -> VBoxContainer:
-	var frame := VBoxContainer.new()
-	frame.add_theme_constant_override("separation", 3)
-	frame.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	frame.add_child(title)
-	frame.add_child(plate)
-	return frame
+# Toggle Buttons in one group, never an OptionButton (an embedded popup does not dismiss here).
+func _build_switch(parent: Container) -> void:
+	_switch = HBoxContainer.new()
+	_switch.add_theme_constant_override("separation", 4)
+	parent.add_child(_switch)
+	var group := ButtonGroup.new()
+	_base_button = _switch_button(group, false)
+	_form_button = _switch_button(group, true)
 
 
-func _plate_name() -> Label:
-	var label := Label.new()
-	label.add_theme_font_size_override("font_size", 9)
-	label.add_theme_color_override("font_color", QueueStyle.ink(QueueStyle.Role.FRAME_TEXT))
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.clip_text = true
-	label.custom_minimum_size.x = ShapePlate.BOX_PX
-	label.visible = false
-	return label
+func _switch_button(group: ButtonGroup, form: bool) -> Button:
+	var button := Button.new()
+	button.toggle_mode = true
+	button.button_group = group
+	button.clip_text = true
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.add_theme_font_size_override("font_size", 11)
+	button.pressed.connect(_on_view_picked.bind(form))
+	_switch.add_child(button)
+	return button
 
 
-# The carving's plate alone at full size, or the carving and its form side by side (#1319 slice 7).
-func _refresh_plates() -> void:
-	var form := _shaped_form()
-	var paired := form != null
-	_plate.box_px = ShapePlate.BOX_PX if paired else PLATE_PX
-	_plate.show_attack(_carving)
-	_base_name.visible = paired
-	_form_frame.visible = paired
-	_form_name.visible = paired
-	if not paired:
-		return
-	_base_name.text = _carving_name(_carving)
-	_form_name.text = _carving_name(form)
-	_form_plate.show_attack(form)
-	# Hold the single plate's height, so picking between the two layouts does not move the card.
-	_plates.custom_minimum_size.y = PLATE_PX + 3 + _form_name.get_minimum_size().y
+func _on_view_picked(form: bool) -> void:
+	_showing_form = form
+	_refresh_readout()
 
 
-# The picked carving's form, when it strikes a shape of its own; null for any other carving.
-func _shaped_form() -> TransmutationData:
-	if _carving == null or _carving.empowered == null or not _carving.empowered.has_own_shape():
+# The picked carving's form, when it has one that can fire: form_text's own test, so the switch shows
+# exactly where the "becomes" line does.
+func _form() -> TransmutationData:
+	if _carving == null or _carving.form_requires().is_empty():
 		return null
 	return _carving.empowered_carving()
+
+
+# What the readout is showing: the form while the switch says so, else the carving.
+func _shown() -> TransmutationData:
+	var form := _form()
+	return form if _showing_form and form != null else _carving
+
+
+func _refresh_switch() -> void:
+	var form := _form()
+	_switch.visible = form != null
+	if form == null:
+		_showing_form = false
+		return
+	_base_button.text = _carving_name(_carving)
+	_form_button.text = _carving_name(form)
+	_base_button.tooltip_text = "Show the carving as it is cast."
+	_form_button.tooltip_text = UiText.wrap(
+		"Show what it becomes beside a source of %s." % _carving.form_requires_text())
+	_base_button.set_pressed_no_signal(not _showing_form)
+	_form_button.set_pressed_no_signal(_showing_form)
+
+
+# The readout's effect lines for what is shown. The form's are its own, with WHEN it fires under them.
+func _effect_text() -> String:
+	var shown := _shown()
+	if shown == null:
+		return ""
+	var text := shown.boardless_text(UnitState.of(_wielder))
+	if shown == _carving:
+		return text
+	var when := "Fires beside a source%s of %s." % [
+		"s" if _carving.form_requires().size() > 1 else "", _carving.form_requires_text()]
+	return when if text == "" else "%s\n%s" % [text, when]
 
 
 # WHAT THE LINE'S MARKS MEAN, spelled out (dev, 2026-09-18: *"add the legend row that you included
@@ -382,12 +395,15 @@ func _refresh_attacks() -> void:
 		_carving = null
 	else:
 		_picker.select(chosen)
+		if _carving != carvings[chosen]:
+			_showing_form = false
 		_carving = carvings[chosen]
 	_picker.disabled = carvings.size() < 2
 
 
 func _on_carving_picked(index: int) -> void:
 	_carving = _picker.get_item_metadata(index) as TransmutationData
+	_showing_form = false
 	_refresh_readout()   # NOT refresh(): a rebuilt picker inside its own item_selected frees the emitter
 
 
@@ -396,12 +412,13 @@ func _refresh_readout() -> void:
 	var carrier := "in the stash" if _wielder == null else "carried by %s" % _wielder.get_unit_name()
 	_headline.text = "%s  ·  %s rune  ·  %s" % [_rune.shown_name(), size_word, carrier]
 
-	_refresh_plates()
+	_refresh_switch()
+	_plate.show_attack(_shown())
 	_line.set_carving(_carving)
 	# The boardless readout (#1319): the numbers scale off the WIELDER's aura, so a rune nobody holds
 	# shows none rather than a number computed against nobody -- only the carving's own facts, what it
 	# needs and what it becomes (#695).
-	_damage.text = "" if _carving == null else _carving.boardless_text(UnitState.of(_wielder))
+	_damage.text = _effect_text()
 	_damage.visible = _damage.text != ""
 	_recipe.text = "" if _carving == null else "Recipe: %s" % ElementPalette.formula_bbcode(_carving.recipe)
 	_recipe.visible = _recipe.text != ""
@@ -427,10 +444,11 @@ func _refresh_channels() -> void:
 # of the weapon card, which is why AttackChannelText takes these four as parameters instead of looking
 # any of them up. get_elements() is still the DERIVED set, since a flourish can turn Water into ICE.
 func _channel_lines() -> Array[String]:
-	if _carving == null:
+	var shown := _shown()
+	if shown == null:
 		return [] as Array[String]
-	return AttackChannelText.lines(_carving, _carving.knockback, _carving.get_elements(),
-		_carving.can_overwatch, _carving.hits_allies)
+	return AttackChannelText.lines(shown, shown.knockback, shown.get_elements(),
+		shown.can_overwatch, shown.hits_allies)
 
 
 # The channelling verdict, refusal or not -- ONE call, because aura_text asks the ladder first and

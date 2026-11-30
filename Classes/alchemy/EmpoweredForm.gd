@@ -42,7 +42,7 @@ func lay_over(form: TransmutationData) -> void:
 		form.display_name = display_name
 	if popup != "":
 		form.popup = popup
-	if has_own_shape():
+	if attack_shape != null:
 		form.attack_shape = attack_shape
 		form.swing = swing
 	form.power += power_bonus
@@ -55,12 +55,6 @@ func lay_over(form: TransmutationData) -> void:
 		var merged: Dictionary[Gas.Kind, Gas.Level] = form.gases.duplicate()
 		merged.merge(gases, true)
 		form.gases = merged
-
-
-# Whether the form strikes a shape of its own rather than the carving's (#1319): lay_over's own test,
-# and the rune card's for drawing the form a plate.
-func has_own_shape() -> bool:
-	return attack_shape != null
 
 
 # Whether this delta changes anything a hit does -- AttackLint's empty-form finding. `requires` is
