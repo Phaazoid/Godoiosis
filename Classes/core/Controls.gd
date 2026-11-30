@@ -272,3 +272,14 @@ static func key_for_action(action: String) -> String:
 		if entry["action"] == action:
 			return entry["key"]
 	return ""
+
+
+# What a documented action is CALLED, in the words the Controls pane prints, for a readout that
+# names a key and what it does (#1319). "" for HARDCODED or an unknown action, as above.
+static func label_for_action(action: String) -> String:
+	if action == HARDCODED:
+		return ""
+	for entry: Dictionary in ENTRIES:
+		if entry["action"] == action:
+			return entry["does"]
+	return ""

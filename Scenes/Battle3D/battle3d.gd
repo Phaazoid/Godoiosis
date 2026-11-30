@@ -225,6 +225,7 @@ func _ready() -> void:
 	_gas.environment = ($WorldEnvironment as WorldEnvironment).environment
 	_gas.lights_source = _board_mirror.lights
 	_gas.stands_down = func() -> bool: return view == View.FLAT_2D
+	game.mission_status_panel.set_hint_live(MissionStatusPanel.GAS_ACTION, _gas.floor_available)
 	_gas.overlays = _overlays
 	_gas.board_source = func() -> BoardContext: return game.next_round_board()   # the plan's deposits folded (#1430)
 	_gas.wind_source = wind_source
