@@ -204,6 +204,57 @@ static func _zone_sections(game, cell: Vector2i) -> Array[Section]:
 	return sections
 
 
+# What this tile is MADE OF, for a carving (#1319 slice 6): the ground's substances, what a cast can take
+# from them, and the vein on it. Each from the store a cast reads: CellSubstances.ground_of (the open-
+# water clause included), present_from and held_from, SubstanceMap.of_vein and Vein.empowers. A tile
+# made of nothing with no vein says nothing. PLACEHOLDER wording, the dev's to rewrite.
+static func made_of_lines(board: BoardContext, cell: Vector2i) -> Array[String]:
+	var lines: Array[String] = []
+	var ground: Array[String] = CellSubstances.ground_of(cell, board)
+	if not ground.is_empty():
+		lines.append("Made of %s." % _listed(_substance_names(ground)))
+		var lent: Array[String] = []
+		for id: String in CellSubstances.present_from(ground):
+			if not ground.has(id):
+				lent.append(id)
+		var held: Array[String] = CellSubstances.held_from(ground)
+		var takes: Array[String] = []
+		if not lent.is_empty():
+			takes.append("A carving can draw %s from it." % _listed(_substance_names(lent)))
+		if not held.is_empty():
+			takes.append("An Extract draws out its %s." % _listed(_substance_names(held)))
+		if not takes.is_empty():
+			lines.append(" ".join(takes))
+	var vein: Vein.Kind = board.vein_at(cell)
+	if vein != Vein.Kind.NONE:
+		var line := "%s vein" % Vein.display_name(vein)
+		var source: Array[String] = SubstanceMap.authored().of_vein(vein)
+		if not source.is_empty():
+			line += ": a source of %s" % _listed(_substance_names(source))
+		line += "."
+		var empowered: Array[String] = []
+		for element: Elemental.Element in Vein.empowers(vein):
+			empowered.append(Elemental.display_name(element))
+		if not empowered.is_empty():
+			line += " Empowers %s." % _listed(empowered)
+		lines.append(line)
+	return lines
+
+
+static func _substance_names(ids: Array[String]) -> Array[String]:
+	var names: Array[String] = []
+	for id: String in ids:
+		names.append(SubstanceCatalog.name_of(id).to_lower())
+	return names
+
+
+# "a", "a and b", "a, b and c".
+static func _listed(words: Array[String]) -> String:
+	if words.size() <= 1:
+		return "" if words.is_empty() else words[0]
+	return "%s and %s" % [", ".join(words.slice(0, -1)), words[-1]]
+
+
 # The tile card's body (#135): each dynamic state (with its live clock), the ground rules worth
 # knowing (water's traversal gate, a move cost above the norm), then which elements can touch
 # this tile — filtered through the SAME predicate the resolver's deposit filter runs
@@ -230,6 +281,7 @@ static func ground_lines(game, cell: Vector2i) -> Array[String]:
 		var rounds: int = Pace.rounds_of(marks[id])
 		lines.append("%s (%s) — %s %d %s left." % [Glossary.title(term), SubstanceCatalog.name_of(id),
 			Glossary.short(term), rounds, "round" if rounds == 1 else "rounds"])
+	lines.append_array(made_of_lines(board, cell))
 	var kind: Terrain.Kind = board.terrain_kind_at(cell)
 	if kind == Terrain.Kind.WATER:
 		# One Kind, two tiles (#116) — so the card asks the same question the rules ask: water you
