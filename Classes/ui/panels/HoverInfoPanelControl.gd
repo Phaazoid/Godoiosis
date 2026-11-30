@@ -180,8 +180,12 @@ func _process(_delta: float) -> void:
 
 # #722's one input.
 func set_hidden_for_playback(hidden: bool) -> void:
+	var returning := _hidden_for_playback and not hidden
 	_hidden_for_playback = hidden
 	_apply_visibility()
+	# What a pass did under the unit shown (its gas, its states) is read again as the card comes back (#1319).
+	if returning and current_unit != null and is_instance_valid(current_unit):
+		hover_gridcontainer.refresh_states()
 
 func _apply_visibility() -> void:
 	visible = _content_shown and not _hidden_for_playback

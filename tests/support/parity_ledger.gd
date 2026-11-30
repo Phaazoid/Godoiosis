@@ -637,7 +637,7 @@ static func element_states() -> Dictionary:
 		"name": "element states (Elemental.State)",
 		"members": members,
 		"label": _enum_label(S.keys()),
-		"play_all": covered(VIEW, "unit.element_states"),
+		"play_all": covered(VIEW, "GasRules.states_of"),
 		"ai_all": covered(TACTICS, ".states_added"),
 		"rows": {},
 	}

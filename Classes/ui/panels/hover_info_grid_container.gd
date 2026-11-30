@@ -66,6 +66,10 @@ func _refresh_hp():
 		return
 	hp_label.text = "%d/%d" % [unit.get_current_hp(), unit.get_max_hp()]
 
+# The card re-reading its unit's states after a pass played (#1319).
+func refresh_states() -> void:
+	_refresh_status_icons()
+
 # Element states first (this CLEARS the row), then lifecycle/maim status icons appended after.
 func _refresh_status_icons():
 	if unit == null:

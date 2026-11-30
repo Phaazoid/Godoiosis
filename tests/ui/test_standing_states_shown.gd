@@ -105,6 +105,40 @@ func test_the_hover_card_shows_a_state_the_unit_stands_in() -> void:
 		"the hover card drew no icon for the state the unit stands in").is_equal(clear + 1)
 
 
+# A pass hides both panels and shows them again. Gas a pass laid under the unit shown must be on the
+# card when it comes back: nothing else redraws it, and re-inspecting the same unit is skipped.
+func test_the_inspect_bar_is_read_again_when_it_returns_from_a_pass() -> void:
+	var kind := _standing_kind()
+	if kind < 0:
+		return
+	var unit := _live_units()[0]
+	var panel: UnitInfoPanelControl = game.unit_info_panel
+	panel.set_unit(unit, true, game._board())
+	var clear := await _icons(panel.states_bar)
+
+	game.set_hud_hidden_for_playback(true)
+	_fill(unit.movement.cell, kind)
+	game.set_hud_hidden_for_playback(false)
+	assert_int(await _icons(panel.states_bar)).override_failure_message(
+		"the inspect bar came back from the pass with its old icons").is_equal(clear + 1)
+
+
+func test_the_hover_card_is_read_again_when_it_returns_from_a_pass() -> void:
+	var kind := _standing_kind()
+	if kind < 0:
+		return
+	var unit := _live_units()[0]
+	var row: Control = game.hover_info_panel.hover_gridcontainer.states_row
+	game.show_unit_card(unit)
+	var clear := await _icons(row)
+
+	game.set_hud_hidden_for_playback(true)
+	_fill(unit.movement.cell, kind)
+	game.set_hud_hidden_for_playback(false)
+	assert_int(await _icons(row)).override_failure_message(
+		"the hover card came back from the pass with its old icons").is_equal(clear + 1)
+
+
 # --- helpers -------------------------------------------------------------------------------
 
 # A gas whose rules give a state while standing in it, or -1 with the reason said.

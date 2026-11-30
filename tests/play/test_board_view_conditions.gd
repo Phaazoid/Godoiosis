@@ -57,3 +57,31 @@ func test_the_unit_line_names_what_a_unit_stands_in() -> void:
 	for words: String in ["WOUNDED", "CRISIS", Elemental.state_display_name(Elemental.State.WET),
 			"no %s" % UnitInstance.LIMB_FULL[UnitInstance.LimbSlot.ARM_L].to_lower()]:
 		assert_str(line).override_failure_message("the unit line does not say '%s': %s" % [words, line]).contains(words)
+
+
+# A state held only while standing in a gas (smoke's Smoked) is stored nowhere, so the line asks the
+# board for it (#1319), as the game's panels do. The gas and its level are the rules files' own.
+func test_the_unit_line_names_a_state_held_while_standing_in_a_gas() -> void:
+	var b := BoardBuilder.build(self, "StandingRoot")
+	auto_free(b.root)
+	BoardBuilder.paint_rect(b.grid, Rect2i(-2, -2, 8, 8))
+	var hero: Unit = BoardBuilder.spawn(b, _data("Hero", PLAYER), Vector2i(0, 0))
+	var sess = PlaySession.new(b)
+	assert_object(sess.gas_field).override_failure_message(
+		"the built board has no gas field, so nobody can stand in a gas").is_not_null()
+	var rules: GasRules = null
+	var kind := -1
+	for candidate: Gas.Kind in Gas.Kind.values():
+		var found := GasRules.for_kind(candidate)
+		if found != null and found.while_standing and found.state != Elemental.State.NONE:
+			rules = found
+			kind = candidate
+			break
+	assert_object(rules).override_failure_message(
+		"no gas gives a state while standing in it, so there is nothing to name").is_not_null()
+	var words := Elemental.state_display_name(rules.state)
+	assert_str(BoardView._unit_line(sess, hero)).not_contains(words)
+
+	sess.gas_field.set_level(hero.movement.cell, kind, rules.state_from)
+	var line: String = BoardView._unit_line(sess, hero)
+	assert_str(line).override_failure_message("the unit line does not say '%s': %s" % [words, line]).contains(words)
