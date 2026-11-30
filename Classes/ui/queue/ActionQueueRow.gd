@@ -225,7 +225,7 @@ static func damage_tip(outcome: ResolvedOutcome) -> String:
 			lines.append("%s does not cover %s" % [outcome.worn_armor.display_name, kind])
 		if outcome.mitigation > 0:
 			lines.append("DEF %d subtracted" % outcome.mitigation)
-	lines.append_array(_air_lines(outcome.air_steps))
+	lines.append_array(Atmosphere.step_lines(outcome.air_steps))
 	lines.append_array(empowered_lines(outcome.empowered_by))
 	return "" if lines.is_empty() else UiText.wrap("\n".join(lines))
 
@@ -237,14 +237,6 @@ static func empowered_lines(elements: Array[Elemental.Element]) -> Array[String]
 		lines.append("Beside a source of %s: +1" % Elemental.display_name(element))
 	return lines
 
-
-# One line per substance the air moved this hit by: "Rich vital air: +2", "Thin vapor: -1".
-static func _air_lines(steps: Dictionary[String, int]) -> Array[String]:
-	var lines: Array[String] = []
-	for id: String in steps:
-		var word := "Rich" if steps[id] > 0 else "Thin"
-		lines.append("%s %s: %+d" % [word, SubstanceCatalog.name_of(id).to_lower(), steps[id]])
-	return lines
 
 # The number wears the same tinted card the elemental chips do (dev, 2026-09-03: the digits "are a
 # bit odd on their own... the damage numbers should have that feel too"). One card language across

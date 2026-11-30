@@ -301,3 +301,86 @@ func test_a_stash_rune_says_what_its_carving_becomes() -> void:
 	_assert_says(row.tooltip_text, needs, "a rune in the stash never says what its carving needs")
 	assert_str(row.tooltip_text).override_failure_message(
 		"the hover printed the carving's formula").not_contains(carving.recipe)
+
+
+# --- what this board's air does to a carving (#1319 slice 9) ---
+
+# A rune whose one carving breaks vital air, and a reading `steps` steps off Normal in it. Both built
+# here: which carvings draw what, and any board's air, are authored.
+func _air_rune() -> RuneData:
+	var carving := TransmutationData.new()
+	carving.display_name = "Ember"
+	carving.power = 4
+	carving.recipe = "Break(F, A) + Push(F2)"
+	var rune := RuneData.new()
+	rune.display_name = "Air Test Rune"
+	rune.size = RuneData.Size.LARGE
+	assert_bool(rune.inscribe(carving)).override_failure_message("fixture carving failed to inscribe").is_true()
+	return rune
+
+
+func _rich_air(steps: int) -> Dictionary[String, int]:
+	var reading: Dictionary[String, int] = {}
+	reading["vital_air"] = Atmosphere.normal_of("vital_air") + steps * Atmosphere.step_of("vital_air")
+	return reading
+
+
+# The labels a card draws under its rows, read off the row that carries `item`.
+func _lines_under(row: GearRow) -> Array[String]:
+	var out: Array[String] = []
+	for node in _walk(row):
+		var label := node as Label
+		if label != null and label.text.strip_edges().ends_with("here"):
+			out.append(label.text.strip_edges())
+	return out
+
+
+func test_a_carried_rune_says_what_this_boards_air_does_to_its_carving() -> void:
+	if not await _enter_phase():
+		return
+	var roster: Array[Unit] = mc.roster_units()
+	if roster.is_empty():
+		push_warning("the roster drew nobody, so there is no card to hover")
+		return
+	var carrier: Unit = roster[0]
+	var rune := _air_rune()
+	assert_bool(carrier.add_item(rune)).override_failure_message(
+		"the fixture unit had no room for the rune").is_true()
+	var carving: TransmutationData = rune.inscriptions[0]
+
+	# Normal air: no line under the row, and none in the hover.
+	sm.current_atmosphere = {} as Dictionary[String, int]
+	await _redraw()
+	var row := _row_for(_card_for(carrier), rune)
+	assert_object(row).override_failure_message("the card drew no row for the carried rune").is_not_null()
+	assert_array(_lines_under(row)).override_failure_message(
+		"Normal air drew an air line under the rune").is_empty()
+	assert_str(row.tooltip_text).not_contains(" here")
+
+	# Rich air: the carving's own line, under the row and in the hover with its why.
+	sm.current_atmosphere = _rich_air(2)
+	var says := carving.air_line(sm.air_reading())
+	assert_str(says).override_failure_message(
+		"the fixture's air moves the fixture's carving by nothing, so there is nothing to draw").is_not_empty()
+	await _redraw()
+	row = _row_for(_card_for(carrier), rune)
+	assert_array(_lines_under(row)).override_failure_message(
+		"the card drew no air line under the rune").contains([says])
+	_assert_says(row.tooltip_text, says, "the rune's hover does not say what the air does to its carving")
+	for why: String in Atmosphere.step_lines(carving.air_steps(sm.air_reading())):
+		_assert_says(row.tooltip_text, why, "the rune's hover does not say why the air moves its carving")
+
+
+func test_a_stash_rune_says_what_the_air_does_with_nobody_holding_it() -> void:
+	if not await _enter_phase():
+		return
+	var rune := _air_rune()
+	mc.loadout().stash.append(rune)
+	sm.current_atmosphere = _rich_air(-1)
+	await _redraw()
+
+	var says: String = (rune.inscriptions[0] as TransmutationData).air_line(sm.air_reading())
+	assert_str(says).is_not_empty()
+	var row := _row_for(_screen(), rune)
+	assert_object(row).override_failure_message("the stash drew no row for the rune").is_not_null()
+	_assert_says(row.tooltip_text, says, "a stash rune's hover does not say what the air does")

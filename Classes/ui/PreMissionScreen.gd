@@ -675,7 +675,7 @@ func _refresh_stash() -> void:
 		# a piece DEMANDS is the other question, and the one a list of loose gear can answer -- so the
 		# NULL wielder is the whole argument: ItemText drops every term that needs one and keeps the
 		# armor gate, which mechanical_text already words as "Requires:" (#137).
-		row.tooltip_text = UiText.wrap(ItemText.hover(item))
+		row.tooltip_text = UiText.wrap(ItemText.hover(item, null, _controller.game.scenario_manager.air_reading()))
 
 		var line := HBoxContainer.new()
 		line.add_theme_constant_override("separation", 4)

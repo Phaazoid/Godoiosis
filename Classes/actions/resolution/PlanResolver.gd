@@ -1073,7 +1073,7 @@ static func _source_base_damage(action: AttackAction, board: BoardContext = null
 		# stands -- the board's reading moved by any gas there (BoardContext.air_at). A payload reads
 		# the thrower's cell, as empowerment does. Stamped for the readouts, and passed to every
 		# base_damage below so the vial's differential compares like with like.
-		var air_steps := Atmosphere.steps_for(carving.parsed(), board.air_at(cast_from) if board != null else {})
+		var air_steps := carving.air_steps(board.air_at(cast_from) if board != null else {})
 		var air := Atmosphere.bonus_of(air_steps)
 		if outcome != null and not carving.deals_no_damage:
 			outcome.air_steps = air_steps

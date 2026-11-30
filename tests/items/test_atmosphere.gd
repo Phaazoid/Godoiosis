@@ -701,3 +701,47 @@ func test_the_ai_seek_tells_two_cells_apart_by_their_air() -> void:
 	gassy.gas = _gas_on(HERE, kind, Gas.Level.THICK)
 	assert_str(AITactics._group_key(from_here, gassy)).override_failure_message(
 			"two cells whose air differs share one seek key").is_not_equal(AITactics._group_key(from_near, gassy))
+
+
+# --- what the air does to a carving, said before a board (#1319 slice 9) ---------------------------
+
+func test_the_air_line_is_silent_at_normal_and_signed_off_it() -> void:
+	var carving := _carving(FIREBALL)
+	carving.display_name = "Ember"
+	var none: Dictionary[String, int] = {}
+	assert_str(carving.air_line(none)).override_failure_message(
+			"Normal air moved a carving").is_empty()
+	assert_str(carving.air_line(_rich("vital_air", 2))).is_equal("Ember +2 here")
+	assert_str(carving.air_line(_rich("vital_air", -1))).is_equal("Ember -1 here")
+	# Air the recipe does not draw says nothing.
+	assert_str(carving.air_line(_rich("vapor", 2))).is_empty()
+
+
+func test_a_damageless_carving_has_no_air_line() -> void:
+	var carving := _carving(FIREBALL, true)
+	assert_str(carving.air_line(_rich("vital_air", 2))).is_empty()
+	assert_int(carving.air_steps(_rich("vital_air", 2)).size()).is_equal(0)
+
+
+# The roster's number IS the hit's: the steps the line sums are the steps a resolved cast on that
+# air is stamped with -- for a carving that deals damage, and (below) for one that deals none.
+func test_the_air_line_reads_what_a_resolved_hit_is_stamped_with() -> void:
+	_assert_readout_matches_the_stamp(false)
+
+
+func test_a_damageless_carvings_readout_matches_its_empty_stamp() -> void:
+	_assert_readout_matches_the_stamp(true)
+
+
+func _assert_readout_matches_the_stamp(no_damage: bool) -> void:
+	var foe := H.spawn_solo(self, _sm, ENEMY, FOE_CELL, { Stats.Stat.MHP: 60 })
+	var reading := _rich("vital_air", 2)
+	var carving := _carving(FIREBALL, no_damage)
+	var caster := _alchemist(carving)
+	var outcome := _resolve(caster, carving, foe, reading)
+	assert_dict(carving.air_steps(reading)).override_failure_message(
+			"the readout's steps are not the hit's (deals_no_damage %s)" % no_damage) \
+			.is_equal(outcome.air_steps)
+	if not no_damage:
+		assert_int(outcome.air_steps.size()).override_failure_message(
+				"the fixture's air moved nothing, so equal proves nothing").is_greater(0)
