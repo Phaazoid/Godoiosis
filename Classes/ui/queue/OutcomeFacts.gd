@@ -118,6 +118,19 @@ static func of_aim(outcome: ResolvedOutcome, fired: AttackData = null) -> Array[
 	return facts
 
 
+# What a queued WATCH says before it fires (#1319 slice 5): the empowered form it arms, the resolve's
+# own stamp (OverwatchAction.resolved_empowered), as the chip a queued attack wears for its form.
+static func of_watch(watch: OverwatchAction) -> Array[Fact]:
+	var facts: Array[Fact] = []
+	var carving := watch.fired_attack as TransmutationData
+	if carving == null or not watch.resolved_empowered:
+		return facts
+	var form := _form_fact(carving.empowered_carving())
+	if form != null:
+		facts.append(form)
+	return facts
+
+
 # The EMPOWERED FORM (#695): the row fired its carving's form. The badge is the form's own name, or
 # BADGE_EMPOWERED for a form that kept its carving's; the ink is the first element it asked for.
 static func _form_fact(fired: AttackData) -> Fact:

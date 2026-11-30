@@ -38,7 +38,7 @@ enum Term {
 	ACTION, RUNE, SQUAD_ACTIONS, DEPLOY, UNDEPLOY, REPOSITION, PLACEMENT,
 	# Elemental -- affinity then aura, in the order a reader needs them: which elements you can touch
 	# at all, then how hard you hit with one (#930 put both on screen for the first time).
-	ELEMENTS, AFFINITY, AURA, WET, CHILLED, SMOKED, REACTIONS, ATMOSPHERE,
+	ELEMENTS, AFFINITY, AURA, WET, CHILLED, SMOKED, REACTIONS, ATMOSPHERE, SOURCE, EMPOWERED,
 	# Terrain
 	TERRAIN_KINDS, WATER_TILE, SHALLOW_WATER, BURNING, SCORCHED, FROZEN, COVER, QUICKLIME, BRICK,
 	THUNDERSTONE, GYPSUM, QUICKSILVER, HELD, QUICKENED,
@@ -620,6 +620,25 @@ static func _build_entries() -> Dictionary:
 			+ "%s." % _atmosphere_weathers()
 			+ " Some gases move it only on the tiles they lie on, and fade back as they thin: "
 			+ "%s. Click a tile to see the air there." % _atmosphere_gases()}
+	# #1319 slice 5. The reach is Materia's own words; which cells offer what is Materia.sources_at.
+	e[Term.SOURCE] = {"category": Category.ELEMENTAL, "title": "Source",
+		"short": "Something on the board a carving can draw on: open water, rock, anything alight, "
+			+ "or a vein. It counts %s of the caster." % Materia.reach_text(),
+		"long": "A carving works on material. If its recipe needs something the air cannot give, "
+			+ "it fizzles unless a source of it lies %s of where the cast is made. " % Materia.reach_text()
+			+ "Open water is a source of Water, rock of Earth, and anything alight of Fire. A vein is a "
+			+ "source of its own element, and the only kind there is for Air and Aether. Some weather is "
+			+ "a source over the whole map. While you aim a carving, the sources you could walk to are "
+			+ "outlined in their element's colour, and corner brackets mark how near one has to be."}
+	e[Term.EMPOWERED] = {"category": Category.ELEMENTAL, "title": "Empowered",
+		"short": "A carving cast beside a source of an element it draws on. It hits 1 harder for each "
+			+ "such element, or fires as its stronger form if it has one.",
+		"long": "A carving is empowered in an element when a source of that element lies %s of " % Materia.reach_text()
+			+ "its caster as it is cast. A plain carving hits 1 harder for each element it is empowered "
+			+ "in, and the damage number in the queue says which. A carving with an empowered form "
+			+ "fires that form instead, once it is empowered in every element the form asks for. The "
+			+ "form replaces the bonus. A vial empowers its own element wherever the caster stands, and "
+			+ "is burned only by a cast it changed. The air and the weather never empower."}
 
 	# Terrain
 	e[Term.TERRAIN_KINDS] = {"category": Category.TERRAIN, "title": "Terrain",
