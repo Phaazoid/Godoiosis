@@ -474,6 +474,116 @@ func test_a_held_rune_names_its_form_under_its_damage() -> void:
 	assert_str(lines[2]).is_equal(carving.form_text(wielder.state))
 
 
+# --- the carving / form switch (#1319 slice 7) -------------------------------------------------------
+
+# A formed carving whose form strikes a three-cell row where the carving strikes one cell.
+func _wide_form(name: String, form_name: String) -> TransmutationData:
+	var carving := _formed(name, form_name)
+	var stamp: Array[Vector2i] = [Vector2i(-1, 0), Vector2i.ZERO, Vector2i(1, 0)]
+	var shape := AttackShape.new()
+	shape.stamp = stamp
+	carving.empowered.attack_shape = shape
+	return carving
+
+
+# The cells a plate paints as COVERED, read off what it drew.
+static func _covered(plate: ShapePlate) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	for node: Node in plate.grid().get_children():
+		var cell := node as Control
+		var box := cell.get_theme_stylebox("panel") as StyleBoxFlat
+		if box != null and box.bg_color == OverlayManager.aim_fill_color():
+			var at: Vector2i = cell.get_meta(PathLines.CELL_META)
+			out.append(at)
+	return out
+
+
+# The switch is there for a carving with a form and gone for one without, through the picker.
+func test_only_a_carving_with_a_form_gets_the_switch() -> void:
+	var carvings: Array[TransmutationData] = [_formed("Ember", "Blaze"), _circle("Push(F)", "Tap")]
+	var card := await _open(_rune(carvings), _alchemist({FIRE: 3}))
+
+	card._on_carving_picked(0)
+	assert_bool(card._switch.visible).override_failure_message(
+		"a carving with a form drew no switch").is_true()
+	assert_str(card._base_button.text).is_equal("Ember")
+	assert_str(card._form_button.text).is_equal("Blaze")
+	assert_bool(card._base_button.button_pressed).override_failure_message(
+		"the card opened on something other than the carving").is_true()
+
+	card._on_carving_picked(1)
+	assert_bool(card._switch.visible).override_failure_message(
+		"a carving with no form drew a switch").is_false()
+
+
+# Pressing the form's button paints the FORM on the one plate, and pressing back paints the carving.
+func test_the_switch_swaps_the_plate_between_the_carving_and_its_form() -> void:
+	var carving := _wide_form("Ember", "Blaze")
+	var carvings: Array[TransmutationData] = [carving]
+	var card := await _open(_rune(carvings), _alchemist({FIRE: 3}))
+	var base_cells := _covered(card._plate)
+
+	card._form_button.pressed.emit()
+	var reference: ShapePlate = auto_free(ShapePlate.new(RuneDetailCard.PLATE_PX))
+	reference.show_attack(carving.empowered_carving())
+	var form_cells := _covered(card._plate)
+	assert_int(form_cells.size()).override_failure_message("the form's view covers nothing").is_greater(0)
+	assert_array(form_cells).is_equal(_covered(reference))
+	assert_bool(form_cells == base_cells).override_failure_message(
+		"the form's view drew the carving's own shape again").is_false()
+	assert_bool(card._form_button.button_pressed).is_true()
+	assert_int(card._plate.box_px).override_failure_message(
+		"the form's view shrank the plate").is_equal(RuneDetailCard.PLATE_PX)
+
+	card._base_button.pressed.emit()
+	assert_array(_covered(card._plate)).override_failure_message(
+		"the carving's shape never came back").is_equal(base_cells)
+	assert_bool(card._base_button.button_pressed).is_true()
+
+
+# The words swap with the picture: the form's own effect, and when it fires in place of "becomes".
+# A form that changes no shape swaps them all the same.
+func test_the_switch_swaps_the_effect_lines_for_a_form_with_no_shape() -> void:
+	var carving := _formed("Ember", "Blaze")
+	carving.empowered.power_bonus = 3
+	var carvings: Array[TransmutationData] = [carving]
+	var wielder := _alchemist({FIRE: 3})
+	var card := await _open(_rune(carvings), wielder)
+	var base_text := card._damage.text
+
+	card._form_button.pressed.emit()
+	var form := carving.empowered_carving()
+	assert_str(card._damage.text).contains(form.effect_text(wielder.state))
+	assert_str(card._damage.text).contains("Fires beside a source of %s." % carving.form_requires_text())
+	assert_str(card._damage.text).not_contains("becomes")
+	assert_bool(form.effect_text(wielder.state) == carving.effect_text(wielder.state)) \
+		.override_failure_message("the fixture's form hits no harder, so the swap proves nothing").is_false()
+
+	card._base_button.pressed.emit()
+	assert_str(card._damage.text).is_equal(base_text)
+
+
+# Picking another carving while looking at a form returns to the carving's view, and stays there
+# when the first carving is picked again.
+func test_picking_another_carving_leaves_the_forms_view() -> void:
+	var first := _wide_form("Ember", "Blaze")
+	var second := _wide_form("Cinder", "Pyre")
+	var carvings: Array[TransmutationData] = [first, second]
+	var card := await _open(_rune(carvings), _alchemist({FIRE: 3}))
+	var first_cells := _covered(card._plate)
+
+	card._form_button.pressed.emit()
+	card._on_carving_picked(1)
+	assert_bool(card._base_button.button_pressed).override_failure_message(
+		"the next carving opened on its form").is_true()
+	assert_str(card._damage.text).override_failure_message(
+		"the next carving's words are its form's").contains("becomes Pyre")
+
+	card._on_carving_picked(0)
+	assert_array(_covered(card._plate)).override_failure_message(
+		"the first carving came back on its form").is_equal(first_cells)
+
+
 # A blank rune OPENS rather than being a card with nothing on it: what it has room for, and that its
 # temper is still unspent, are the two facts a player opens it to learn.
 func test_a_blank_rune_opens_and_says_it_is_blank() -> void:
