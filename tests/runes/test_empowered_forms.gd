@@ -164,6 +164,8 @@ func test_beside_a_source_the_form_fires() -> void:
 			"beside the fire vein the volley still carried the base carving").is_true()
 	assert_int(hits.size()).override_failure_message(
 			"the Plus set down on the foe should take its neighbour too").is_equal(2)
+	# A form replaces the +1, so no source is credited with one (#1319 slice 5).
+	assert_array(hits[0].resolved.empowered_by).is_empty()
 
 
 func test_away_from_a_source_the_base_fires() -> void:
@@ -572,3 +574,32 @@ func test_the_readout_carries_the_form_as_its_second_line() -> void:
 	assert_int(detail.get_slice_count("\n")).is_equal(2)
 	assert_str(detail.get_slice("\n", 1)).is_equal(carving.form_text(caster.state))
 	assert_str(detail.get_slice("\n", 0)).contains(carving.effect_text(caster.state))
+
+
+# A QUEUED watch says the form it will arm (#1319 slice 5): the chip a queued attack wears for its
+# form, off the resolve's own stamp. One that arms its base says nothing.
+func test_a_queued_watch_says_the_form_it_arms() -> void:
+	_veins.set_kind(VEIN, Vein.Kind.FIRE)
+	var w := _watcher(BESIDE)
+	var watcher: Unit = w.unit
+	var carving: TransmutationData = w.carving
+	var order := OverwatchAction.new()
+	order.init(watcher, FOE, carving)
+	assert_str(_sm.try_queue_action(watcher.squad, order)).is_equal("")
+	_sm.active_squad = watcher.squad
+	_break_volleys(_sm.resolve_plan(watcher.squad, _board()))
+	assert_bool(order.resolved_empowered).override_failure_message(
+			"fixture: beside the vein the watch resolved to its base").is_true()
+
+	var facts := OutcomeFacts.of_watch(order)
+
+	assert_int(facts.size()).override_failure_message("the queued watch shows no form chip").is_equal(1)
+	if facts.size() == 1:
+		assert_str(facts[0].tip.replace("\n", " ")).contains(carving.empowered_carving().display_name)
+
+	_veins.set_kind(VEIN, Vein.Kind.NONE)
+	_break_volleys(_sm.resolve_plan(watcher.squad, _board()))
+	assert_bool(order.resolved_empowered).override_failure_message(
+			"fixture: with the vein gone the watch still resolved to its form").is_false()
+	assert_array(OutcomeFacts.of_watch(order)).override_failure_message(
+			"a watch that arms its base wears a form chip").is_empty()

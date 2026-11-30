@@ -188,6 +188,9 @@ func test_the_burn_is_recorded_when_the_charge_paid() -> void:
 	alch.attunement = vial
 	var atk: AttackAction = _cast(alch, _carving(5, FIREBALL), _board())
 	assert_object(atk.resolved.burned_vial).is_same(vial)
+	# The vial is the one that says so (#1319 slice 5): no source on the ground gave this +1.
+	assert_array(atk.resolved.empowered_by).override_failure_message(
+			"a hit only the vial empowered was credited to a source on the ground").is_empty()
 
 # THE case the rule exists for: the terrain already granted fire, so the charge bought nothing and
 # must not be spent. A player standing in the right place keeps their vial.
@@ -198,6 +201,8 @@ func test_standing_on_a_source_pays_instead_of_the_vial() -> void:
 			_board({ alch.movement.cell: Terrain.Kind.WATER }))
 	assert_int(atk.resolved.damage).is_equal(10)          # empowered -- by the river, not the vial
 	assert_object(atk.resolved.burned_vial).is_null()
+	assert_array(atk.resolved.empowered_by).override_failure_message(
+			"the river paid and was not named").contains([WATER])
 
 func test_a_charge_no_delivered_element_matches_is_not_burned() -> void:
 	var alch: Unit = _alchemist({ FIRE: 4 })

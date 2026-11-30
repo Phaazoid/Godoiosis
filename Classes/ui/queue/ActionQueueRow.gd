@@ -87,6 +87,10 @@ func setup(action_ref: BaseAction):
 		if outcome.reads_hp:
 			_show_hp_delta(outcome, action.aimed_at())
 		_build_consequence(outcome)
+	# A queued WATCH has no outcome yet, and still says the form it arms (#1319 slice 5).
+	if action is OverwatchAction:
+		for fact in OutcomeFacts.of_watch(action as OverwatchAction):
+			consequence.add_child(_chip(fact.ink, fact.badge, fact.tip))
 
 	action_icon.modulate = action.get_ui_modulate()
 	_apply_row_style()
@@ -222,7 +226,16 @@ static func damage_tip(outcome: ResolvedOutcome) -> String:
 		if outcome.mitigation > 0:
 			lines.append("DEF %d subtracted" % outcome.mitigation)
 	lines.append_array(_air_lines(outcome.air_steps))
+	lines.append_array(empowered_lines(outcome.empowered_by))
 	return "" if lines.is_empty() else UiText.wrap("\n".join(lines))
+
+
+# One line per element a source on the ground gave this hit its +1 for (#1319 slice 5, the dev's D8).
+static func empowered_lines(elements: Array[Elemental.Element]) -> Array[String]:
+	var lines: Array[String] = []
+	for element: Elemental.Element in elements:
+		lines.append("Beside a source of %s: +1" % Elemental.display_name(element))
+	return lines
 
 
 # One line per substance the air moved this hit by: "Rich vital air: +2", "Thin vapor: -1".

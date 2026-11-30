@@ -152,3 +152,53 @@ func test_a_boards_copies_carry_the_veins() -> void:
 	assert_int(board.planned(tiles).vein_at(VEIN)).is_equal(Vein.Kind.ALKAHEST)
 	var nobody: Array[Unit] = []
 	assert_int(board.with_units(nobody).vein_at(VEIN)).is_equal(Vein.Kind.ALKAHEST)
+
+
+# --- #1319 slice 5: the +1 says where it came from --------------------------------------------------
+
+func _cast_row(caster: Unit, carving: TransmutationData, at: Vector2i) -> AttackAction:
+	caster.active_attack = carving
+	var aim := AttackAction.declare(caster, caster.get_projected_destination(), at)
+	caster.active_attack = null
+	var refusal := sm.try_queue_action(caster.squad, aim)
+	assert_str(refusal).override_failure_message("fixture: the cast was refused (%s)" % refusal).is_equal("")
+	game.refresh_action_queue(caster.squad)
+	var plan := sm.resolved_plan_for(caster.squad)
+	for attack in plan.attacks:
+		if attack.actor == caster:
+			return attack
+	return null
+
+
+# The resolver stamps the elements a source on the ground gave the hit its +1 for, and the queue's
+# damage hover names each. Away from any source the stamp is empty and the hover says nothing of it.
+func test_the_pass_stamps_which_source_empowered_the_hit_and_the_hover_names_it() -> void:
+	game.vein_field.set_kind(VEIN, Vein.Kind.FIRE)
+	var carving := _fireball()
+	var veined := _alchemist(VEINED, carving)
+	var bare := _alchemist(BARE, carving)
+	_spawn(ENEMY, VEINED_FOE)
+	_spawn(ENEMY, BARE_FOE)
+	var want := carving.plus_one_elements(Materia.empowered_at(VEINED, game._board()))
+	assert_array(want).override_failure_message(
+			"fixture: the vein empowers nothing this carving draws on").is_not_empty()
+
+	var fed := _cast_row(veined, carving, VEINED_FOE)
+	var dry := _cast_row(bare, carving, BARE_FOE)
+
+	assert_object(fed).is_not_null()
+	assert_object(dry).is_not_null()
+	if fed == null or dry == null:
+		return
+	assert_array(fed.resolved.empowered_by).override_failure_message(
+			"the pass kept no record of which source empowered the hit").is_equal(want)
+	assert_array(dry.resolved.empowered_by).override_failure_message(
+			"a cast away from every source was stamped empowered").is_empty()
+	var lines := ActionQueueRow.empowered_lines(fed.resolved.empowered_by)
+	assert_int(lines.size()).is_equal(want.size())
+	var tip := ActionQueueRow.damage_tip(fed.resolved).replace("\n", " ")
+	for line: String in lines:
+		assert_str(tip).override_failure_message("the damage hover does not say: %s" % line).contains(line)
+	for line: String in ActionQueueRow.empowered_lines(want):
+		assert_str(ActionQueueRow.damage_tip(dry.resolved).replace("\n", " ")).override_failure_message(
+				"an unempowered hit's hover claims a source").not_contains(line)

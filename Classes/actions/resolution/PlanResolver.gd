@@ -1077,6 +1077,7 @@ static func _source_base_damage(action: AttackAction, board: BoardContext = null
 		var air := Atmosphere.bonus_of(air_steps)
 		if outcome != null and not carving.deals_no_damage:
 			outcome.air_steps = air_steps
+			outcome.empowered_by = carving.plus_one_elements(terrain)
 		# A FORMED carving (#695): the form was chosen where the volley was built, and it replaces the
 		# +1, so base_damage reads no empowerment here. The vial burns iff the choice leaned on it (R4),
 		# stamped at that choice -- this step never re-decides which form fires. No payload burns one.

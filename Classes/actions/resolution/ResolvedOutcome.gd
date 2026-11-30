@@ -54,6 +54,11 @@ var burned_vial: VialData = null
 # What the board's air added to this carving's base (#1324): substance id -> steps, non-zero only.
 # Already in base_damage; recorded so a readout can name it (Atmosphere.steps_for).
 var air_steps: Dictionary[String, int] = {}
+# The elements a SOURCE ON THE GROUND gave this hit its +1 for (#1319 slice 5), at the cell the pass
+# cast from: TransmutationData.plus_one_elements of Materia.empowered_at. Already in base_damage;
+# recorded so the damage hover can name it. An element only a burned vial supplied is not here -- the
+# vial is burned_vial's to name.
+var empowered_by: Array[Elemental.Element] = []
 # This hit SPENT a supercharge out of the weapon's tank (#97). burned_vial's twin one economy over:
 # the resolver stamps it when the empowered form is what actually fired, and both execution twins
 # and the queue row read THIS rather than re-asking the live tank -- which is what stops a counter

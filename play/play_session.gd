@@ -1481,6 +1481,8 @@ func _describe_row(section: String, action: BaseAction, depth: int) -> Dictionar
 		events.append("burns %s" % r.burned_vial.display_name)
 	for id: String in r.air_steps:
 		events.append("air: %s %+d" % [_substance_name(id), r.air_steps[id]])
+	for element: Elemental.Element in r.empowered_by:
+		events.append("source: %s +1" % Elemental.display_name(element).to_lower())
 	if r.charge_spent:
 		events.append("spends a charge")
 	if r.severed_limb != -1:

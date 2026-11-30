@@ -177,15 +177,23 @@ func empowering_elements() -> Array[Elemental.Element]:
 func base_damage(wielder: UnitState, empowered_in: Array[Elemental.Element] = [], air := 0) -> int:
 	if deals_no_damage:
 		return 0
-	var takes_the_plus_one := empowered == null and form_of == null
-	var scaling := 0
+	var scaling := plus_one_elements(empowered_in).size()
 	for e: Elemental.Element in damage_elements():
 		scaling += wielder.get_element_aura(e)
-	if takes_the_plus_one:
-		for e: Elemental.Element in empowering_elements():
-			if empowered_in.has(e):
-				scaling += 1
 	return maxi(0, power + scaling + air)
+
+
+# The elements that each add 1 where the caster is empowered in `empowered_in`: base_damage's own
+# count, named so a readout can say WHICH (#1319 slice 5). None for a carving with a form, or for the
+# form itself: a form replaces the +1.
+func plus_one_elements(empowered_in: Array[Elemental.Element]) -> Array[Elemental.Element]:
+	var counted: Array[Elemental.Element] = []
+	if empowered != null or form_of != null:
+		return counted
+	for e: Elemental.Element in empowering_elements():
+		if empowered_in.has(e):
+			counted.append(e)
+	return counted
 
 # --- Channeling: anchor + wildcards (dev, 2026-08-10 — REPLACES the 2026-07-04 temper/leeway
 # model; repeal record in transmutation-model-proposal.md -> Temper & channeling) ---
