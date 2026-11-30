@@ -424,3 +424,152 @@ func test_the_interactions_list_matches_the_catalog() -> void:
 			.override_failure_message("water's card never names %s — the interactions list is not rendering: '%s'"
 				% [Elemental.display_name(reaction.incoming_element), text]) \
 			.contains(Elemental.display_name(reaction.incoming_element))
+
+
+# --- #1319 slice 6: the card says what the tile is made of ------------------------------------------
+#
+# The lines are TileReadout.made_of_lines, asked of a board whose makeup the case sets, so nothing here
+# reads a shipped tile. Substances come off the catalog and are FOUND by what the rule says of them
+# (lends a part, holds one for an Extract), never named.
+
+class _MadeOfBoard extends BoardContext:
+	var made := {}
+	var kinds := {}
+	var open := {}
+	var vein_kinds := {}
+	func _init() -> void:
+		var nobody: Array[Unit] = []
+		super(null, nobody, null)
+	func made_of_at(cell: Vector2i) -> Array[String]:
+		var out: Array[String] = []
+		out.assign(made.get(cell, []))
+		return out
+	func terrain_kind_at(cell: Vector2i) -> Terrain.Kind:
+		return kinds.get(cell, Terrain.Kind.DIRT)
+	func is_open_water(cell: Vector2i) -> bool:
+		return open.get(cell, false)
+	func vein_at(cell: Vector2i) -> Vein.Kind:
+		return vein_kinds.get(cell, Vein.Kind.NONE)
+
+
+const SPOT := Vector2i(2, 2)
+
+
+func _made_of(ids: Array[String]) -> Array[String]:
+	var board := _MadeOfBoard.new()
+	board.made[SPOT] = ids
+	return TileReadout.made_of_lines(board, SPOT)
+
+
+# The first catalog substance the rule says this of, or "" when the catalog has none.
+func _a_substance(wanted: Callable) -> String:
+	var ids: Array = SubstanceCatalog.get_all().keys()
+	ids.sort()
+	for id: String in ids:
+		var one: Array[String] = [id]
+		if wanted.call(one):
+			return id
+	return ""
+
+
+static func _lent_by(ids: Array[String]) -> Array[String]:
+	var lent: Array[String] = []
+	for id: String in CellSubstances.present_from(ids):
+		if not ids.has(id):
+			lent.append(id)
+	return lent
+
+
+func test_a_tile_says_what_it_is_made_of_by_the_substances_own_names() -> void:
+	var plain := _a_substance(func(ids: Array[String]) -> bool:
+		return _lent_by(ids).is_empty() and CellSubstances.held_from(ids).is_empty())
+	assert_str(plain).override_failure_message(
+			"the catalog has no substance that lends and holds nothing, so the one-line case is unmeasured").is_not_empty()
+	if plain == "":
+		return
+	var one: Array[String] = [plain]
+
+	var lines := _made_of(one)
+
+	assert_int(lines.size()).override_failure_message(
+			"a substance with nothing to lend said more than what it is: %s" % "\n".join(lines)).is_equal(1)
+	assert_str(lines[0]).contains(SubstanceCatalog.name_of(plain).to_lower())
+
+
+func test_a_tile_says_what_a_carving_can_take_from_it() -> void:
+	var lends := _a_substance(func(ids: Array[String]) -> bool: return not _lent_by(ids).is_empty())
+	var holds := _a_substance(func(ids: Array[String]) -> bool: return not CellSubstances.held_from(ids).is_empty())
+	assert_str(lends).override_failure_message(
+			"the catalog has no compound that lends a part, so that half is unmeasured").is_not_empty()
+	assert_str(holds).override_failure_message(
+			"the catalog has no substance that holds a part for an Extract, so that half is unmeasured").is_not_empty()
+	if lends != "":
+		var one: Array[String] = [lends]
+		var said := "\n".join(_made_of(one))
+		for id: String in _lent_by(one):
+			assert_str(said).override_failure_message(
+					"the card does not say a carving can draw %s from %s" % [id, lends]) \
+				.contains(SubstanceCatalog.name_of(id).to_lower())
+	if holds != "":
+		var one: Array[String] = [holds]
+		var said := "\n".join(_made_of(one))
+		assert_str(said).contains("Extract")
+		for id: String in CellSubstances.held_from(one):
+			assert_str(said).override_failure_message(
+					"the card does not say an Extract draws %s out of %s" % [id, holds]) \
+				.contains(SubstanceCatalog.name_of(id).to_lower())
+
+
+func test_a_tile_made_of_nothing_says_nothing_of_it() -> void:
+	var nothing: Array[String] = []
+	assert_array(_made_of(nothing)).is_empty()
+
+
+# Ice is a floor, not a well: frozen water lends no water, by the rule a cast reads (ground_of).
+func test_frozen_water_says_nothing_of_its_water_and_open_water_does() -> void:
+	var any := _a_substance(func(_ids: Array[String]) -> bool: return true)
+	assert_str(any).override_failure_message("the catalog is empty").is_not_empty()
+	var board := _MadeOfBoard.new()
+	board.kinds[SPOT] = Terrain.Kind.WATER
+	board.made[SPOT] = [any]
+
+	board.open[SPOT] = false
+	assert_array(TileReadout.made_of_lines(board, SPOT)).override_failure_message(
+			"frozen water still offered what its water is made of").is_empty()
+	board.open[SPOT] = true
+	assert_array(TileReadout.made_of_lines(board, SPOT)).override_failure_message(
+			"open water said nothing of what it is made of").is_not_empty()
+
+
+func test_a_vein_says_what_it_is_a_source_of_and_what_it_empowers() -> void:
+	for value: int in Vein.Kind.values():
+		var kind: Vein.Kind = value
+		if kind == Vein.Kind.NONE:
+			continue
+		var board := _MadeOfBoard.new()
+		board.vein_kinds[SPOT] = kind
+		var lines := TileReadout.made_of_lines(board, SPOT)
+		assert_int(lines.size()).override_failure_message(
+				"a %s vein drew %d lines" % [Vein.display_name(kind), lines.size()]).is_equal(1)
+		if lines.size() != 1:
+			continue
+		assert_str(lines[0]).contains(Vein.display_name(kind))
+		for id: String in SubstanceMap.authored().of_vein(kind):
+			assert_str(lines[0]).contains(SubstanceCatalog.name_of(id).to_lower())
+		var elements := Vein.empowers(kind)
+		assert_bool(lines[0].contains("Empowers")).override_failure_message(
+				"a %s vein's line and Vein.empowers disagree: %s" % [Vein.display_name(kind), lines[0]]) \
+			.is_equal(not elements.is_empty())
+		for element: Elemental.Element in elements:
+			assert_str(lines[0]).contains(Elemental.display_name(element))
+
+
+# The wire: the real card, on the real board, carries the line.
+func test_a_veined_tile_shows_its_vein_on_the_card() -> void:
+	var cell := Vector2i(3, 0)
+	game.vein_field.set_kind(cell, Vein.Kind.FIRE)
+	await _click(cell)
+
+	assert_str(_tile_block_text()).override_failure_message(
+			"the card never names the vein: '%s'" % _tile_block_text()) \
+		.contains("%s vein" % Vein.display_name(Vein.Kind.FIRE))

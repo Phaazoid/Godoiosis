@@ -196,14 +196,20 @@ static func _carry(presence: Presence, conduit: ConduitData) -> void:
 	_lend_parts(presence, SubstanceCatalog.get_all(), true)
 
 
+# What the GROUND at `cell` lends a cast: its tile's made_of (#1315). Water is offered only as OPEN
+# water (BoardContext.is_open_water): ice is a floor, not a well, so frozen water offers its ice,
+# through its tile state, and not its water. The tile card reads this too (#1319 slice 6).
+static func ground_of(cell: Vector2i, board: BoardContext) -> Array[String]:
+	if board.terrain_kind_at(cell) == Terrain.Kind.WATER and not board.is_open_water(cell):
+		var none: Array[String] = []
+		return none
+	return board.made_of_at(cell)
+
+
 # Everything here is a real source, so all of it is PLENTY.
 static func _add_cell(found: Dictionary[String, int], cell: Vector2i, board: BoardContext, hypo: Dictionary,
 		map: SubstanceMap) -> void:
-	# What the tile is made of (#1315). Water is offered only as OPEN water (BoardContext.is_open_water):
-	# ice is a floor, not a well, so frozen water offers its ice, through the tile state below, and not
-	# its water.
-	if board.terrain_kind_at(cell) != Terrain.Kind.WATER or board.is_open_water(cell):
-		_add_all(found, board.made_of_at(cell), PLENTY)
+	_add_all(found, ground_of(cell, board), PLENTY)
 	for state: Terrain.TileState in board.tile_states_at(cell):
 		_add_all(found, map.of_tile_state(state), PLENTY)
 	for gas: Gas.Kind in Gas.kinds_in(board.gas_at(cell)):
