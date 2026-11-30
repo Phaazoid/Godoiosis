@@ -1099,13 +1099,7 @@ func _sync_bar(unit: Unit, sprite: UnitSprite3D, bar: UnitHealthBar, hovered: bo
 # What the row says the unit IS: the states it holds, then any it holds only while it stands where it
 # does (smoke, #1335) -- stored nowhere, so asked of the frame's board at the unit's own cell.
 func _states_shown(unit: Unit) -> Array[Elemental.State]:
-	var shown: Array[Elemental.State] = unit.element_states.duplicate()
-	if _frame_board == null:
-		return shown
-	for state: Elemental.State in GasRules.states_while_standing(_frame_board.gas_at(unit.movement.cell)):
-		if not shown.has(state):
-			shown.append(state)
-	return shown
+	return GasRules.states_of(unit, _frame_board)
 
 
 func _bar_anchor(unit: Unit, sprite: UnitSprite3D) -> Vector3:

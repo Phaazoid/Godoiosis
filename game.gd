@@ -768,7 +768,7 @@ func show_tile_card(cell: Vector2i) -> void:
 func show_unit_card(unit: Unit) -> void:
 	if unit_info_panel.is_showing_unit(unit):
 		return
-	hover_info_panel.show_unit(unit, unit.global_position, _card_left_x())
+	hover_info_panel.show_unit(unit, unit.global_position, _card_left_x(), _board())
 
 # The ring's Inspect: the unit in the dock, and the tile it stands on in the card beside it.
 func inspect_unit(unit: Unit) -> void:

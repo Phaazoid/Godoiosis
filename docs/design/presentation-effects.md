@@ -2,7 +2,7 @@
 
 **Status: an idea wall plus two locked decisions.** *(It has outgrown the name: the Decisions section below now holds twenty-six built or ruled sections and most of this file, and the idea wall is the four Tiers after it.)* Solicited by the dev on 2026-08-12, the day Stage 0 (#203) passed its GO gate: *"a full thought experiment, all ideas on the wall."* Nothing below the Decisions section is a commitment — it is the candidate pool for #176's stage 5 and beyond *([#176](https://github.com/Phaazoid/Godoiosis/issues/176) closed 2026-10-08; an idea from the pool is now filed as its own issue when it is taken up, as #551 and #1460 are)*, kept so it can't evaporate from chat. The look-dev scene (`Scenes/LookDev/LookDev.tscn`) is the standing playground where any of it gets prototyped before it's real — and since #212 (2026-08-15) the **Moods tab** in the dev-tools window tunes the *shipping* view live, so a value on this wall can be judged on a real board rather than in the diorama. **It is a playground, not a scratch scene ([#393](https://github.com/Phaazoid/Godoiosis/issues/393), 2026-08-19)** — seven presentation suites *(nine now, plus a law test)* fixture on it, `Battle3D.tscn` loads its MeshLibrary, and `BoardMirror`/`BoardOverlays` read textures out of `Art/LookDev/`, so it is edited with the same care as shipping code. Its four moods stopped being a second copy at the same time: `look_dev.gd` held them as a hardcoded `PRESETS` table, seeded from the same values four of the twelve `LookPreset` files now carry, and it resolves them by NAME through `LookKnobs` instead.
 
-**Canon checked through #1489 (2026-10-24); #1509 (a drawn weather leaves the look preset alone) folded in 2026-10-27; #894 (the ground ghost over the aim fill) folded in 2026-10-30; #1601 (a cancelled first aim takes its ground ghosts) folded in 2026-11-03; #1315 (meshlib item ids are stable by name) folded in 2026-11-05; #1506 (a body the ice holds, drawn frozen into it) folded in 2026-11-07; #1660 (the snows' rules) folded in 2026-11-11; #1660 slice 2 (the wind a rule beside its look) folded in 2026-11-12; #1657 (drowning becomes its own state) folded in 2026-11-12.**
+**Canon checked through #1489 (2026-10-24); #1509 (a drawn weather leaves the look preset alone) folded in 2026-10-27; #894 (the ground ghost over the aim fill) folded in 2026-10-30; #1601 (a cancelled first aim takes its ground ghosts) folded in 2026-11-03; #1315 (meshlib item ids are stable by name) folded in 2026-11-05; #1506 (a body the ice holds, drawn frozen into it) folded in 2026-11-07; #1660 (the snows' rules) folded in 2026-11-11; #1660 slice 2 (the wind a rule beside its look) folded in 2026-11-12; #1657 (drowning becomes its own state) folded in 2026-11-12; #1319 slice 8 (Smoked on every list of a unit's states) folded in 2026-11-30.**
 
 ---
 
@@ -1369,8 +1369,9 @@ pink, for the dev to tune.
 **Smoke spreads, and an Air hit clears it** (#1335, 2026-10-22; the rule is deep-alchemy.md -> *What is
 built*). Smoke gained a rules file, so the existing SMOKE look now drifts and fades like steam, and every
 ignition puts thick smoke on its cell. Three presentation pieces came with it, all placeholders:
-- **The world-space status row** shows Smoked while a unit stands in medium or thick smoke
-  (`UnitMirror._states_shown`, asked of the frame's board). The icon is the generated smoke puff
+- **Every list of a unit's states** shows Smoked while it stands in medium or thick smoke: the world-space
+  status row, and since #1319 the hover card, the inspect panel's states bar and the Play API's unit line
+  (`GasRules.states_of`, asked of the board). The icon is the generated smoke puff
   (`StateIcons.GAS_STAND_INS`), CHILLED's borrowed-art precedent, until a 16px icon exists.
 - **A cleared cell is ghosted before Execute**: `pending_deposits` adds a `{cell, clears_gas}` entry, drawn
   with the Air element's icon (`OverlayManager.GAS_CLEARED_ICON`) at the deposit ghost's modulate.

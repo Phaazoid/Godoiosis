@@ -824,7 +824,7 @@ static func _unit_line(session, unit: Unit) -> String:
 	var wep := "(unarmed)"
 	if unit.has_equipped_weapon():
 		wep = _weapon_str(unit.get_equipped_weapon(), unit)
-	var state := _conditions(unit)
+	var state := _conditions(unit, session._board())
 	# Whose watch the "!" cells belong to, and what it fires (#413). Named on the unit line rather
 	# than in a second block: the footprint is on the board, this says who is behind it.
 	if unit.watch != null and unit.watch.is_armed() and unit.watch.is_anchored(unit.movement.cell):
@@ -866,7 +866,7 @@ static func _lane_str(watch: Watch) -> String:
 # What a unit is standing in (#1236): the facts the inspect panel's badges and state icons show,
 # read off the same fields. A downed body's clock, Wounded, Crisis, its element states, and every
 # limb that is not its own.
-static func _conditions(unit: Unit) -> String:
+static func _conditions(unit: Unit, board: BoardContext) -> String:
 	var parts: Array[String] = []
 	if unit.is_downed():
 		parts.append("DOWNED (dies in %d)" % unit.downed_turns_remaining
@@ -877,7 +877,7 @@ static func _conditions(unit: Unit) -> String:
 		parts.append("WOUNDED")
 	if unit.in_crisis:
 		parts.append("CRISIS")
-	for state in unit.element_states:
+	for state in GasRules.states_of(unit, board):   # a state held only while standing there too (#1319)
 		if state != Elemental.State.NONE:
 			parts.append(Elemental.state_display_name(state))
 	var inst := unit.unit_instance
