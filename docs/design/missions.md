@@ -2,7 +2,7 @@
 
 **Status: ALL FOUR SLICES BUILT 2026-07-28 ([#96](https://github.com/Phaazoid/Godoiosis/issues/96)).** Filed 2026-07-27, when the project acquired a win condition for the first time. Before this, Iosis had ten interlocking systems and no way to finish a battle — which meant a design question could be answered *"is this coherent?"* but never *"does this improve play?"*
 
-**Canon checked through #1478 (2026-10-23); #1458 (where the load-time shouts live) folded in 2026-10-24; #1456 (a roster VIP is forced into the force) folded in 2026-10-24; #1483 (an authoring save drops the fire countdowns) folded in 2026-10-24; #1480 (battle state lives on `UnitState`) folded in 2026-10-25; #1509 (a drawn weather, shown in CONDITIONS) folded in 2026-10-27; #1484 (an authored starting countdown for a fire) folded in 2026-10-27; #962 (the loadout's damage readouts) folded in 2026-10-28; #962's rune half (each carving's recipe on the stash row) folded in 2026-10-28; #1530 (aura demand as depth) folded in 2026-10-30; #1507 (an authored save writes tile states and gas as painted, not as played) folded in 2026-10-30; #1554 (the `contested` latch is taken before a pass and the burn) folded in 2026-11-03; #1599 (an authored save writes no mission latch and keeps the board's opening turn) folded in 2026-11-03; #1592 (a VIP or cargo lost at the same check as a win loses it) folded in 2026-11-03; #1660 (CONDITIONS says what the weather does) folded in 2026-11-11; #1660 slice 2 (CONDITIONS says what the wind does) folded in 2026-11-12.**
+**Canon checked through #1478 (2026-10-23); #1458 (where the load-time shouts live) folded in 2026-10-24; #1456 (a roster VIP is forced into the force) folded in 2026-10-24; #1483 (an authoring save drops the fire countdowns) folded in 2026-10-24; #1480 (battle state lives on `UnitState`) folded in 2026-10-25; #1509 (a drawn weather, shown in CONDITIONS) folded in 2026-10-27; #1484 (an authored starting countdown for a fire) folded in 2026-10-27; #962 (the loadout's damage readouts) folded in 2026-10-28; #962's rune half (each carving's recipe on the stash row) folded in 2026-10-28; #1530 (aura demand as depth) folded in 2026-10-30; #1507 (an authored save writes tile states and gas as painted, not as played) folded in 2026-10-30; #1554 (the `contested` latch is taken before a pass and the burn) folded in 2026-11-03; #1599 (an authored save writes no mission latch and keeps the board's opening turn) folded in 2026-11-03; #1592 (a VIP or cargo lost at the same check as a win loses it) folded in 2026-11-03; #1660 (CONDITIONS says what the weather does) folded in 2026-11-11; #1660 slice 2 (CONDITIONS says what the wind does) folded in 2026-11-12; #1319 slice 9 (a roster rune says what the air does to its carvings) folded in 2026-11-30.**
 
 ## What a mission is
 
@@ -219,6 +219,11 @@ reads THROUGH to its template — re-wording a family re-words every weapon buil
 scenarios included, with no migration. Only then were the seven base-weapon descriptions worth
 writing. **Flavour never states a number**: a value in prose goes stale while the data stays right,
 which `test_derived_readouts.gd` enforces over every authored weapon file. Weight reads each unit's body (BLD) plus what it carries (#120), and every body and item has an authored weight since #120 PR 3, set on the dev-tools Weights page ([weight.md](weight.md)).
+
+**The air's effect on a carving is said here too** (#1319 slice 9, 2026-11-30): a rune's row on a roster
+card carries one line per carving this board's air moves ("Freeze +2 here"), read off the reading
+CONDITIONS shows. The rule and its one limit (a gas on the caster's cell) are deep-alchemy.md -> *What
+is built*.
 
 ### Which weapon hits harder, and why ([#962](https://github.com/Phaazoid/Godoiosis/issues/962), 2026-10-28)
 
