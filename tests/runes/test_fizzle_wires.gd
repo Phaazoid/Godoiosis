@@ -198,6 +198,16 @@ func test_a_stored_aim_goes_red_when_its_caster_is_planned_away_from_the_materia
 		.override_failure_message("the resolve did not mark the aim fizzled from DRY").is_true()
 	assert_bool(aim.is_valid).override_failure_message("a fizzling stored aim stayed valid").is_false()
 	assert_array(aim.validation_errors).is_not_empty()
+	# The red says the resolve's own sentence (#1319 slice 4): the ring's words for the cell the pass casts from.
+	var said := CellSubstances.fizzle_reason(carving, DRY, _board(), caster.state)
+	assert_str(said).override_failure_message("fixture: the carving does not fizzle from DRY").is_not_empty()
+	var stamped := ""
+	for a: AttackAction in plan.attacks:
+		if a.source_aim == aim and a.resolved != null:
+			stamped = a.resolved.fizzle_reason
+	assert_str(stamped).override_failure_message("the resolve kept no reason for the fizzle").is_equal(said)
+	assert_array(aim.validation_errors).override_failure_message(
+			"the red order does not say why it fizzles: %s" % ", ".join(aim.validation_errors)).contains([said])
 	_break_volleys(plan)
 
 
@@ -343,6 +353,12 @@ func test_a_stored_watch_goes_red_when_its_watcher_is_planned_away_from_the_mate
 			"fixture: the resolve must arm the watch at DRY").is_equal(DRY)
 	assert_bool(order.is_valid).override_failure_message("a watch that would fizzle stayed valid").is_false()
 	assert_array(order.validation_errors).is_not_empty()
+	var said := CellSubstances.fizzle_reason(carving, DRY, _board(), watcher.state)
+	assert_str(said).override_failure_message("fixture: the carving does not fizzle from DRY").is_not_empty()
+	assert_str(order.resolved_fizzle_reason).override_failure_message(
+			"the watch kept no reason for the fizzle").is_equal(said)
+	assert_array(order.validation_errors).override_failure_message(
+			"the red watch does not say why it fizzles: %s" % ", ".join(order.validation_errors)).contains([said])
 	_break_volleys(plan)
 
 

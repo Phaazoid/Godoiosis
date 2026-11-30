@@ -346,20 +346,20 @@ func test_a_watch_is_judged_on_the_ground_at_its_slot() -> void:
 	assert_bool(watch.is_valid).override_failure_message("a watch over lit ground is red").is_true()
 
 	_queue_fire(douser, BESIDE)
-	assert_bool(watch.resolved_fizzles).override_failure_message(
+	assert_bool(watch.resolved_fizzle_reason != "").override_failure_message(
 			"a douse queued AFTER the watch counted at its slot").is_false()
 	assert_bool(watch.is_valid).override_failure_message(
 			"a douse queued after the watch reds it: %s" % ", ".join(watch.validation_errors)).is_true()
 
 	sm.remove_action(lighter.squad, _queued_attack_of(lighter.squad, lighter))
 	game.refresh_action_queue(watcher.squad)
-	assert_bool(watch.resolved_fizzles).override_failure_message(
+	assert_bool(watch.resolved_fizzle_reason != "").override_failure_message(
 			"the watch still finds fire once the order lighting it is gone").is_true()
 	assert_array(watch.validation_errors).override_failure_message(
-			"a watch whose fire is gone stays green").contains(["Fizzles where they'll be standing"])
+			"a watch whose fire is gone stays green").contains([watch.resolved_fizzle_reason])
 
 	_queue_fire(lighter, BESIDE)
-	assert_bool(watch.resolved_fizzles).override_failure_message(
+	assert_bool(watch.resolved_fizzle_reason != "").override_failure_message(
 			"fire lit by an order queued AFTER the watch counted at its slot").is_true()
 
 

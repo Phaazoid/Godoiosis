@@ -61,9 +61,10 @@ static func resolve_attack_group(group: Array[AttackAction], plan: ResolvedPlan,
 	# marked for the same two reasons (the whiff clause, the concede branch) -- and asked here, above the
 	# guards and the deposits, for the same reasons too. Below liveness: a felled caster is down, not
 	# fizzled. Not asked of a payload, which is already in flight.
-	if not group.is_empty() and group[0].dropped_by == null and _fizzles(group[0], board, hypo):
+	var fizzle := "" if group.is_empty() or group[0].dropped_by != null else _fizzle_reason(group[0], board, hypo)
+	if fizzle != "":
 		for atk in group:
-			atk.resolved = _fizzled_outcome()
+			atk.resolved = _fizzled_outcome(fizzle)
 		return
 	_apply_guards(group, plan, hypo)
 	for atk in group:
@@ -101,18 +102,18 @@ static func resolve_counters(plan: ResolvedPlan, hypo: Dictionary, reactions: Ar
 	# the neighbour lending its water shoved off -- cannot stop the rest. plan.counters is FLAT, lead
 	# first, and a hand-built member is its own lead.
 	var down := false
-	var fizzled := false
+	var fizzle := ""
 	for i in derived.size():
 		var ctr := derived[i]
 		if not ctr.is_secondary_hit:
 			down = not _counter_actor_live(ctr, hypo)
-			fizzled = not down and _fizzles(ctr, board, hypo)
+			fizzle = "" if down else _fizzle_reason(ctr, board, hypo)
 		if down:
 			var no_op := ResolvedOutcome.new()
 			no_op.skipped = true
 			ctr.resolved = no_op                    # counter-er is down/dead this pass -> no counter
-		elif fizzled:
-			ctr.resolved = _fizzled_outcome()       # its carving has nothing to work with there
+		elif fizzle != "":
+			ctr.resolved = _fizzled_outcome(fizzle)   # its carving has nothing to work with there
 		else:
 			# A counter is an attack with a volley like any other, so it gets the same one-blast-one-
 			# moment read. plan.counters is FLAT (create_counter_volley's members are appended in
@@ -1454,16 +1455,19 @@ static func _counter_actor_live(action: AttackAction, hypo: Dictionary) -> bool:
 # position, the way _source_base_damage reads empowerment: a caster shoved off the riverbank casts dry.
 # Its neighbours are read as the pass has left them too (#1480 stage 4), and so is the GROUND: the
 # pass's own ground, every volley landed so far (#1498).
-static func _fizzles(action: AttackAction, board: BoardContext, hypo: Dictionary) -> bool:
+#
+# The answer is the SENTENCE, "" when it holds (#1319 slice 4): the ring's own words, stamped on the
+# outcome so every later reader says them.
+static func _fizzle_reason(action: AttackAction, board: BoardContext, hypo: Dictionary) -> String:
 	return CellSubstances.fizzle_reason(action.fired_attack, projected_position(action.actor, hypo),
-			board, state_of(action.actor, hypo), hypo) != ""
+			board, state_of(action.actor, hypo), hypo)
 
 # The fizzle's no-op: R7's `skipped` (so every "will not happen" reader -- counters, execution, the
 # beat sheet, the AI's score -- already ignores it), plus why. It read no HP, so the queue prints none.
-static func _fizzled_outcome() -> ResolvedOutcome:
+static func _fizzled_outcome(reason: String) -> ResolvedOutcome:
 	var no_op := ResolvedOutcome.new()
 	no_op.skipped = true
-	no_op.fizzled = true
+	no_op.fizzle_reason = reason
 	no_op.reads_hp = false
 	no_op.popups.append(FIZZLED_POPUP)
 	return no_op

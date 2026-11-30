@@ -43,7 +43,8 @@ var resolved_path_lengths: Array[int] = []
 var resolved_effect: Array[Vector2i] = []
 # Whether its carving fizzles from that anchor, on the ground the pass has at its slot (#1498 stage 3b):
 # a stored watch is judged where it arms, as a stored aim is where it lands. Written beside the anchor.
-var resolved_fizzles := false
+# The sentence, "" when it holds (#1319 slice 4), ResolvedOutcome.fizzle_reason's twin.
+var resolved_fizzle_reason := ""
 # Whether it arms its carving's EMPOWERED FORM (#695 R6), chosen at that anchor on that ground, and
 # whether the choice leaned on the vial (R4). Written beside the anchor; execute() arms both.
 var resolved_empowered := false

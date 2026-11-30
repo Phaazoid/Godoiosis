@@ -1143,7 +1143,7 @@ func _resolve_pass(plan: ResolvedPlan, squad: Squad, actions: Array[BaseAction],
 				watch_order.resolved_footprint = []
 				watch_order.resolved_path_lengths = []
 				watch_order.resolved_effect = []
-				watch_order.resolved_fizzles = false
+				watch_order.resolved_fizzle_reason = ""
 				watch_order.resolved_empowered = false
 				watch_order.resolved_leans_on_vial = false
 				continue
@@ -1158,8 +1158,8 @@ func _resolve_pass(plan: ResolvedPlan, squad: Squad, actions: Array[BaseAction],
 			watch_order.resolved_anchor = watch_origin
 			# Its material, asked as PlanResolver._fizzles asks an aim's: the pass's copy, on the ground
 			# the orders ahead of this slot have left (#1498 stage 3b).
-			watch_order.resolved_fizzles = CellSubstances.fizzle_reason(watch_order.fired_attack, watch_origin,
-					board, PlanResolver.state_of(watch_order.actor, hypo), hypo) != ""
+			watch_order.resolved_fizzle_reason = CellSubstances.fizzle_reason(watch_order.fired_attack, watch_origin,
+					board, PlanResolver.state_of(watch_order.actor, hypo), hypo)
 			watch_order.resolved_footprint = AttackShape.joined_cells(watched)
 			watch_order.resolved_path_lengths = AttackShape.joined_lengths(watched)
 			watch_order.resolved_effect = OverwatchAction.effect_cells(watch_fires, watch_origin,

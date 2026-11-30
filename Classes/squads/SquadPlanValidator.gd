@@ -184,8 +184,10 @@ static func _revalidate_unit_attacks(actions: Array[BaseAction], plan: ResolvedP
 		# ...and the fizzle (Deep Alchemy Phase 2): the resolve marked this aim's carving fizzled where
 		# the pass has its caster, so a re-plan has walked them away from what it needs. RED, still
 		# queued -- one-way validity, the whiff's own rule. The resolve's answer, never a re-derivation.
-		if _plan_fizzled(plan, aim):
-			aim.add_validation_error("Fizzles where they'll be standing")
+		# It says the resolve's own sentence (#1319 slice 4), the ring's words for that cell.
+		var fizzle := _plan_fizzle_reason(plan, aim)
+		if fizzle != "":
+			aim.add_validation_error(fizzle)
 
 # The pair must still be together WHEN THE GUARD ARMS, so a re-plan that parts them refuses the order
 # rather than arming a Guard that covers nothing (#414). The ward arms at the order's QUEUE SLOT in the
@@ -212,8 +214,8 @@ static func _revalidate_watch_material(actions: Array[BaseAction]) -> void:
 		var watch := action as OverwatchAction
 		if watch == null or watch.resolved_footprint.is_empty():
 			continue
-		if watch.resolved_fizzles:
-			watch.add_validation_error("Fizzles where they'll be standing")
+		if watch.resolved_fizzle_reason != "":
+			watch.add_validation_error(watch.resolved_fizzle_reason)
 
 # The gate that ADMITTED a stored aim or watch, asked again (#1283): the dock can swap the weapon in
 # hand after the order was queued, and the stamped attack then belongs to nothing being held. RED,
@@ -235,11 +237,11 @@ static func _revalidate_fire_gates(actions: Array[BaseAction]) -> void:
 		if reason != "":
 			action.add_validation_error(reason)
 
-static func _plan_fizzled(plan: ResolvedPlan, aim: AttackAction) -> bool:
+static func _plan_fizzle_reason(plan: ResolvedPlan, aim: AttackAction) -> String:
 	for resolved_attack in plan.attacks:
 		if resolved_attack.source_aim == aim and resolved_attack.resolved != null and resolved_attack.resolved.fizzled:
-			return true
-	return false
+			return resolved_attack.resolved.fizzle_reason
+	return ""
 
 static func _plan_found_a_target(plan: ResolvedPlan, aim: AttackAction) -> bool:
 	for resolved_attack in plan.attacks:
