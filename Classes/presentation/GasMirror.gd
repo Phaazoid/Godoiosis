@@ -160,6 +160,13 @@ func floor_held() -> bool:
 	return Input.is_action_pressed(FLOOR_ACTION)
 
 
+# Would holding the key show anything: gas on the board, and not the flat view (#1319).
+func floor_available() -> bool:
+	if field == null or field.is_empty():
+		return false
+	return not (stands_down.is_valid() and stands_down.call())
+
+
 func region_boxes() -> Array[AABB]:
 	return _regions
 

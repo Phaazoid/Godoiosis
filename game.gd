@@ -391,6 +391,7 @@ func _wire_signals() -> void:
 	squad_action_queue_control.ground_grid = grid
 	squad_action_queue_control.row_hover_changed.connect(hover_presenter.on_queue_row_hover_changed)
 	mission_status_panel.drawn_zone_kinds = overlay_manager.drawn_zone_kinds
+	mission_status_panel.set_hint_live(MissionStatusPanel.RANGES_ACTION, has_previewable_enemy)
 	mission_status_panel.zone_row_hovered.connect(hover_presenter.on_objective_row_hover_changed)
 	mission_status_panel.zone_row_clicked.connect(look_at_next_zone)
 	end_turn_button.end_turn_requested.connect(_on_end_turn_button_pressed)
@@ -2508,6 +2509,14 @@ func _without(cells: Array[Vector2i], taken: Array[Vector2i]) -> Array[Vector2i]
 func _is_previewable_enemy(unit: Unit) -> bool:
 	return is_instance_valid(unit) and unit.is_active() \
 			and Team.is_enemy(Team.Faction.PLAYER, unit.get_faction())
+
+
+# Whether the ranges key has anybody to show (#1319).
+func has_previewable_enemy() -> bool:
+	for unit: Unit in _all_units():
+		if _is_previewable_enemy(unit):
+			return true
+	return false
 
 
 # Every sentry leash among the subjects -- or among every enemy squad when the list is empty, the

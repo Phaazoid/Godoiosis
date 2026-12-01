@@ -7,7 +7,7 @@ its child [#49 Action Queue UX](https://github.com/Phaazoid/Godoiosis/issues/49)
 This is a *guidelines* doc, not a spec — it captures the principles we're holding the work to,
 plus the running order of the queue-UX checklist. Update it as items land.
 
-**Canon checked through #1649 (2026-11-09); only an entry trips a watch (#1654) folded in 2026-11-11; #1660 slice 2 (the wind leans on a shove) folded in 2026-11-12; #1657 (drowning becomes its own state) folded in 2026-11-12.**
+**Canon checked through #1649 (2026-11-09); only an entry trips a watch (#1654) folded in 2026-11-11; #1660 slice 2 (the wind leans on a shove) folded in 2026-11-12; #1657 (drowning becomes its own state) folded in 2026-11-12; #1319 slice 10 (two key hints in the top-right strip) folded in 2026-11-30.**
 
 ## Principles
 
@@ -4978,6 +4978,7 @@ The dev's playtest note:
 - **The skip waits for FULL black before anything runs unwatched**, so the snapping never shows through the fade. The fade runs on real time, so a hitstop cannot stall it. Going dark is not a flash, so #217's cap does not apply.
 - **The fade lives in the GAME's HUD layer, at `UiLayers.PLAYBACK_FADE`, and that placement is the fix for a bug the first build shipped.** It began as a rect in `battle3d`'s own `$UI` CanvasLayer, which is in the ROOT viewport and draws over the whole game viewport, so the pause menu (a card inside that viewport) opened UNDER the black and Esc mid-skip looked like nothing happened. A layer number only orders layers inside ONE viewport, which is why `test_the_fade_sits_under_the_dialogue_and_every_card` asserts the same viewport as the cards before it compares layers. Now the dialogue, the wheel and every card draw over the dark, and the flat 2D dev view gets the fade too.
 - **The key hint (`Classes/ui/PlaybackHint.gd`) sits in End Turn's slot during playback**, in the objectives panel's own box (`MissionStatusPanel.panel_style()`, read rather than copied). Its keys come from `Controls.key_for_action`, the F3 sign's idiom, so it cannot name a key the Input Map lacks; Shift's reads "Shift (hold)" because that is how the registry spells it. Speed up lights while Shift is down. `PlaybackControl` owns the hint and the fade and pushes both every tick. **One slot, one occupant:** the hint yields to End Turn wherever that is still up, which is your own end-of-turn burn.
+- **Two more keys are named on the board, in the top-right strip** (#1319 slice 10): the ranges key while an enemy stands on the board, the gas key while gas lies on it in the 3D view. Same registry reads as the hint above; the rule and the wiring are in `deep-alchemy.md` → *What is built*.
 - **Space advances dialog too**, so a skip is refused while a timeline plays and on the frame after one ends: the press that ends a last line has already ended it by the time the frame asks. `ScenarioDirector.is_talking()` is the one answer to that question; it replaced two inline copies.
 - **The effects go quiet while a skip resolves** (`AudioDirector`'s bus pass folds the skip into the SFX level). Music plays on.
 - **Knobs:** *Fast-forward speed*, *Skip speed* and *Skip fade*, a "Fast-forward and skip" group on the Playback page. The setting's multipliers are a const beside its labels, because a knob could make "2x" lie; `test_player_settings` pins each label to its number.

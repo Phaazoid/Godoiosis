@@ -8,7 +8,8 @@ class_name MissionStatusPanel
 #
 # IT ALSO OWNS THE TOP-RIGHT STRIP: the build version stamp, and since #1051 the report sign beside
 # it. Neither of those is mission status; both are always-on corner furniture, and one owner of
-# that band is what stops a second node restating where the first one ends.
+# that band is what stops a second node restating where the first one ends. Since #1319 the strip
+# also names the ranges key and the gas key, each only while it would show something.
 #
 # A declared second REPRESENTATION of what the board's zone marks already show (Law #4):
 # MissionState stays authoritative, this panel only draws what it is handed on refresh, and
@@ -48,6 +49,13 @@ const HINT_GAP := 10
 # here -- Controls.key_for_action fills that in from the registry.
 const REPORT_ACTION := "report_bug"
 const REPORT_HINT := "%s: Report a bug"   # PLACEHOLDER, like every line a player reads
+
+# The strip's two KEY HINTS (#1319): a key the board never named, shown only while it would do
+# something. Nearest the report sign first. Key and words both come from Controls.
+const GAS_ACTION := "show_gas_floor"
+const RANGES_ACTION := "toggle_enemy_ranges"
+const HINT_ACTIONS: Array[String] = [GAS_ACTION, RANGES_ACTION]
+const KEY_HINT := "%s: %s"
 
 const MET_COLOR := Color(0.55, 0.95, 0.55)
 const PENDING_COLOR := Color(0.92, 0.92, 0.92)
@@ -98,6 +106,8 @@ class ZoneRow extends PanelContainer:
 @onready var _rows: VBoxContainer = $ObjectivePanel/Rows
 @onready var _version_label: Label = $VersionLabel
 @onready var _report_hint: Label = $ReportHint
+var _key_hints: Dictionary[String, Label] = {}
+var _hint_live: Dictionary[String, Callable] = {}
 
 func _ready() -> void:
 	z_index = UiLayers.MISSION_STATUS
@@ -105,6 +115,7 @@ func _ready() -> void:
 	_version_label.text = "v" + Build.version()
 	_version_label.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, STRIP_INSET)
 	_build_report_hint()
+	_build_key_hints()
 
 # The objectives panel's own box, for the playback hint in the slot below it (#545), so the two
 # corner panels share one look rather than two copies of it.
@@ -141,6 +152,61 @@ func _build_report_hint() -> void:
 	var step := _version_label.get_combined_minimum_size().x + HINT_GAP
 	_report_hint.offset_left -= step
 	_report_hint.offset_right -= step
+
+# THE KEY HINTS (#1319) -- signs like the one above, and no more a door than it is. Each is up only
+# while `set_hint_live` handed it a yes: the owner of the key's effect answers, never this panel.
+func _build_key_hints() -> void:
+	for action: String in HINT_ACTIONS:
+		var key := Controls.key_for_action(action)
+		var words := Controls.label_for_action(action)
+		if key == "" or words == "":
+			continue
+		var label := Label.new()
+		label.name = "KeyHint_%s" % action
+		label.text = KEY_HINT % [key, words]
+		label.add_theme_color_override("font_color", _report_hint.get_theme_color("font_color"))
+		label.add_theme_font_size_override("font_size", _report_hint.get_theme_font_size("font_size"))
+		label.mouse_filter = Control.MOUSE_FILTER_STOP
+		label.visible = false
+		add_child(label)
+		_key_hints[action] = label
+
+
+# `live` -> bool: would pressing this key show anything right now.
+func set_hint_live(action: String, live: Callable) -> void:
+	_hint_live[action] = live
+
+
+func key_hint(action: String) -> Label:
+	return _key_hints.get(action)
+
+
+# Each hint follows its answer; the strip is laid out again only when one changed.
+func _reconcile_key_hints() -> void:
+	var changed := false
+	for action: String in _key_hints:
+		var live: Callable = _hint_live.get(action, Callable())
+		var want: bool = live.is_valid() and live.call()
+		if _key_hints[action].visible != want:
+			_key_hints[action].visible = want
+			changed = true
+	if changed:
+		_lay_out_key_hints()
+
+
+# Right to left from the report sign, each stepped by the measured widths to its right.
+func _lay_out_key_hints() -> void:
+	var step := _version_label.get_combined_minimum_size().x + HINT_GAP
+	if _report_hint.visible:
+		step += _report_hint.get_combined_minimum_size().x + HINT_GAP
+	for action: String in HINT_ACTIONS:
+		var label: Label = _key_hints.get(action)
+		if label == null or not label.visible:
+			continue
+		label.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, STRIP_INSET)
+		label.offset_left -= step
+		label.offset_right -= step
+		step += label.get_combined_minimum_size().x + HINT_GAP
 
 # No mission on this board (sandbox, cleared) -- nothing to say. The corner strip stays: the build
 # stamp and the report sign are not mission status and never go down with the objective list.
@@ -294,6 +360,7 @@ func _is_live(kind: int) -> bool:
 # until the pointer moves; the row under the pointer by position stands in until then, or every
 # refresh during a pass would flicker the lit zones off.
 func _process(_delta: float) -> void:
+	_reconcile_key_hints()
 	var kind := MissionRules.NO_ZONE
 	var over := get_viewport().gui_get_hovered_control()
 	if over is ZoneRow and over.get_parent() == _rows:
