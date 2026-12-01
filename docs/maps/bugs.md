@@ -202,8 +202,9 @@ Build under test: `main` at `e64c760f` (v0.340.1) unless an entry says otherwise
   it seems not to count the caster.
 - **2026-11-29 (#1655):** the score does count the caster; a Hard caster already refused a cast
   that downs itself, and the self-down here was most likely a counter arcing home. What changed:
-  harm an AI attack does to its own side now ranks just below removals. The only-option cast and
-  the counter are still open on the issue.
+  harm an AI attack does to its own side now ranks just below removals.
+- **2026-12-01 (#1655):** the dev left the only-option cast, the counter and Easy's self-down as
+  they are; the answer is a kit that is not shock-only (`docs/design/weapons.md`).
 
 ### S21. An allied AI unit's line attack goes through the player's units
 
