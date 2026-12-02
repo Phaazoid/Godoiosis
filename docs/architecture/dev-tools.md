@@ -166,7 +166,7 @@ Pinned by `tests/dev/test_authored_board.gd`.
 
 - **The menu's `game_state` goes back after every load.** A load unlocks the board, and the menu is still up.
 - **The loop asks `_over` at its top and after every await.** Without the check at the top it loaded one board past a closed menu, over the board the dev had just picked.
-- **The picture comes from a second camera in an off-screen SubViewport** (`battle3d.shoot_whole_board`, 640x360, sharing the world), never from the screen. Hiding the HUD to capture would blink the menu once per board. A new shot viewport takes four draws before the sky light is in, so the first shot waits for them.
+- **The picture comes from a second camera in an off-screen SubViewport** (`battle3d.shoot_whole_board`, 640x360, sharing the world), never from the screen. Hiding the HUD to capture would blink the menu once per board. A new shot viewport takes four draws before the sky light is in, so the first shot waits for them. It takes a COPY of the play camera's attributes with both depth-of-field blurs off (`_shot_attributes`): the rig's focus band is set for play distance, so a whole-board frame blurred its near third.
 
 When the list is done the board is cleared. Measured 2026-12-02: 39 boards from an empty cache in about 9.5 seconds, and a warm open shoots nothing. `fill()` refuses a headless run; a suite drives `_fill` with a stand-in host.
 

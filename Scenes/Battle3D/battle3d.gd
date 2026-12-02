@@ -923,11 +923,22 @@ func shoot_whole_board() -> Image:
 	_shot_camera.near = _camera.near
 	_shot_camera.far = _camera.far
 	_shot_camera.cull_mask = _camera.cull_mask
-	_shot_camera.attributes = _camera.attributes
+	_shot_camera.attributes = _shot_attributes()
 	for i in draws:
 		_shot_view.render_target_update_mode = SubViewport.UPDATE_ONCE
 		await RenderingServer.frame_post_draw
 	return _shot_view.get_texture().get_image()
+
+
+# The play camera's exposure with no depth of field: its focus band is set for play distance.
+func _shot_attributes() -> CameraAttributes:
+	var practical := _camera.attributes as CameraAttributesPractical
+	if practical == null:
+		return _camera.attributes
+	var copy: CameraAttributesPractical = practical.duplicate()
+	copy.dof_blur_near_enabled = false
+	copy.dof_blur_far_enabled = false
+	return copy
 
 
 # The volume the camera must see, derived from the picker's column tops rather than the
