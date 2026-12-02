@@ -269,6 +269,7 @@ func _ready() -> void:
 	# subtree keeps no path to this scene, and a flat Main.tscn launch simply never gets a host.
 	if dev_overlay is DevOverlay:
 		(dev_overlay as DevOverlay).attach_3d_host(self)
+	BoardShots.start(self)   # dev only (#1689): Mission Select's board pictures are shot here
 	_set_readout_plate_alpha(readout_plate_alpha)
 	_build_dev_pause_label()
 	_show_checkout()
@@ -889,6 +890,44 @@ func _cover_effects(board: AABB) -> void:
 	if _wind != null:
 		_wind.cover(board)
 	_unit_mirror.cover_status(board)
+
+
+# Dev only (#1689): a picture of the WHOLE board with no UI, for Mission Select's gallery. A sixth
+# camera door, declared: it frames the board, and runs only while the menu hides it. The picture
+# comes from a second camera in an off-screen viewport on the same world, so the menu never blinks.
+const SHOT_SIZE := Vector2i(640, 360)
+var _shot_view: SubViewport = null
+var _shot_camera: Camera3D = null
+
+func shoot_whole_board() -> Image:
+	if DisplayServer.get_name() == "headless":
+		return null   # frame_post_draw never resumes there
+	var board := _board_volume()
+	if board.size == Vector3.ZERO:
+		return null
+	_rig.frame(board, board)
+	var draws := 1
+	if _shot_view == null:
+		draws = 4   # a new viewport's first frames have no sky light yet
+		_shot_view = SubViewport.new()
+		_shot_view.size = SHOT_SIZE
+		_shot_view.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		add_child(_shot_view)
+		_shot_camera = Camera3D.new()
+		_shot_view.add_child(_shot_camera)
+		_shot_camera.current = true
+	_shot_camera.global_transform = _camera.global_transform
+	_shot_camera.projection = _camera.projection
+	_shot_camera.fov = _camera.fov
+	_shot_camera.size = _camera.size
+	_shot_camera.near = _camera.near
+	_shot_camera.far = _camera.far
+	_shot_camera.cull_mask = _camera.cull_mask
+	_shot_camera.attributes = _camera.attributes
+	for i in draws:
+		_shot_view.render_target_update_mode = SubViewport.UPDATE_ONCE
+		await RenderingServer.frame_post_draw
+	return _shot_view.get_texture().get_image()
 
 
 # The volume the camera must see, derived from the picker's column tops rather than the
