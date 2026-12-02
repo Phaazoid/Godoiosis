@@ -241,6 +241,13 @@ widened to every pan in round 3).
 
 Adding a sixth door is a decision worth stating out loud.
 
+**The dev gallery's shot is that sixth door, declared
+([#1689](https://github.com/Phaazoid/Godoiosis/issues/1689), 2026-12-02).**
+`battle3d.shoot_whole_board()` writes `frame` on the whole board. It runs only in a dev build, only
+while Mission Select's opaque backdrop hides the board, and only on a throwaway load: every real
+load re-frames through `fit_camera` afterwards. It is no part of play, which is why the heading
+still says five.
+
 **The dev pause ([#705](https://github.com/Phaazoid/Godoiosis/issues/705)) adds no door. It swaps
 which of two is open.**
 - **P freezes a pass.** `Pacing.set_dev_paused` is one more reason in the one time-scale writer.

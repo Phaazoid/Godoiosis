@@ -42,6 +42,23 @@ signal quit_chosen
 const BUTTON_WIDTH := 360
 const LIST_ROW_HEIGHT := 40
 
+# The dev gallery (#1689).
+const GALLERY_COLUMNS := 5
+const GALLERY_TILE_HEIGHT := 176
+const GALLERY_MENU_WIDTH := 200
+const GALLERY_MARGIN := 24
+const TILE_PATH_META := &"board_path"
+const WEATHER_FAMILY_COLORS := {
+	"CLEAR": Color(0.95, 0.85, 0.4), "RAIN": Color(0.35, 0.55, 0.95), "THUNDER": Color(0.55, 0.45, 0.95),
+	"SNOW": Color(0.75, 0.88, 1.0), "BLIZZARD": Color(0.75, 0.88, 1.0), "FOG": Color(0.6, 0.65, 0.7),
+	"MIST": Color(0.6, 0.65, 0.7), "AURORA": Color(0.4, 0.9, 0.7), "AETHERIC": Color(0.4, 0.9, 0.7),
+	"DUST": Color(0.8, 0.65, 0.4), "SAND": Color(0.8, 0.65, 0.4), "ASH": Color(0.75, 0.45, 0.35),
+}
+
+var _game: Node = null
+var _gallery_paths: Array[String] = []
+var _tiles: Dictionary = {}   # board path -> its tile's {picture, wait, facts, chips}
+
 func _init() -> void:
 	claims_modal_lock = false
 	framed = false
@@ -64,6 +81,7 @@ static func open(game_node: Node, mission_paths: Array[String], other_paths: Arr
 		dev_tools := true) -> MissionSelectScreen:
 	var screen := MissionSelectScreen.new()
 	game_node.card_layer.add_child(screen)
+	screen._game = game_node
 	screen._build(mission_paths, other_paths, dev_tools)
 	return screen
 
@@ -99,6 +117,9 @@ func _build_frame() -> Container:
 
 func _build(mission_paths: Array[String], other_paths: Array[String], dev_tools := true) -> void:
 	var column := _build_chrome()
+	if dev_tools:
+		_build_gallery(column, mission_paths, other_paths)   # #1689: a dev build gets the gallery
+		return
 	# The centring the CenterContainer used to do, on the axis that still wants it. Vertically the
 	# column now FILLS, which is the whole point of the frame override.
 	column.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -146,7 +167,11 @@ func _build(mission_paths: Array[String], other_paths: Array[String], dev_tools 
 			_add_board_button(list, path, Color(0.72, 0.72, 0.78))
 
 	column.add_child(HSeparator.new())
+	_add_fixed_rows(column, dev_tools)
 
+
+# The rows under the board list, shared by both layouts so neither can lose one.
+func _add_fixed_rows(column: Container, dev_tools: bool) -> void:
 	# The way back into a saved battle (#144). Only offered when a slot is actually filled --
 	# unlike the pause menu's greyed row, a stranger on the title screen with no saves has
 	# nothing this row could teach.
@@ -192,3 +217,194 @@ func _add_board_button(parent: Container, path: String, tint: Color) -> void:
 	var button := _add_button(parent, label.trim_prefix("missions/"),
 		func(): mission_chosen.emit(path), tint)
 	button.custom_minimum_size.y = LIST_ROW_HEIGHT   # list rows sit tighter than the action buttons
+
+# ==============================================================================
+#  The dev gallery (#1689)
+# ==============================================================================
+
+# Dev builds only: the fixed rows in a left column, and every board as a tile with its picture,
+# facts and weathers. The pictures come from BoardShots' cache and fill in behind this screen.
+func _build_gallery(column: VBoxContainer, mission_paths: Array[String], other_paths: Array[String]) -> void:
+	var margin := MarginContainer.new()
+	margin.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	margin.add_theme_constant_override("margin_left", GALLERY_MARGIN)
+	margin.add_theme_constant_override("margin_right", GALLERY_MARGIN)
+	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_child(margin)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", GALLERY_MARGIN)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	margin.add_child(row)
+
+	var menu := VBoxContainer.new()
+	menu.custom_minimum_size.x = GALLERY_MENU_WIDTH
+	menu.alignment = BoxContainer.ALIGNMENT_END
+	menu.add_theme_constant_override("separation", 6)
+	menu.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(menu)
+	button_size = Vector2(GALLERY_MENU_WIDTH, 28)
+	_add_button(menu, "Re-shoot all", _reshoot_all, Color(0.72, 0.72, 0.78))
+	menu.add_child(HSeparator.new())
+	button_size = Vector2(GALLERY_MENU_WIDTH, 34)
+	_add_fixed_rows(menu, true)
+
+	var body := VBoxContainer.new()
+	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(body)
+	_build_title(body, "SELECT MISSION")
+	if mission_paths.is_empty():
+		var hint := Label.new()
+		hint.text = "No missions yet — save a scenario named  missions/<name>"
+		hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		hint.modulate = Color(0.7, 0.7, 0.75)
+		body.add_child(hint)
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	body.add_child(scroll)
+	var sections := VBoxContainer.new()
+	sections.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sections.add_theme_constant_override("separation", 6)
+	scroll.add_child(sections)
+
+	var keys: Array[String] = []
+	if not mission_paths.is_empty():
+		var grid := _add_tile_grid(sections, "MISSIONS")
+		for path: String in mission_paths:
+			keys.append(_add_tile(grid, path, Color(1, 1, 1)))
+	if not other_paths.is_empty():
+		var grid := _add_tile_grid(sections, "SCENARIOS & FIXTURES")
+		for path: String in other_paths:
+			keys.append(_add_tile(grid, path, Color(0.78, 0.78, 0.84)))
+	_gallery_paths = mission_paths + other_paths
+	if keys.is_empty() or not BoardShots.can_shoot():
+		return   # a process that cannot shoot never prunes either: a test run must not empty the cache
+	BoardShots.prune(keys)
+	_fill_gallery()
+
+
+func _add_tile_grid(parent: Container, heading: String) -> GridContainer:
+	_add_section(parent, heading)
+	var grid := GridContainer.new()
+	grid.columns = GALLERY_COLUMNS
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 8)
+	parent.add_child(grid)
+	return grid
+
+
+# One board: a button whose face is the picture, the name, the facts line and the weather chips.
+# Returns the board file's cache key.
+func _add_tile(grid: Container, path: String, tint: Color) -> String:
+	var button := _add_button(grid, "", func(): mission_chosen.emit(path), tint)
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.custom_minimum_size = Vector2(0, GALLERY_TILE_HEIGHT)
+	button.clip_contents = true
+	button.set_meta(TILE_PATH_META, path)
+	var face := VBoxContainer.new()
+	face.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 5)
+	face.add_theme_constant_override("separation", 1)
+	face.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	button.add_child(face)
+
+	var blank := ColorRect.new()
+	blank.color = Color(0.12, 0.12, 0.15)
+	blank.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	blank.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	face.add_child(blank)
+	var picture := TextureRect.new()
+	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	picture.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	blank.add_child(picture)
+	var wait := Label.new()
+	wait.add_theme_font_size_override("font_size", 11)
+	wait.modulate = Color(0.6, 0.6, 0.68)
+	wait.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	wait.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	wait.grow_vertical = Control.GROW_DIRECTION_BOTH
+	blank.add_child(wait)
+
+	var label := Label.new()
+	label.text = path.trim_prefix(ScenarioManager.SCENARIO_DIR).trim_suffix(".tres").trim_prefix("missions/")
+	label.add_theme_font_size_override("font_size", 14)
+	label.clip_text = true
+	face.add_child(label)
+	var facts := Label.new()
+	facts.add_theme_font_size_override("font_size", 11)
+	facts.modulate = Color(0.72, 0.72, 0.8)
+	facts.clip_text = true
+	face.add_child(facts)
+	var chips := HBoxContainer.new()
+	chips.custom_minimum_size.y = 18
+	chips.add_theme_constant_override("separation", 4)
+	chips.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	face.add_child(chips)
+
+	_tiles[path] = {"picture": picture, "wait": wait, "facts": facts, "chips": chips}
+	var key := BoardShots.key_of(path)
+	_show_tile(path, BoardShots.entry(key))
+	return key
+
+
+# Fills a tile from its cache entry; an empty entry is the placeholder.
+func _show_tile(path: String, shot: Dictionary) -> void:
+	var tile: Dictionary = _tiles[path]
+	var chips: HBoxContainer = tile["chips"]
+	for chip: Node in chips.get_children():
+		chips.remove_child(chip)
+		chip.queue_free()
+	(tile["picture"] as TextureRect).texture = shot.get("texture")
+	(tile["facts"] as Label).text = shot.get("facts", "")
+	(tile["wait"] as Label).text = "" if not shot.is_empty() else (
+			"shooting…" if BoardShots.can_shoot() else "no picture")
+	for kind: Weather.Kind in shot.get("weathers", []):
+		chips.add_child(_weather_chip(kind))
+
+
+func _weather_chip(kind: Weather.Kind) -> Control:
+	var key := Weather.name_of(kind)
+	var color := Color(0.8, 0.8, 0.8)
+	for family: String in WEATHER_FAMILY_COLORS:
+		if key.contains(family):
+			color = WEATHER_FAMILY_COLORS[family]
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(color, 0.22)
+	style.border_color = Color(color, 0.8)
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(3)
+	style.content_margin_left = 4
+	style.content_margin_right = 4
+	var chip := PanelContainer.new()
+	chip.add_theme_stylebox_override("panel", style)
+	chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var label := Label.new()
+	label.text = Weather.display_name(kind)
+	label.add_theme_font_size_override("font_size", 10)
+	label.add_theme_color_override("font_color", color.lightened(0.4))
+	chip.add_child(label)
+	return chip
+
+
+func _fill_gallery() -> void:
+	if not BoardShots.can_shoot():
+		return
+	var shots := BoardShots.live
+	if not shots.shot_ready.is_connected(_on_shot_ready):
+		shots.shot_ready.connect(_on_shot_ready)
+	shots.fill(_game, _gallery_paths, self)
+
+
+func _on_shot_ready(path: String) -> void:
+	if _tiles.has(path):
+		_show_tile(path, BoardShots.entry(BoardShots.key_of(path)))
+
+
+func _reshoot_all() -> void:
+	BoardShots.forget_all()
+	for path: String in _tiles:
+		_show_tile(path, {})
+	_fill_gallery()
