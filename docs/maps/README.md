@@ -14,6 +14,7 @@ is false on every board). The boards are playable through Mission Select in a de
 | [`wishlist.md`](wishlist.md) | Content and rules a map wanted that do not exist. Ideas for future work, not requests. |
 | [`bugs.md`](bugs.md) | Bugs and rough edges hit while building and playing. Logged, not fixed, not filed. |
 | `<MapName>.md` | One design note per map. |
+| [`GasRoom.md`](GasRoom.md) | A second kind of board: a TEST board (#1688), built round one rule, not a mission. It lives in `Scenarios/fixtures/` and the rules below do not apply to it. |
 
 ## The rules each map was built under
 
