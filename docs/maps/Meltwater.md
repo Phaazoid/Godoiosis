@@ -1,9 +1,11 @@
 # Meltwater
 
+> **Since 2026-12-06 ([#1701](https://github.com/Phaazoid/Godoiosis/issues/1701)):** the board is **Clear**, no longer Light Snow. Any snow now freezes all open water before turn one, which would ice the whole lake and the ford and erase the one causeway this board is built on, so the dev ruled the weather off. The runs below were played under Light Snow, which took one point off each fire hit; they are not re-run.
+
 > **Since 2026-11-29 (#1621 slice 3):** Zap is retired. The Electric Rune casts **Spark** now: power 4, where Zap had 5, and it needs no source of lightning. Where these notes say Zap, read Spark; the damage figures below were measured with Zap and are not re-run.
 
 **CLAUDE-AUTHORED, unreviewed.** Board: `Scenarios/missions/Meltwater.tres`. Built 2026-11-10 on
-`main` at v0.340.1. Medium (22 x 16), Capture, no clock, Light Snow (heat down one step), Overcast
+`main` at v0.340.1. Medium (22 x 16), Capture, no clock, Clear (Light Snow until #1701), Overcast
 look, Warband roster with a cap of 5. Eight enemies in five groups.
 
 ## The idea
@@ -123,7 +125,7 @@ Two Easy thugs, 14 HP, who arrive at the deployment on round 2.
   waders for 2 or 3 each a turn. I did not plan that and I like it. It may be too much on top of
   the soak-and-half-damage trade.
 - **Light Snow did almost nothing.** It took one point off each fire hit, which never mattered
-  because the water does the damage.
+  because the water does the damage. *(Gone since #1701: the board is Clear.)*
 - **Bram's Springspear needs loading before a Stab as well as a Spring,** which I learned twice at
   bad moments. Not this board's problem, but it shaped both wins.
 

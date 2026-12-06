@@ -501,8 +501,10 @@ static func weathers() -> Dictionary:
 	# A weather that strikes the ground at the round's end (#1660): the AI reads the gas it leaves
 	# through next round's (GasField.next_round folds the strike) and nothing else of it.
 	var struck := gap("#117", "the AI is blind to rain's soak and to the fire its strike puts out at the round's end (#1660); the steam it releases is read through next round's gas (GasField.next_round), and the vapor it adds is priced through the damage it moves")
-	var snows := gap("#117", "the AI does not foresee the water snow freezes at the round's end (#1660); the air it moves is priced through the damage it moves")
-	var blizzard := gap("#117", "the AI does not foresee the water a blizzard freezes at the round's end (#1660) nor price its chill, as it is blind to rain's soak; the air it moves is priced through the damage it moves")
+	# A snow lies from before turn one (#1701, TurnBoundary.opening_strike, both hosts' fresh starts), so
+	# the ice it lays then is the board the AI reads; what it cannot foresee is the refreeze.
+	var snows := gap("#117", "the AI reads the ice snow lays before turn one (#1701) off the board, but does not foresee the water it refreezes at the round's end (#1660); the air it moves is priced through the damage it moves")
+	var blizzard := gap("#117", "the AI reads the ice a blizzard lays before turn one (#1701) off the board, but does not foresee the water it refreezes at the round's end (#1660) nor price its chill, as it is blind to rain's soak; the air it moves is priced through the damage it moves")
 	# A weather whose only rule is the air it moves (#1324): the AI reads that through the resolve.
 	var air := never("its only rule moves the air, which the AI prices through the damage it moves (Atmosphere.effective)")
 	# A sky that is a source (#1660, SubstanceMap.weathers): the AI's candidates ask the one fizzle
@@ -513,13 +515,13 @@ static func weathers() -> Dictionary:
 		"name": "weathers (Weather.Kind)",
 		"members": members,
 		"label": _enum_label(K.keys()),
-		"play_all": covered(SESSION, "BoardBuilder.weather_of"),   # the built board's store (#1509)
+		"play_all": covered(SESSION, "BoardBuilder.weather_of"),   # the built board's store (#1509); its opening strike, start_weather (#1701)
 		"rows": {
 			K.LIGHT_RAIN: {"ai": blind},
 			K.RAIN: {"ai": struck},
 			K.HEAVY_RAIN: {"ai": struck},
 			K.THUNDERSTORM: {"ai": struck},
-			K.LIGHT_SNOW: {"ai": air},
+			K.LIGHT_SNOW: {"ai": snows},
 			K.SNOW: {"ai": snows},
 			K.BLIZZARD: {"ai": blizzard},
 			K.MIST: {"ai": air},

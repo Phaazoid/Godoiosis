@@ -584,7 +584,6 @@ zones = {
 }
 objectives = Array[int]([1])
 look_preset = "Overcast"
-weather = 5
 roster = "Warband"
 deployment_cap = 5
 ai_factions = Array[int]([1])
