@@ -1,0 +1,212 @@
+[gd_resource type="Resource" script_class="ScenarioData" format=4 uid="uid://1eqionkmlnaq"]
+
+[ext_resource type="Script" uid="uid://b7i3qekbjuuca" path="res://Classes/flow/DialogBeat.gd" id="1_yspv1"]
+[ext_resource type="Script" uid="uid://cw4xhmsnr71ao" path="res://Classes/flow/ScenarioData.gd" id="2_gagrm"]
+[ext_resource type="Script" uid="uid://8ryqq4dv281h" path="res://Classes/flow/TutorialStep.gd" id="3_opguv"]
+[ext_resource type="Script" uid="uid://dbb0pgdet8qo0" path="res://Classes/flow/ScenarioUnitEntry.gd" id="4_77itv"]
+[ext_resource type="Script" uid="uid://jytv7xrjv6l1" path="res://Classes/items/Item.gd" id="5_pc4cm"]
+[ext_resource type="Script" uid="uid://6vu10nf3p58m" path="res://Classes/units/StatEffect.gd" id="6_gr57o"]
+[ext_resource type="Resource" path="res://Resources/Units/Bandit.tres" id="7_ho8xq"]
+[ext_resource type="Script" uid="uid://bgbidu2bbf33l" path="res://Classes/alchemy/TransmutationData.gd" id="8_wkmyd"]
+[ext_resource type="Resource" uid="uid://bmpv62rqepwaq" path="res://Resources/TransmutationData/Freeze.tres" id="9_0yko1"]
+[ext_resource type="Resource" uid="uid://di65u0h4kh6q0" path="res://Resources/TransmutationData/Splash.tres" id="10_hrh5t"]
+[ext_resource type="Script" uid="uid://ckrp1phgirys0" path="res://Classes/alchemy/RuneData.gd" id="11_nyf7p"]
+[ext_resource type="Resource" uid="uid://cxhr4ihodwbgm" path="res://Resources/TransmutationData/Gust.tres" id="12_asf4j"]
+[ext_resource type="Resource" uid="uid://b52fxpcemhb1o" path="res://Resources/TransmutationData/Spark.tres" id="13_mwliw"]
+[ext_resource type="Resource" uid="uid://bxdrf5k5tl34e" path="res://Resources/TransmutationData/Scald.tres" id="14_2tknf"]
+[ext_resource type="Texture2D" uid="uid://c3hqfuhr1eyhm" path="res://Art/Units/MapSprites/Wizard_Downed.png" id="15_82p8c"]
+[ext_resource type="Script" uid="uid://7w7ajveltxx5" path="res://Classes/jobs/AbilityData.gd" id="16_son1c"]
+[ext_resource type="Texture2D" uid="uid://dh7relsdlsex2" path="res://Art/Units/MapSprites/Wizard.png" id="17_2guwg"]
+[ext_resource type="Texture2D" uid="uid://b33dttfj4adfl" path="res://Art/Units/MapSprites/Wizard_Moving.png" id="18_syc2c"]
+[ext_resource type="Texture2D" uid="uid://bun6xqwudsavw" path="res://Art/Units/Portraits/hair_mcgee.png" id="19_01i76"]
+[ext_resource type="Script" uid="uid://cvvknuw621ar2" path="res://Classes/units/UnitData.gd" id="20_fp2xi"]
+[ext_resource type="Resource" uid="uid://dk136huv8a4cx" path="res://Resources/RuneVariants/FreezeRune.tres" id="21_qb8v0"]
+[ext_resource type="Resource" uid="uid://dxa7oypoypadt" path="res://Resources/RuneVariants/Air Rune.tres" id="22_kms0g"]
+[ext_resource type="Resource" uid="uid://82drex4vkegf" path="res://Resources/Units/Celest.tres" id="23_vhmg0"]
+[ext_resource type="Resource" uid="uid://cilw8ay33gk61" path="res://Resources/Units/Marco.tres" id="24_q24ls"]
+
+[sub_resource type="Resource" id="Resource_3wlx5"]
+script = ExtResource("4_77itv")
+unit_data = ExtResource("7_ho8xq")
+state_saved = false
+cell = Vector2i(4, 2)
+squad_id = 0
+is_leader = true
+
+[sub_resource type="Resource" id="Resource_kviak"]
+script = ExtResource("4_77itv")
+unit_data = ExtResource("7_ho8xq")
+state_saved = false
+cell = Vector2i(11, 2)
+squad_id = 1
+is_leader = true
+
+[sub_resource type="Resource" id="Resource_qtq5v"]
+script = ExtResource("4_77itv")
+unit_data = ExtResource("7_ho8xq")
+state_saved = false
+cell = Vector2i(3, 5)
+squad_id = 2
+is_leader = true
+
+[sub_resource type="Resource" id="Resource_xhjc4"]
+script = ExtResource("4_77itv")
+unit_data = ExtResource("7_ho8xq")
+state_saved = false
+cell = Vector2i(4, 5)
+squad_id = 3
+is_leader = true
+
+[sub_resource type="Resource" id="Resource_801x4"]
+script = ExtResource("4_77itv")
+unit_data = ExtResource("7_ho8xq")
+state_saved = false
+cell = Vector2i(5, 5)
+squad_id = 4
+is_leader = true
+
+[sub_resource type="Resource" id="Resource_32xo5"]
+script = ExtResource("4_77itv")
+unit_data = ExtResource("7_ho8xq")
+state_saved = false
+cell = Vector2i(4, 8)
+squad_id = 5
+is_leader = true
+
+[sub_resource type="Resource" id="Resource_hn8bw"]
+script = ExtResource("4_77itv")
+unit_data = ExtResource("7_ho8xq")
+state_saved = false
+cell = Vector2i(7, 8)
+squad_id = 6
+is_leader = true
+
+[sub_resource type="Resource" id="Resource_u8rod"]
+script = ExtResource("4_77itv")
+unit_data = ExtResource("7_ho8xq")
+state_saved = false
+cell = Vector2i(10, 8)
+squad_id = 7
+is_leader = true
+
+[sub_resource type="Resource" id="Resource_og5qj"]
+script = ExtResource("11_nyf7p")
+size = 1
+inscriptions = Array[ExtResource("8_wkmyd")]([ExtResource("9_0yko1"), ExtResource("10_hrh5t")])
+temper = 2
+display_name = "FreezeRune"
+weight = 1
+
+[sub_resource type="Resource" id="Resource_8ihfx"]
+script = ExtResource("11_nyf7p")
+size = 1
+inscriptions = Array[ExtResource("8_wkmyd")]([ExtResource("12_asf4j")])
+temper = 6
+display_name = "Air Rune"
+weight = 1
+
+[sub_resource type="Resource" id="Resource_dkibm"]
+script = ExtResource("11_nyf7p")
+size = 1
+inscriptions = Array[ExtResource("8_wkmyd")]([ExtResource("13_mwliw")])
+temper = 1
+display_name = "Electric Rune"
+weight = 1
+
+[sub_resource type="Resource" id="Resource_uoila"]
+script = ExtResource("11_nyf7p")
+size = 1
+inscriptions = Array[ExtResource("8_wkmyd")]([ExtResource("14_2tknf")])
+temper = 6
+display_name = "Scald Rune"
+weight = 1
+
+[sub_resource type="Resource" id="Resource_he257"]
+script = ExtResource("20_fp2xi")
+display_name = "Isaac"
+portrait = ExtResource("19_01i76")
+base_stats = Dictionary[int, int]({
+8: 9
+})
+map_sprite = ExtResource("17_2guwg")
+move_sprite = ExtResource("18_syc2c")
+downed_sprite = ExtResource("15_82p8c")
+base_aura = Dictionary[int, int]({
+1: 1,
+2: 1,
+5: 1,
+6: 1,
+7: 1
+})
+base_affinity = Array[int]([7, 6, 5, 2, 1])
+base_is_alkahest_affine = true
+starting_inventory = Array[ExtResource("5_pc4cm")]([ExtResource("21_qb8v0"), ExtResource("22_kms0g")])
+starting_equipped_index = 0
+
+[sub_resource type="Resource" id="Resource_j1mug"]
+script = ExtResource("4_77itv")
+unit_data = SubResource("Resource_he257")
+cell = Vector2i(5, 11)
+squad_id = 8
+is_leader = true
+stats = Dictionary[int, int]({
+0: 20,
+1: 5,
+2: 5,
+4: 5,
+5: 5,
+6: 5,
+7: 4,
+8: 9
+})
+current_hp = 20
+inventory = Array[ExtResource("5_pc4cm")]([SubResource("Resource_og5qj"), SubResource("Resource_8ihfx"), SubResource("Resource_dkibm"), SubResource("Resource_uoila")])
+equipped_index = 0
+aura = Dictionary[int, int]({
+1: 1,
+2: 1,
+5: 1,
+6: 1,
+7: 1
+})
+affinity = Array[int]([7, 6, 5, 2, 1])
+is_alkahest_affine = true
+affinity_saved = true
+limb_states = Dictionary[int, int]({
+0: 0,
+1: 0,
+2: 0,
+3: 0
+})
+
+[sub_resource type="Resource" id="Resource_y1dyc"]
+script = ExtResource("4_77itv")
+unit_data = ExtResource("23_vhmg0")
+state_saved = false
+cell = Vector2i(7, 11)
+squad_id = 9
+is_leader = true
+
+[sub_resource type="Resource" id="Resource_tauu8"]
+script = ExtResource("4_77itv")
+unit_data = ExtResource("24_q24ls")
+state_saved = false
+cell = Vector2i(9, 11)
+squad_id = 10
+is_leader = true
+
+[resource]
+script = ExtResource("2_gagrm")
+scenario_name = "fixtures/RainBoard"
+unit_entries = Array[ExtResource("4_77itv")]([SubResource("Resource_3wlx5"), SubResource("Resource_kviak"), SubResource("Resource_qtq5v"), SubResource("Resource_xhjc4"), SubResource("Resource_801x4"), SubResource("Resource_32xo5"), SubResource("Resource_hn8bw"), SubResource("Resource_u8rod"), SubResource("Resource_j1mug"), SubResource("Resource_y1dyc"), SubResource("Resource_tauu8")])
+tile_data = PackedByteArray("AAAAAAAAAAASAAoAAAABAAAAAAASAAoAAAACAAAAAAASAAoAAAADAAAAAAASAAoAAAAEAAAAAAASAAoAAAAFAAAAAAASAAoAAAAGAAAAAAASAAoAAAAHAAAAAAASAAoAAAAIAAAAAAASAAoAAAAJAAAAAAASAAoAAAAKAAAAAAASAAoAAAALAAAAAAASAAoAAAAMAAAAAAASAAoAAAANAAAAAAASAAoAAAAOAAAAAAASAAoAAAAAAAEAAAASAAoAAAABAAEAAAAKAAYAAAACAAEAAAAKAAYAAAADAAEAAAAKAAYAAAAEAAEAAAAKAAYAAAAFAAEAAAAKAAYAAAAGAAEAAAAKAAYAAAAHAAEAAAAKAAYAAAAIAAEAAAASAAoAAAAJAAEAAgADAAAAAAAKAAEAAAAKAAYAAAALAAEAAgADAAAAAAAMAAEAAAAKAAYAAAANAAEAAgADAAAAAAAOAAEAAAASAAoAAAAAAAIAAAASAAoAAAABAAIAAAAKAAYAAAACAAIAAAAKAAYAAAADAAIAAAAKAAYAAAAEAAIAAAAKAAYAAAAFAAIAAAAKAAYAAAAGAAIAAAAKAAYAAAAHAAIAAAAKAAYAAAAIAAIAAAASAAoAAAAJAAIAAAAKAAYAAAAKAAIAAAAKAAYAAAALAAIAAAAKAAYAAAAMAAIAAAAKAAYAAAANAAIAAAAKAAYAAAAOAAIAAAASAAoAAAAAAAMAAAASAAoAAAABAAMAAAAKAAYAAAACAAMAAAAKAAYAAAADAAMAAAAKAAYAAAAEAAMAAAAKAAYAAAAFAAMAAAAKAAYAAAAGAAMAAAAKAAYAAAAHAAMAAAAKAAYAAAAIAAMAAAASAAoAAAAJAAMAAAAKAAYAAAAKAAMAAAAKAAYAAAALAAMAAAAKAAYAAAAMAAMAAAAKAAYAAAANAAMAAAAKAAYAAAAOAAMAAAASAAoAAAAAAAQAAAASAAoAAAABAAQAAAAKAAYAAAACAAQAAAAKAAYAAAADAAQAAAAKAAYAAAAEAAQAAAAKAAYAAAAFAAQAAAAKAAYAAAAGAAQAAAAKAAYAAAAHAAQAAAAKAAYAAAAIAAQAAAAKAAYAAAAJAAQAAAAKAAYAAAAKAAQAAAAKAAYAAAALAAQAAAAKAAYAAAAMAAQAAAAKAAYAAAANAAQAAAAKAAYAAAAOAAQAAAASAAoAAAAAAAUAAAASAAoAAAABAAUAAAAKAAYAAAACAAUAAAAKAAYAAAADAAUAAAAKAAYAAAAEAAUAAAAKAAYAAAAFAAUAAAAKAAYAAAAGAAUAAAAKAAYAAAAHAAUAAAAKAAYAAAAIAAUAAAAKAAYAAAAJAAUAAAAKAAYAAAAKAAUAAAAKAAYAAAALAAUAAAAKAAYAAAAMAAUAAAAKAAYAAAANAAUAAAAKAAYAAAAOAAUAAAASAAoAAAAAAAYAAAASAAoAAAABAAYAAAAKAAYAAAACAAYAAAAKAAYAAAADAAYAAAAKAAYAAAAEAAYAAAAKAAYAAAAFAAYAAAAKAAYAAAAGAAYAAAAKAAYAAAAHAAYAAAAKAAYAAAAIAAYAAAAKAAYAAAAJAAYAAAAKAAYAAAAKAAYAAAAKAAYAAAALAAYAAAAKAAYAAAAMAAYAAAAKAAYAAAANAAYAAAAKAAYAAAAOAAYAAAASAAoAAAAAAAcAAAASAAoAAAABAAcAAAAKAAYAAAACAAcAAAAKAAYAAAADAAcAAAAKAAYAAAAEAAcAAAAKAAYAAAAFAAcAAAAKAAYAAAAGAAcAAAAGAAYAAAAHAAcAAAAGAAYAAAAIAAcAAAAGAAYAAAAJAAcAAAAKAAYAAAAKAAcAAAAKAAYAAAALAAcAAAAKAAYAAAAMAAcAAAAKAAYAAAANAAcAAAAKAAYAAAAOAAcAAAASAAoAAAAAAAgAAAASAAoAAAABAAgAAAAKAAYAAAACAAgAAAAKAAYAAAADAAgAAAAKAAYAAAAEAAgAAAAKAAYAAAAFAAgAAAAGAAYAAAAGAAgAAAAGAAYAAAAHAAgAAAAGAAYAAAAIAAgAAAAGAAYAAAAJAAgAAAAGAAYAAAAKAAgAAAAKAAYAAAALAAgAAAAKAAYAAAAMAAgAAAAKAAYAAAANAAgAAAAKAAYAAAAOAAgAAAASAAoAAAAAAAkAAAASAAoAAAABAAkAAAAKAAYAAAACAAkAAAAKAAYAAAADAAkAAAAKAAYAAAAEAAkAAAAKAAYAAAAFAAkAAAAKAAYAAAAGAAkAAAAGAAYAAAAHAAkAAAAGAAYAAAAIAAkAAAAGAAYAAAAJAAkAAAAKAAYAAAAKAAkAAAAKAAYAAAALAAkAAAAKAAYAAAAMAAkAAAAKAAYAAAANAAkAAAAKAAYAAAAOAAkAAAASAAoAAAAAAAoAAAASAAoAAAABAAoAAAAFAAAAAAACAAoAAAAFAAAAAAADAAoAAAAFAAAAAAAEAAoAAAAFAAAAAAAFAAoAAAAFAAAAAAAGAAoAAAAFAAAAAAAHAAoAAAAFAAAAAAAIAAoAAgADAAAAAAAJAAoAAgADAAAAAAAKAAoAAgADAAAAAAALAAoAAgADAAAAAAAMAAoAAgADAAAAAAANAAoAAgADAAAAAAAOAAoAAAASAAoAAAAAAAsAAAASAAoAAAABAAsAAAAFAAAAAAACAAsAAAAFAAAAAAADAAsAAAAFAAAAAAAEAAsAAAAFAAAAAAAFAAsAAAAKAAYAAAAGAAsAAAAKAAYAAAAHAAsAAAAKAAYAAAAIAAsAAAAKAAYAAAAJAAsAAAAKAAYAAAAKAAsAAgADAAAAAAALAAsAAgADAAAAAAAMAAsAAgADAAAAAAANAAsAAgADAAAAAAAOAAsAAAASAAoAAAAAAAwAAAASAAoAAAABAAwAAAASAAoAAAACAAwAAAASAAoAAAADAAwAAAASAAoAAAAEAAwAAAASAAoAAAAFAAwAAAASAAoAAAAGAAwAAAASAAoAAAAHAAwAAAASAAoAAAAIAAwAAAASAAoAAAAJAAwAAAASAAoAAAAKAAwAAAASAAoAAAALAAwAAAASAAoAAAAMAAwAAAASAAoAAAANAAwAAAASAAoAAAAOAAwAAAASAAoAAAA=")
+terrain_states = {
+Vector2i(2, 1): Array[int]([1]),
+Vector2i(4, 1): Array[int]([1]),
+Vector2i(6, 1): Array[int]([1]),
+Vector2i(9, 1): Array[int]([6]),
+Vector2i(11, 1): Array[int]([6]),
+Vector2i(13, 1): Array[int]([6])
+}
+look_preset = "Day"
+weather = 3
