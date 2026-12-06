@@ -301,6 +301,7 @@ func begin_mission(path: String, armed := true) -> void:
 	_close_mission_select()
 	game.scenario_manager.load_scenario(path)   # routes through clear_board() -> reset()
 	_draw_weather()   # #1509: a fresh start draws; before the phase opens, so its screen shows the draw
+	_opening_strike()   # #1701: what the drawn sky already did, before anyone deploys or is soaked
 	# Staged against the path we were HANDED, not last_loaded_path: same value here, but this one
 	# cannot be read before the load has set it (#763 ruling 1 -- the buffer belongs to a mission,
 	# not to the button that got us here, so coming back through Mission Select restores it too).
@@ -554,6 +555,14 @@ func _draw_weather(kept: int = WeatherDraw.NONE) -> void:
 	game.refresh_mission_status()
 
 
+# The sky as the battle finds it (#1701, TurnBoundary.opening_strike), straight after the draw at the
+# two fresh starts and, like it, never inside apply_scenario. Redrawn as the round's end is.
+func _opening_strike() -> void:
+	if TurnBoundary.opening_strike(game._board(), game.gas_field, game.terrain_states).is_empty():
+		return
+	game.overlay_manager.redraw_terrain_live(game.terrain_states)
+
+
 func _on_sandbox_chosen() -> void:
 	_close_mission_select()
 	game.spawn_sandbox()                        # also routes through clear_board() -> reset()
@@ -608,6 +617,7 @@ func restart_mission() -> void:
 	game.mission_log.seal(MissionLog.Ending.RESTARTED)   # a retry is its own metric (#53)
 	game.scenario_manager.reload_current()
 	_draw_weather(kept)
+	_opening_strike()
 	# ...and returns to the PHASE, so a retry is a chance to place differently (#739) -- with what
 	# was placed LAST attempt already standing there (#763), rather than five minutes of loadout to
 	# rebuild before one unit can move two tiles. Whether the board offers the phase at all (#46) is

@@ -243,6 +243,39 @@ func test_the_strike_waits_for_its_round() -> void:
 			"the strike never landed at the end of its round %d" % from).is_true()
 
 
+# A sky at 0 already lies when the battle begins (#1701): its opening strike is the round's strike,
+# landed by TurnBoundary.opening_strike, and it still strikes at every round's end.
+func test_a_sky_at_zero_strikes_before_the_battle_and_every_round() -> void:
+	var freeze := _freeze()
+	_paint_kind(POOL, freeze.required_kind, true)
+	_sky(freeze.incoming_element, 0)
+	var board: BoardContext = game._board()
+	assert_int(WeatherStrike.opening_element(board)).is_equal(freeze.incoming_element)
+	assert_int(WeatherStrike.element(board)).override_failure_message(
+			"a sky at 0 stopped striking at the round's end").is_equal(freeze.incoming_element)
+	var opening := WeatherStrike.opening_effects(board)
+	assert_array(opening.map(func(e: ResolvedCellEffect) -> Vector2i: return e.cell)).override_failure_message(
+			"the opening strike is not the round's strike").is_equal(
+			WeatherStrike.effects(board).map(func(e: ResolvedCellEffect) -> Vector2i: return e.cell))
+	assert_bool(game.terrain_states.has_state(POOL, Terrain.TileState.FROZEN)).override_failure_message(
+			"fixture: the pool froze before the strike landed").is_false()
+	TurnBoundary.opening_strike(board, game.gas_field, game.terrain_states)
+	assert_bool(game.terrain_states.has_state(POOL, Terrain.TileState.FROZEN)).override_failure_message(
+			"the opening strike did not land on the store").is_true()
+
+
+# A sky from round 1 on has struck nothing when the battle begins.
+func test_a_sky_from_round_one_has_no_opening_strike() -> void:
+	var freeze := _freeze()
+	_paint_kind(POOL, freeze.required_kind, true)
+	_sky(freeze.incoming_element, 1)
+	var board: BoardContext = game._board()
+	assert_int(WeatherStrike.opening_element(board)).is_equal(Elemental.Element.NONE)
+	assert_int(WeatherStrike.opening_effects(board).size()).is_equal(0)
+	assert_int(TurnBoundary.opening_strike(board, game.gas_field, game.terrain_states).size()).is_equal(0)
+	assert_bool(game.terrain_states.has_state(POOL, Terrain.TileState.FROZEN)).is_false()
+
+
 # A sky that strikes with nothing changes nothing: no effect, and the round's gas is the gas alone.
 func test_a_sky_that_strikes_nothing_changes_nothing() -> void:
 	_paint_kind(FIRE, Terrain.Kind.GRASS, true)

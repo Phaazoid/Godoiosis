@@ -4,6 +4,8 @@
 
 [resource]
 script = ExtResource("1_hcx0s")
+ground = 4
+ground_from = 0
 air = Dictionary[String, int]({
 "atom_fire": -10
 })

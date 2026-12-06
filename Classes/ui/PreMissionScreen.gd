@@ -583,7 +583,11 @@ static func what_the_weather_does(kind: Weather.Kind) -> Array[String]:
 		lines.append("Units end their turn %s." % Elemental.state_display_name(rules.state))
 	var strikes := Glossary.strike_lines(WeatherStrike.reactions(rules.ground))
 	if not strikes.is_empty():
-		var when := "Each round's end" if rules.ground_from <= 1 else "From the end of round %d" % rules.ground_from
+		var when := "Each round's end"
+		if rules.ground_from == 0:
+			when = "From the start and each round's end"
+		elif rules.ground_from > 1:
+			when = "From the end of round %d" % rules.ground_from
 		lines.append("%s, %s hits the ground:" % [when, Elemental.display_name(rules.ground).to_lower()])
 		for line in strikes:
 			lines.append("   " + line)

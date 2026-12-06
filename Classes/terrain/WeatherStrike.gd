@@ -24,6 +24,15 @@ static func element(board: BoardContext) -> Elemental.Element:
 	return rules.ground
 
 
+# The element the sky has ALREADY struck with when the battle begins (#1701): its ground at
+# ground_from 0, NONE otherwise. Snow lying from the start is why water is ice before turn one.
+static func opening_element(board: BoardContext) -> Elemental.Element:
+	var rules := WeatherRules.for_kind(board.weather)
+	if rules == null or rules.ground_from != 0:
+		return Elemental.Element.NONE
+	return rules.ground
+
+
 # The ground reactions a strike of `hit` fires somewhere: the one list the strike, the tile card and
 # the pre-mission box all read.
 static func reactions(hit: Elemental.Element) -> Array[TerrainReaction]:
@@ -40,10 +49,22 @@ static func reactions(hit: Elemental.Element) -> Array[TerrainReaction]:
 # What this round's end does to the tiles, one effect per cell it changes. Gas released where it
 # cannot lie spills to the cell's open sides (#1537), landing in that side's own effect.
 static func effects(board: BoardContext) -> Array[ResolvedCellEffect]:
-	var out: Array[ResolvedCellEffect] = []
 	if board == null or board.grid == null:
-		return out
-	var hit := element(board)
+		return []
+	return _effects_of(board, element(board))
+
+
+# What the sky has done to the tiles before the battle begins (#1701): the same strike, of
+# opening_element, landed once at a mission's fresh start by TurnBoundary.opening_strike.
+static func opening_effects(board: BoardContext) -> Array[ResolvedCellEffect]:
+	if board == null or board.grid == null:
+		return []
+	return _effects_of(board, opening_element(board))
+
+
+# One strike of `hit` on every tile's ground: effects() and opening_effects() share it.
+static func _effects_of(board: BoardContext, hit: Elemental.Element) -> Array[ResolvedCellEffect]:
+	var out: Array[ResolvedCellEffect] = []
 	var fired := reactions(hit)
 	if fired.is_empty():
 		return out
@@ -149,8 +170,11 @@ static func at_round_end(board: BoardContext) -> BoardContext:
 	return PlannedTiles.after(board, effects(board))
 
 
-# "at the round's end", or "from the end of round 3" while that round is still to come.
+# "at the round's end", "from the end of round 3" while that round is still to come, or for a
+# weather that already lay when the battle began, "from the start and at the round's end".
 static func when_text(rules: WeatherRules, round_ending: int) -> String:
+	if rules.ground_from == 0:
+		return "from the start and at the round's end"
 	if round_ending >= rules.ground_from:
 		return "at the round's end"
 	return "from the end of round %d" % rules.ground_from

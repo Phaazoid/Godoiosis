@@ -80,6 +80,22 @@ static func battle_begins(units: Array[Unit], board: BoardContext) -> Array[Unit
 	return soaked
 
 
+# The sky as the battle FINDS it (#1701): a weather whose strike lies from round 0 (WeatherRules.
+# ground_from) strikes the ground once before anything else of the battle, so any snow means the water
+# is already ice. Landed on the stores the way a pass's tile effect is (both executors' apply pair).
+# Called straight after the weather draw at the fresh starts only, in both hosts (MissionController's
+# begin_mission and restart_mission, PlaySession.start_weather): before deployment, and before
+# battle_begins asks who stands in open water. Never by a load, which restores what it holds.
+static func opening_strike(board: BoardContext, gas: GasField, states: TerrainStateManager) -> Array[ResolvedCellEffect]:
+	var strike := WeatherStrike.opening_effects(board)
+	for effect in strike:
+		if states != null:
+			states.apply(effect)
+		if gas != null:
+			gas.apply(effect)
+	return strike
+
+
 # Per-unit state that decays at the owning faction's turn start (downed clocks, crisis surge,
 # weapon rev, …). One pass; each tick self-guards, so no per-effect pre-filter. Add a new
 # turn-start tick as one line here — both stacks call this, so it reaches each at once.

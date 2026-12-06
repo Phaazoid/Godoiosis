@@ -96,7 +96,8 @@ the shock key beside it.
 
 *(Since [#1660](https://github.com/Phaazoid/Godoiosis/issues/1660), 2026-11-11, it does: the rain
 strikes every tile's ground with water at each round's end, so a fire lit in the Rain is steam by
-the next round, and the Snow freezes the shallows from the end of round 3. The runs below were
+the next round, and the Snow freezes the shallows from the end of round 3. Since [#1701](https://github.com/Phaazoid/Godoiosis/issues/1701), 2026-12-06, the Snow
+freezes them before turn one: on the one draw in three that is Snow, the water is ice from the start. The runs below were
 played before that and have not been played again.)*
 
 ## How it was built and checked

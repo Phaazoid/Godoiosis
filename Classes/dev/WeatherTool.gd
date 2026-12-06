@@ -134,11 +134,12 @@ func _fill() -> void:
 			DevWidgets.wrap_tooltip("The element this weather hits every tile's ground with at each "
 				+ "round's end, through the terrain reactions a hit of it fires there: Water douses fire "
 				+ "and slakes quicklime, Ice freezes water. Units are not struck. None strikes nothing."))
-		DevWidgets.add_knob_row(_rows, {"label": "From the end of round", "min": 1, "max": 20, "step": 1},
+		DevWidgets.add_knob_row(_rows, {"label": "From the end of round", "min": 0, "max": 20, "step": 1},
 			rules.ground_from,
 			func(first: Variant) -> void: _write(rules, "ground_from", int(first)),
 			DevWidgets.wrap_tooltip("The first round whose end the ground is struck: 1 strikes from "
-				+ "the first round, 3 lets two rounds pass first (snow taking time to lie)."))
+				+ "the first round, 3 lets two rounds pass first (snow taking time to lie), and 0 means it "
+				+ "already lies when a mission starts: struck once before deployment, then every round's end."))
 		for id: String in Atmosphere.SUBSTANCES:
 			DevWidgets.add_knob_row(_rows,
 				{"label": "Air: " + SubstanceCatalog.name_of(id), "min": -100, "max": 100, "step": 1},

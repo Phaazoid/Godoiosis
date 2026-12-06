@@ -15,9 +15,11 @@ const FOLDER := "res://Resources/WeatherRules/"
 
 # The element this weather strikes every tile's GROUND with at each round's end (#1660), through the
 # terrain reactions a hit of it fires there (WeatherStrike): rain douses fire, snow freezes water.
-# NONE strikes nothing. It strikes from the end of round `ground_from` on, so snow can take time to lie.
+# NONE strikes nothing. It strikes from the end of round `ground_from` on, so snow can take time to lie;
+# 0 means it already lies when the battle begins (#1701): one strike at a mission's fresh start, then
+# every round's end (WeatherStrike.opening_effects, TurnBoundary.opening_strike).
 @export var ground: Elemental.Element = Elemental.Element.NONE
-@export_range(1, 20) var ground_from := 1
+@export_range(0, 20) var ground_from := 1
 
 # How this weather moves the air's reading while it falls (#1324): substance id -> percentage points
 # added to what the board authors, composed by Atmosphere.effective. A missing key moves nothing. Only

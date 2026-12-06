@@ -10,17 +10,19 @@ encounters, no roster, no AI. File: `Scenarios/fixtures/BlizzardBoard.tres`.
 A blizzard does three things, and this board shows each:
 
 - **It chills units**, at the end of their own side's turn.
-- **It strikes the ground with ice** at each round's end (#1660), which freezes water. Ice is dry
-  ground, so a river becomes a road.
+- **It strikes the ground with ice**, which freezes water. Ice is dry ground, so a river becomes a
+  road. Since [#1701](https://github.com/Phaazoid/Godoiosis/issues/1701) every snow has already
+  struck once when the battle begins, so the river is ice before turn one; after that the sky
+  strikes at each round's end (#1660), which refreezes what fire melted.
 - **It cools the air**, which weakens a fire carving.
 
 What the three snows' rules files say:
 
 | Weather | Units at their turn end | Ground strike | Fire in the air |
 |---|---|---|---|
-| Light snow | nothing | none | -10 |
-| Snow | nothing | ice, from the end of round 3 | -20 |
-| Blizzard | Chilled | ice, from the end of round 1 | -30 |
+| Light snow | nothing | ice, from before turn one | -10 |
+| Snow | nothing | ice, from before turn one | -20 |
+| Blizzard | Chilled | ice, from before turn one | -30 |
 
 Blizzard and Snow were on no board. This is one board under a Blizzard; the Scenario page's weather
 picker switches to the other two live.
@@ -45,8 +47,8 @@ picker switches to the other two live.
  ###############
 ```
 
-The shallows can be waded. Only the deep row in the middle stops a crossing, and only until it
-freezes.
+The shallows can be waded. Only the deep row in the middle stops a crossing, and under any snow it
+is frozen before turn one. Switch the weather to Clear on the Scenario page to see the river open.
 
 ## The cast
 
@@ -58,35 +60,38 @@ DEGRADES).
 | Celest | Earth Rune (Rock Throw), Fire Rune (Fireball), **Fire Wall Rune**, **Eruption Rune** | the fire caster; both added runes were on no board, and she can cast both |
 | Isaac | FreezeRune (Freeze, Splash), Air Rune (Gust) | ice on a Wet unit is Deep Chill |
 | Marco | Water Rune (Pressure Spray) | wets a target |
-| 5 Bandits | Drill | two on each bank, one in the shallows |
+| 5 Bandits | Drill | two on each bank, one in the shallows (on the ice, under any snow) |
 
 ## What to try
 
-- **Try to walk to the far bank on turn 1.** You cannot. End the round and try again.
+- **Walk to the far bank on turn 1.** The river is already ice. Under Clear you cannot.
 - **Fireball a near-bank Bandit on turn 1**, then the other one after the enemy's turn has ended:
   the second is Chilled, so it takes Temperature Shock.
 - **Fireball a frozen river tile:** it melts, and gives off gas. The next round's end freezes it
-  again.
+  again, under any of the three snows.
 - **Spray a Chilled Bandit with Marco:** Chilled should keep Wet off it.
 - **Freeze a Wet Bandit with Isaac** (wet one with Marco on turn 1, before it is Chilled): Deep
   Chill.
-- **Switch to Snow** on Scenario: nobody is Chilled and the river holds until the end of round 3.
-  **Light snow:** it never freezes.
+- **Switch to Snow or Light snow** on Scenario: nobody is Chilled, and the river is still ice from
+  the start. A weather switched on the Scenario page does not strike until the next round's end;
+  the opening strike lands only when a mission starts, so start it again (Restart) to see turn 0.
 
 ## What was measured (2026-12-06, headless)
 
-**The river and the crossing,** through `TurnBoundary.end_round`, with the mission clock advanced
-after each as the game does:
+**The river and the crossing, re-measured for #1701.** The mission started through the real door
+(`MissionController.begin_mission`) under each sky, then three rounds through
+`TurnBoundary.end_round`, with the mission clock advanced after each as the game does. "Far bank"
+asks whether Isaac has any path across, ignoring his move:
 
-| Sky | After round 1 | After round 2 | After round 3 |
-|---|---|---|---|
-| Blizzard | all 39 tiles frozen, far bank reachable | frozen | frozen |
-| Snow | open, no way across | open, no way across | all 39 frozen, far bank reachable |
-| Light snow | open | open | open |
-| Clear | open | open | open |
+| Sky | Turn 0 | After rounds 1, 2 and 3 |
+|---|---|---|
+| Blizzard | all 39 water tiles frozen, far bank reachable | the same |
+| Snow | all 39 frozen, far bank reachable | the same |
+| Light snow | all 39 frozen, far bank reachable | the same |
+| Clear | open, no way across | the same |
 
-**The Bandit in the shallows** is unharmed by the freeze. Before it, the game counts it as standing
-in water; after, it does not.
+**The Bandit in the shallows** stands on ice under any snow, so the battle's start does not soak it
+(#1653): it begins dry. Under Clear it stands in water and begins Wet.
 
 **Chilled:** under a Blizzard every unit gained Chilled at the end of its own side's first turn.
 Chilled is Dexterity -1, with 2 turns on its clock; the sky did not re-add it or reset the clock in
@@ -109,7 +114,9 @@ after, the extra one being ice). Under Snow, Light snow and Clear, nobody was Ch
 - Temperature Shock also released Essence and Heat haze, both Medium, on the target's tile.
 
 **A Fireball aimed at an empty frozen tile** was accepted, removed the ice from that one tile and
-released Essence and Heat haze, both Medium. The next round's end froze it again.
+released Essence and Heat haze, both Medium. The next round's end froze it again. (Measured under a
+Blizzard before #1701; the refreeze rule did not change, and it was not re-run under Light snow,
+which had no ground strike then.)
 
 ## What was not checked
 
@@ -120,6 +127,7 @@ released Essence and Heat haze, both Medium. The next round's end froze it again
   here stood on deep ice when it melted.
 - **What Dexterity -1 costs.** Isaac's move range did not change; nothing else Dexterity feeds was
   looked at, and no other unit was measured.
+- **Light snow refreezing a melted tile.** It has struck the ground only since #1701.
 - **Chilled's clock running down across real turn starts**, and whether the sky re-chills a unit
   once it wears off.
 

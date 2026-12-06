@@ -189,6 +189,7 @@ func _weather() -> Weather.Kind:
 # The mission start's weather draw (#1509), WeatherDraw's rule on this board's store: the twin of
 # MissionController._draw_weather, and like it never part of a load. `kept` is a restart's weather (it
 # keeps the draw); `pick` is a driver's own choice, already judged by WeatherDraw.pick_block_reason.
+# The drawn sky's opening strike lands here too (#1701), MissionController._opening_strike's twin.
 func start_weather(rng: RandomNumberGenerator, kept: int = WeatherDraw.NONE,
 		pick: int = WeatherDraw.NONE) -> Weather.Kind:
 	if scenario_data == null:
@@ -196,6 +197,7 @@ func start_weather(rng: RandomNumberGenerator, kept: int = WeatherDraw.NONE,
 	var drawn: Weather.Kind = pick as Weather.Kind if pick != WeatherDraw.NONE \
 			else WeatherDraw.at_start(scenario_data.weather_odds, _weather(), rng, kept)
 	_built["weather"] = drawn
+	TurnBoundary.opening_strike(_board(), gas_field, terrain_states)   # #1701: what that sky already did
 	return drawn
 
 func active_faction() -> Team.Faction:

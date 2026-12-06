@@ -168,7 +168,8 @@ Each entry says which map wanted it, what it would have done there, and what the
 - **Weather that changes the ground** (The Drowned Orchard). Rain that damps or stops a grass
   fire. Snow that freezes shallows after a few rounds. A drawn weather would then decide which key
   exists on a board, not only which one hits hardest. *(Built by #1660, 2026-11-11: rain puts a
-  fire out at the round's end, and snow freezes all open water from the end of round 3.)*
+  fire out at the round's end, and snow freezes all open water from the end of round 3. Since #1701, 2026-12-06, any snow
+  freezes it before turn one.)*
 - **A hazard that hurries its victims** (The Drowned Orchard). The safe answer to a posted squad on
   fuel is to light it and end the turn a dozen times. Fire that spread two tiles a round in dry
   air, or a posted squad that broke and ran for water when its post caught, would turn the wait
