@@ -1,0 +1,300 @@
+[gd_resource type="Resource" script_class="ScenarioData" format=4 uid="uid://bquwe7ecf81xk"]
+
+[ext_resource type="Script" uid="uid://b7i3qekbjuuca" path="res://Classes/flow/DialogBeat.gd" id="1_msejc"]
+[ext_resource type="Script" uid="uid://cw4xhmsnr71ao" path="res://Classes/flow/ScenarioData.gd" id="2_vimkc"]
+[ext_resource type="Script" uid="uid://8ryqq4dv281h" path="res://Classes/flow/TutorialStep.gd" id="3_umfvx"]
+[ext_resource type="Script" uid="uid://dbb0pgdet8qo0" path="res://Classes/flow/ScenarioUnitEntry.gd" id="4_rh33b"]
+[ext_resource type="Script" uid="uid://jytv7xrjv6l1" path="res://Classes/items/Item.gd" id="5_3khv3"]
+[ext_resource type="Script" uid="uid://6vu10nf3p58m" path="res://Classes/units/StatEffect.gd" id="6_yobwb"]
+[ext_resource type="Resource" path="res://Resources/Units/Bandit.tres" id="7_jm8f5"]
+[ext_resource type="Script" uid="uid://bgbidu2bbf33l" path="res://Classes/alchemy/TransmutationData.gd" id="8_482mb"]
+[ext_resource type="Resource" uid="uid://bmpv62rqepwaq" path="res://Resources/TransmutationData/Freeze.tres" id="9_qco2y"]
+[ext_resource type="Resource" uid="uid://di65u0h4kh6q0" path="res://Resources/TransmutationData/Splash.tres" id="10_1lf04"]
+[ext_resource type="Script" uid="uid://ckrp1phgirys0" path="res://Classes/alchemy/RuneData.gd" id="11_02wgu"]
+[ext_resource type="Resource" uid="uid://cxhr4ihodwbgm" path="res://Resources/TransmutationData/Gust.tres" id="12_o01eq"]
+[ext_resource type="Resource" uid="uid://cedpdcssc3i8a" path="res://Resources/TransmutationData/Zap Cannon.tres" id="13_8fal6"]
+[ext_resource type="Resource" uid="uid://dn3qgvwa0d7r3" path="res://Resources/TransmutationData/Greater Fireball.tres" id="14_f0yq7"]
+[ext_resource type="Texture2D" uid="uid://c3hqfuhr1eyhm" path="res://Art/Units/MapSprites/Wizard_Downed.png" id="15_8x8qo"]
+[ext_resource type="Script" uid="uid://7w7ajveltxx5" path="res://Classes/jobs/AbilityData.gd" id="16_ioouv"]
+[ext_resource type="Texture2D" uid="uid://dh7relsdlsex2" path="res://Art/Units/MapSprites/Wizard.png" id="17_8ttvk"]
+[ext_resource type="Texture2D" uid="uid://b33dttfj4adfl" path="res://Art/Units/MapSprites/Wizard_Moving.png" id="18_v1gnd"]
+[ext_resource type="Texture2D" uid="uid://bun6xqwudsavw" path="res://Art/Units/Portraits/hair_mcgee.png" id="19_3nljd"]
+[ext_resource type="Script" uid="uid://cvvknuw621ar2" path="res://Classes/units/UnitData.gd" id="20_1a84x"]
+[ext_resource type="Resource" uid="uid://dk136huv8a4cx" path="res://Resources/RuneVariants/FreezeRune.tres" id="21_o28se"]
+[ext_resource type="Resource" uid="uid://dxa7oypoypadt" path="res://Resources/RuneVariants/Air Rune.tres" id="22_ks7s0"]
+[ext_resource type="Script" uid="uid://bsnik7hj876qc" path="res://Classes/weapons/instances/ChainswordWeaponInstance.gd" id="23_w27cv"]
+[ext_resource type="Resource" uid="uid://qm4wjlfxedbr" path="res://Resources/Weapons/MainVarieties/ChainSword.tres" id="24_htw23"]
+[ext_resource type="Resource" uid="uid://n88c221tsymv" path="res://Resources/TransmutationData/heal2.tres" id="25_evany"]
+[ext_resource type="Resource" uid="uid://b52fxpcemhb1o" path="res://Resources/TransmutationData/Spark.tres" id="26_cmo5l"]
+[ext_resource type="Texture2D" uid="uid://jatc26kj1u3" path="res://Art/Units/MapSprites/Priest_Downed.png" id="27_tqkhp"]
+[ext_resource type="Texture2D" uid="uid://utcba4ppc03" path="res://Art/Units/MapSprites/Priest.png" id="28_7e283"]
+[ext_resource type="Texture2D" uid="uid://bpv34jqdf236f" path="res://Art/Units/MapSprites/Priest_Moving.png" id="29_ag0id"]
+[ext_resource type="Resource" uid="uid://dq8xjurnrp551" path="res://Resources/RuneVariants/Heal2.tres" id="30_gwcpp"]
+[ext_resource type="Resource" uid="uid://82drex4vkegf" path="res://Resources/Units/Celest.tres" id="31_o2or4"]
+[ext_resource type="Resource" uid="uid://cy85lg7igt3g7" path="res://Resources/Units/Aldin.tres" id="32_vjig6"]
+[ext_resource type="Texture2D" uid="uid://d3mntcyfcactc" path="res://Art/Units/MapSprites/Knight Templar_Downed.png" id="33_k131x"]
+[ext_resource type="Texture2D" uid="uid://bo3adqvmrh6cm" path="res://Art/Units/MapSprites/Knight Templar.png" id="34_ykdox"]
+[ext_resource type="Texture2D" uid="uid://b2dsxr1elpcrp" path="res://Art/Units/MapSprites/Knight Templar_Moving.png" id="35_q4o8x"]
+[ext_resource type="Texture2D" uid="uid://dio6wu07l06cy" path="res://Art/Units/Portraits/hair_mcgee_sky.png" id="36_0gs3k"]
+
+[sub_resource type="Resource" id="Resource_hpo2c"]
+script = ExtResource("4_rh33b")
+unit_data = ExtResource("7_jm8f5")
+state_saved = false
+cell = Vector2i(3, 4)
+squad_id = 0
+is_leader = true
+
+[sub_resource type="Resource" id="Resource_p4ph1"]
+script = ExtResource("4_rh33b")
+unit_data = ExtResource("7_jm8f5")
+state_saved = false
+cell = Vector2i(7, 4)
+squad_id = 1
+is_leader = true
+
+[sub_resource type="Resource" id="Resource_vc3lq"]
+script = ExtResource("4_rh33b")
+unit_data = ExtResource("7_jm8f5")
+state_saved = false
+cell = Vector2i(11, 4)
+squad_id = 2
+is_leader = true
+
+[sub_resource type="Resource" id="Resource_cxukg"]
+script = ExtResource("11_02wgu")
+size = 1
+inscriptions = Array[ExtResource("8_482mb")]([ExtResource("9_qco2y"), ExtResource("10_1lf04")])
+temper = 2
+display_name = "FreezeRune"
+weight = 1
+
+[sub_resource type="Resource" id="Resource_nirv8"]
+script = ExtResource("11_02wgu")
+size = 1
+inscriptions = Array[ExtResource("8_482mb")]([ExtResource("12_o01eq")])
+temper = 6
+display_name = "Air Rune"
+weight = 1
+
+[sub_resource type="Resource" id="Resource_heaqd"]
+script = ExtResource("11_02wgu")
+size = 2
+inscriptions = Array[ExtResource("8_482mb")]([ExtResource("13_8fal6"), ExtResource("14_f0yq7")])
+temper = 1
+display_name = "Lightning Tome"
+weight = 2
+
+[sub_resource type="Resource" id="Resource_gqx8j"]
+script = ExtResource("20_1a84x")
+display_name = "Isaac"
+portrait = ExtResource("19_3nljd")
+base_stats = Dictionary[int, int]({
+8: 9
+})
+map_sprite = ExtResource("17_8ttvk")
+move_sprite = ExtResource("18_v1gnd")
+downed_sprite = ExtResource("15_8x8qo")
+base_aura = Dictionary[int, int]({
+1: 1,
+2: 1,
+5: 1,
+6: 1,
+7: 1
+})
+base_affinity = Array[int]([7, 6, 5, 2, 1])
+base_is_alkahest_affine = true
+starting_inventory = Array[ExtResource("5_3khv3")]([ExtResource("21_o28se"), ExtResource("22_ks7s0")])
+starting_equipped_index = 0
+
+[sub_resource type="Resource" id="Resource_ouork"]
+script = ExtResource("4_rh33b")
+unit_data = SubResource("Resource_gqx8j")
+cell = Vector2i(3, 6)
+squad_id = 3
+is_leader = true
+stats = Dictionary[int, int]({
+0: 20,
+1: 5,
+2: 5,
+4: 5,
+5: 5,
+6: 5,
+7: 4,
+8: 9
+})
+current_hp = 20
+inventory = Array[ExtResource("5_3khv3")]([SubResource("Resource_cxukg"), SubResource("Resource_nirv8"), SubResource("Resource_heaqd")])
+equipped_index = 0
+aura = Dictionary[int, int]({
+1: 1,
+2: 1,
+5: 1,
+6: 1,
+7: 1
+})
+affinity = Array[int]([7, 6, 5, 2, 1])
+is_alkahest_affine = true
+affinity_saved = true
+limb_states = Dictionary[int, int]({
+0: 0,
+1: 0,
+2: 0,
+3: 0
+})
+
+[sub_resource type="Resource" id="Resource_m6cg3"]
+script = ExtResource("23_w27cv")
+template = ExtResource("24_htw23")
+
+[sub_resource type="Resource" id="Resource_oxcva"]
+script = ExtResource("11_02wgu")
+inscriptions = Array[ExtResource("8_482mb")]([ExtResource("25_evany")])
+temper = 7
+display_name = "Heal Rune"
+weight = 1
+
+[sub_resource type="Resource" id="Resource_ds1g7"]
+script = ExtResource("11_02wgu")
+size = 1
+inscriptions = Array[ExtResource("8_482mb")]([ExtResource("26_cmo5l")])
+temper = 1
+display_name = "Electric Rune"
+weight = 1
+
+[sub_resource type="Resource" id="Resource_5w2j5"]
+script = ExtResource("20_1a84x")
+display_name = "Dorian"
+portrait = ExtResource("19_3nljd")
+base_stats = Dictionary[int, int]({
+0: 12,
+1: 1,
+2: 4,
+4: 8,
+5: 7,
+6: 5,
+8: 6
+})
+map_sprite = ExtResource("28_7e283")
+move_sprite = ExtResource("29_ag0id")
+downed_sprite = ExtResource("27_tqkhp")
+base_aura = Dictionary[int, int]({
+7: 5
+})
+base_affinity = Array[int]([7])
+starting_inventory = Array[ExtResource("5_3khv3")]([ExtResource("24_htw23"), ExtResource("30_gwcpp")])
+metadata/_custom_type_script = "uid://cvvknuw621ar2"
+
+[sub_resource type="Resource" id="Resource_m4q8o"]
+script = ExtResource("4_rh33b")
+unit_data = SubResource("Resource_5w2j5")
+cell = Vector2i(7, 6)
+squad_id = 4
+is_leader = true
+stats = Dictionary[int, int]({
+0: 12,
+1: 1,
+2: 4,
+4: 8,
+5: 7,
+6: 5,
+7: 4,
+8: 6
+})
+current_hp = 12
+inventory = Array[ExtResource("5_3khv3")]([SubResource("Resource_m6cg3"), SubResource("Resource_oxcva"), SubResource("Resource_ds1g7")])
+equipped_index = 0
+aura = Dictionary[int, int]({
+7: 5
+})
+affinity = Array[int]([7])
+affinity_saved = true
+limb_states = Dictionary[int, int]({
+0: 0,
+1: 0,
+2: 0,
+3: 0
+})
+weapon_battle_states = Dictionary[int, Dictionary]({
+0: {
+"rev": 0
+}
+})
+
+[sub_resource type="Resource" id="Resource_xe0pj"]
+script = ExtResource("4_rh33b")
+unit_data = ExtResource("31_o2or4")
+state_saved = false
+cell = Vector2i(11, 6)
+squad_id = 5
+is_leader = true
+
+[sub_resource type="Resource" id="Resource_elwby"]
+script = ExtResource("4_rh33b")
+unit_data = ExtResource("32_vjig6")
+state_saved = false
+cell = Vector2i(15, 6)
+squad_id = 6
+is_leader = true
+
+[sub_resource type="Resource" id="Resource_n4oir"]
+script = ExtResource("23_w27cv")
+template = ExtResource("24_htw23")
+
+[sub_resource type="Resource" id="Resource_onsx6"]
+script = ExtResource("20_1a84x")
+display_name = "Rebecca"
+portrait = ExtResource("36_0gs3k")
+base_stats = Dictionary[int, int]({
+1: 5,
+2: 5,
+4: 5,
+8: 11
+})
+map_sprite = ExtResource("34_ykdox")
+move_sprite = ExtResource("35_q4o8x")
+downed_sprite = ExtResource("33_k131x")
+starting_inventory = Array[ExtResource("5_3khv3")]([ExtResource("24_htw23")])
+
+[sub_resource type="Resource" id="Resource_gvxno"]
+script = ExtResource("4_rh33b")
+unit_data = SubResource("Resource_onsx6")
+cell = Vector2i(16, 6)
+squad_id = 7
+is_leader = true
+stats = Dictionary[int, int]({
+0: 20,
+1: 5,
+2: 5,
+4: 5,
+5: 5,
+6: 5,
+7: 4,
+8: 11
+})
+current_hp = 10
+inventory = Array[ExtResource("5_3khv3")]([SubResource("Resource_n4oir")])
+equipped_index = 0
+affinity_saved = true
+limb_states = Dictionary[int, int]({
+0: 0,
+1: 0,
+2: 0,
+3: 0
+})
+weapon_battle_states = Dictionary[int, Dictionary]({
+0: {
+"rev": 0
+}
+})
+
+[resource]
+script = ExtResource("2_vimkc")
+scenario_name = "fixtures/AetherSky"
+unit_entries = Array[ExtResource("4_rh33b")]([SubResource("Resource_hpo2c"), SubResource("Resource_p4ph1"), SubResource("Resource_vc3lq"), SubResource("Resource_ouork"), SubResource("Resource_m4q8o"), SubResource("Resource_xe0pj"), SubResource("Resource_elwby"), SubResource("Resource_gvxno")])
+tile_data = PackedByteArray("AAAAAAAAAAASAAoAAAABAAAAAAASAAoAAAACAAAAAAASAAoAAAADAAAAAAASAAoAAAAEAAAAAAASAAoAAAAFAAAAAAASAAoAAAAGAAAAAAASAAoAAAAHAAAAAAASAAoAAAAIAAAAAAASAAoAAAAJAAAAAAASAAoAAAAKAAAAAAASAAoAAAALAAAAAAASAAoAAAAMAAAAAAASAAoAAAANAAAAAAASAAoAAAAOAAAAAAASAAoAAAAPAAAAAAASAAoAAAAQAAAAAAASAAoAAAARAAAAAAASAAoAAAASAAAAAAASAAoAAAATAAAAAAASAAoAAAAUAAAAAAASAAoAAAAAAAEAAAASAAoAAAABAAEAAAAKAAYAAAACAAEAAAAKAAYAAAADAAEAAAAKAAYAAAAEAAEAAAAKAAYAAAAFAAEAAAAKAAYAAAAGAAEAAAAKAAYAAAAHAAEAAAAKAAYAAAAIAAEAAAAKAAYAAAAJAAEAAAAKAAYAAAAKAAEAAAAKAAYAAAALAAEAAAAKAAYAAAAMAAEAAAAKAAYAAAANAAEAAAAKAAYAAAAOAAEAAAAKAAYAAAAPAAEAAAAKAAYAAAAQAAEAAAAKAAYAAAARAAEAAAAKAAYAAAASAAEAAAAKAAYAAAATAAEAAAAKAAYAAAAUAAEAAAASAAoAAAAAAAIAAAASAAoAAAABAAIAAAAKAAYAAAACAAIAAAAKAAYAAAADAAIAAAAKAAYAAAAEAAIAAAAKAAYAAAAFAAIAAAAKAAYAAAAGAAIAAAAKAAYAAAAHAAIAAAAKAAYAAAAIAAIAAAAKAAYAAAAJAAIAAAAKAAYAAAAKAAIAAAAKAAYAAAALAAIAAAAKAAYAAAAMAAIAAAAKAAYAAAANAAIAAAAKAAYAAAAOAAIAAAAKAAYAAAAPAAIAAAAKAAYAAAAQAAIAAAAKAAYAAAARAAIAAAAKAAYAAAASAAIAAAAKAAYAAAATAAIAAAAKAAYAAAAUAAIAAAASAAoAAAAAAAMAAAASAAoAAAABAAMAAAAKAAYAAAACAAMAAAAKAAYAAAADAAMAAAAKAAYAAAAEAAMAAAAKAAYAAAAFAAMAAAAKAAYAAAAGAAMAAAAKAAYAAAAHAAMAAAAKAAYAAAAIAAMAAAAKAAYAAAAJAAMAAAAKAAYAAAAKAAMAAAAKAAYAAAALAAMAAAAKAAYAAAAMAAMAAAAKAAYAAAANAAMAAAAKAAYAAAAOAAMAAAAKAAYAAAAPAAMAAAAKAAYAAAAQAAMAAAAKAAYAAAARAAMAAAAKAAYAAAASAAMAAAAKAAYAAAATAAMAAAAKAAYAAAAUAAMAAAASAAoAAAAAAAQAAAASAAoAAAABAAQAAAAKAAYAAAACAAQAAAAKAAYAAAADAAQAAAAKAAYAAAAEAAQAAAAKAAYAAAAFAAQAAAAKAAYAAAAGAAQAAAAKAAYAAAAHAAQAAAAKAAYAAAAIAAQAAAAKAAYAAAAJAAQAAAAKAAYAAAAKAAQAAAAKAAYAAAALAAQAAAAKAAYAAAAMAAQAAAAKAAYAAAANAAQAAAAKAAYAAAAOAAQAAAAKAAYAAAAPAAQAAAAKAAYAAAAQAAQAAAAKAAYAAAARAAQAAAAKAAYAAAASAAQAAAAKAAYAAAATAAQAAAAKAAYAAAAUAAQAAAASAAoAAAAAAAUAAAASAAoAAAABAAUAAAAKAAYAAAACAAUAAAAKAAYAAAADAAUAAAAKAAYAAAAEAAUAAAAKAAYAAAAFAAUAAAAKAAYAAAAGAAUAAAAKAAYAAAAHAAUAAAAKAAYAAAAIAAUAAAAKAAYAAAAJAAUAAAAKAAYAAAAKAAUAAAAKAAYAAAALAAUAAAAKAAYAAAAMAAUAAAAKAAYAAAANAAUAAAAKAAYAAAAOAAUAAAAKAAYAAAAPAAUAAAAKAAYAAAAQAAUAAAAKAAYAAAARAAUAAAAKAAYAAAASAAUAAAAKAAYAAAATAAUAAAAKAAYAAAAUAAUAAAASAAoAAAAAAAYAAAASAAoAAAABAAYAAAAKAAYAAAACAAYAAAAKAAYAAAADAAYAAAAKAAYAAAAEAAYAAAAKAAYAAAAFAAYAAAAKAAYAAAAGAAYAAAAKAAYAAAAHAAYAAAAKAAYAAAAIAAYAAAAKAAYAAAAJAAYAAAAKAAYAAAAKAAYAAAAKAAYAAAALAAYAAAAKAAYAAAAMAAYAAAAKAAYAAAANAAYAAAAKAAYAAAAOAAYAAAAKAAYAAAAPAAYAAAAKAAYAAAAQAAYAAAAKAAYAAAARAAYAAAAKAAYAAAASAAYAAAAKAAYAAAATAAYAAAAKAAYAAAAUAAYAAAASAAoAAAAAAAcAAAASAAoAAAABAAcAAAAKAAYAAAACAAcAAAAKAAYAAAADAAcAAAAKAAYAAAAEAAcAAAAKAAYAAAAFAAcAAAAKAAYAAAAGAAcAAAAKAAYAAAAHAAcAAAAKAAYAAAAIAAcAAAAKAAYAAAAJAAcAAAAKAAYAAAAKAAcAAAAKAAYAAAALAAcAAAAKAAYAAAAMAAcAAAAKAAYAAAANAAcAAAAKAAYAAAAOAAcAAAAKAAYAAAAPAAcAAAAKAAYAAAAQAAcAAAAKAAYAAAARAAcAAAAKAAYAAAASAAcAAAAKAAYAAAATAAcAAAAKAAYAAAAUAAcAAAASAAoAAAAAAAgAAAASAAoAAAABAAgAAAASAAoAAAACAAgAAAASAAoAAAADAAgAAAASAAoAAAAEAAgAAAASAAoAAAAFAAgAAAASAAoAAAAGAAgAAAASAAoAAAAHAAgAAAASAAoAAAAIAAgAAAASAAoAAAAJAAgAAAASAAoAAAAKAAgAAAASAAoAAAALAAgAAAASAAoAAAAMAAgAAAASAAoAAAANAAgAAAASAAoAAAAOAAgAAAASAAoAAAAPAAgAAAASAAoAAAAQAAgAAAASAAoAAAARAAgAAAASAAoAAAASAAgAAAASAAoAAAATAAgAAAASAAoAAAAUAAgAAAASAAoAAAA=")
+veins = Dictionary[Vector2i, int]({
+Vector2i(15, 4): 5
+})
+look_preset = "Day"
+weather = 13
