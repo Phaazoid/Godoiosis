@@ -761,14 +761,15 @@ func test_the_battle_landing_arms_the_moments_and_the_board_it_lands_on_plays_no
 
 # An enemy squad whose first member stands on `member_cell` -- beside the player fixture's leader,
 # so one of ours can reach it -- with its leader two cells on and a second member off to the side.
-func _enemy_squad(member_cell: Vector2i) -> Dictionary:
-	var leader := _spawn(5, member_cell + Vector2i(2, 0), Team.Faction.ENEMY)
+# `faction` makes it another side's squad of the same shape.
+func _enemy_squad(member_cell: Vector2i, faction := Team.Faction.ENEMY) -> Dictionary:
+	var leader := _spawn(5, member_cell + Vector2i(2, 0), faction)
 	leader.unit_instance.stats[Stats.Stat.COH] = FIXTURE_COH
 	leader.unit_instance.stats[Stats.Stat.LDR] = 8 * Squad.MEMBER_LDR_COST
 	await await_idle_frame()
 	var members: Array[Unit] = []
 	for cell: Vector2i in [member_cell, member_cell + Vector2i(2, 2)]:
-		var member := _spawn(5, cell, Team.Faction.ENEMY)
+		var member := _spawn(5, cell, faction)
 		game.squad_manager.join_squad(member, leader.squad)
 		members.append(member)
 	await await_idle_frame()
@@ -987,3 +988,40 @@ func test_an_aim_across_two_enemy_squads_draws_both() -> void:
 	await _point_at(Vector2i(1, 0))
 	assert_int(_om().squad_tether_chords.size()).override_failure_message(
 			"an aim across two enemy squads did not draw both squads' tethers").is_equal(4)
+
+
+# OTHER fights every side (#1710), so one aim can catch a PLAYER squad and an ENEMY squad at once: each
+# is drawn in its own side's colour, in the store and in the flat view. The aim is a real one -- the
+# ring pick and the polled pointer -- but the turn is OTHER's by set_active_faction.
+func test_an_aim_across_a_player_squad_and_a_hostile_squad_draws_each_in_its_own_colour() -> void:
+	_open_ground()
+	var hero := _spawn(5, Vector2i.ZERO, Team.Faction.OTHER)
+	var ours: Dictionary = await _enemy_squad(Vector2i(1, -2), Team.Faction.PLAYER)
+	var theirs: Dictionary = await _enemy_squad(Vector2i(1, 2))
+	game.turn_manager.set_active_faction(Team.Faction.OTHER)
+	_arm_with(hero, func(attack: AttackData) -> void: P.wide(attack, 1, 5))
+	_hold_pointer()
+	await _point_at(Vector2i(-5, -5))
+	_open_aim(hero)
+
+	await _point_at(Vector2i(1, 0))
+	assert_int(_om().squad_tether_chords.size()).override_failure_message(
+			"fixture: the aim did not catch both squads").is_equal(4)
+	var to_ours: Vector2i = ours.leader.movement.cell
+	var to_theirs: Vector2i = theirs.leader.movement.cell
+	for chord: Dictionary in _om().squad_tether_chords:
+		var leader_cell: Vector2i = chord["to"]
+		assert_bool(leader_cell == to_ours or leader_cell == to_theirs).is_true()
+		assert_bool(chord["hostile"]).override_failure_message(
+				"a tether to %s wore the wrong side's colour" % leader_cell).is_equal(leader_cell == to_theirs)
+	var sides := _om().squad_outline_hostile
+	assert_int(sides.size()).override_failure_message(
+			"the range strokes carry no side each").is_equal(_om().squad_outline.size())
+	assert_bool(sides.has(true) and sides.has(false)).override_failure_message(
+			"the two squads' ranges were stored as one side: %s" % [sides]).is_true()
+	var flat := _om().get_node("SquadLines2D") as SquadLines2D
+	assert_array(flat.outline_hostile).override_failure_message(
+			"the flat view was not handed each range stroke's side").is_equal(sides)
+	for tether: Dictionary in flat.tethers:
+		assert_bool(tether.has("hostile")).override_failure_message(
+				"the flat view's tether carries no side").is_true()

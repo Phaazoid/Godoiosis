@@ -1036,8 +1036,8 @@ func test_squad_lines_and_icons_mirror() -> void:
 
 
 # An ENEMY squad's lines reach the diorama in the enemy colour (#1109), and a player's draw after it
-# is back in the player's -- read off the beam MATERIAL, which is what the wire has to reach. The
-# colours are compared to the statics, never to a value.
+# is back in the player's -- read off each mark's VERTEX tint, which is where the colour rides since one
+# draw can hold both sides (#1710). The colours are compared to the statics, never to a value.
 func test_an_enemy_squads_lines_reach_the_diorama_in_the_enemy_colour() -> void:
 	assert_bool(SquadLines2D.ENEMY_TETHER_COLOR.is_equal_approx(SquadLines2D.TETHER_COLOR)) \
 		.override_failure_message("the two sides are tuned to one colour -- this case cannot tell them apart") \
@@ -1054,16 +1054,59 @@ func test_an_enemy_squads_lines_reach_the_diorama_in_the_enemy_colour() -> void:
 	assert_bool(_overlays.lines_of(BoardOverlays.Layer.TETHERS).size() > 0).override_failure_message(
 			"fixture: the enemy's tether never reached the diorama").is_true()
 	for layer: BoardOverlays.Layer in [BoardOverlays.Layer.COHESION_EDGE, BoardOverlays.Layer.TETHERS]:
-		assert_that(_overlays.beam_parameter(layer, &"beam_color")).override_failure_message(
-				"%s drew an enemy squad in the player's colour" % BoardOverlays.Layer.keys()[layer]) \
-			.is_equal(SquadLines2D.ENEMY_TETHER_COLOR)
+		_assert_marks_wear(layer, [SquadLines2D.ENEMY_TETHER_COLOR],
+				"%s drew an enemy squad in the player's colour" % BoardOverlays.Layer.keys()[layer])
 
 	game.draw_squad_cohesion(leader.squad, leader.movement.cell)
 	await _settle()
 	for layer: BoardOverlays.Layer in [BoardOverlays.Layer.COHESION_EDGE, BoardOverlays.Layer.TETHERS]:
-		assert_that(_overlays.beam_parameter(layer, &"beam_color")).override_failure_message(
-				"%s kept the enemy colour for the player's own squad" % BoardOverlays.Layer.keys()[layer]) \
-			.is_equal(SquadLines2D.TETHER_COLOR)
+		_assert_marks_wear(layer, [SquadLines2D.TETHER_COLOR],
+				"%s kept the enemy colour for the player's own squad" % BoardOverlays.Layer.keys()[layer])
+
+
+# One draw of a PLAYER squad and a hostile one (an OTHER unit's aim, #1710) reaches the diorama with
+# both colours on the same layers. The draw is called directly; the aim that makes it is
+# test_squad_lines_in_play's.
+func test_one_draw_of_both_sides_squads_reaches_the_diorama_in_both_colours() -> void:
+	var enemy_leader := _spawn(ENEMY, Vector2i(2, 2))
+	var enemy_member := _spawn(ENEMY, Vector2i(4, 3))
+	game.squad_manager.join_squad(enemy_member, enemy_leader.squad)
+	var leader := _spawn(PLAYER, Vector2i(3, 2))
+	var member := _spawn(PLAYER, Vector2i(5, 2))
+	game.squad_manager.join_squad(member, leader.squad)
+
+	var squads: Array[Squad] = [leader.squad, enemy_leader.squad]
+	game.draw_squads_lines(squads)
+	await _settle()
+	for layer: BoardOverlays.Layer in [BoardOverlays.Layer.COHESION_EDGE, BoardOverlays.Layer.TETHERS]:
+		_assert_marks_wear(layer, [SquadLines2D.TETHER_COLOR, SquadLines2D.ENEMY_TETHER_COLOR],
+				"%s did not draw both sides' squads in their own colours" % BoardOverlays.Layer.keys()[layer])
+
+
+# Every stroke on `layer` wears one of `colors` (linearized, as a source_color uniform is), and each of
+# them is worn by at least one -- read off the vertex colour the beam shader multiplies in.
+func _assert_marks_wear(layer: BoardOverlays.Layer, colors: Array, message: String) -> void:
+	var marker := (_overlays._markers[layer] as Array)[0] as MeshInstance3D
+	var mesh := marker.mesh as ImmediateMesh
+	assert_int(mesh.get_surface_count()).override_failure_message("fixture: %s drew nothing" % message) \
+		.is_greater(0)
+	assert_that(_overlays.beam_parameter(layer, &"beam_color")).override_failure_message(
+			"%s: the material is no longer white, so it tints the vertex colour twice" % message) \
+		.is_equal(Color.WHITE)
+	var worn: Array[Color] = []
+	for s in mesh.get_surface_count():
+		var vertex: Color = (mesh.surface_get_arrays(s)[Mesh.ARRAY_COLOR] as PackedColorArray)[0]
+		var match_of := -1
+		for i in colors.size():
+			var want: Color = (colors[i] as Color).srgb_to_linear()
+			if absf(vertex.r - want.r) <= 1.5 / 255.0 and absf(vertex.g - want.g) <= 1.5 / 255.0 \
+					and absf(vertex.b - want.b) <= 1.5 / 255.0:
+				match_of = i
+		assert_int(match_of).override_failure_message("%s (a stroke wore %s)" % [message, vertex]) \
+			.is_greater_equal(0)
+		if match_of >= 0 and not worn.has(colors[match_of]):
+			worn.append(colors[match_of])
+	assert_int(worn.size()).override_failure_message(message).is_equal(colors.size())
 
 
 # The dark CASING (#1109 round 2) reaches a REAL squad's lines through the real draw, both sides' -- the

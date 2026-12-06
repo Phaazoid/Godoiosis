@@ -433,13 +433,16 @@ var _source_reach_2d: SourceReach2D
 # the source and `squad_tethers` is derived from them, so a knob that reshapes a tether re-derives
 # without anyone holding a BoardContext across frames for a slider (ThreatLines2D.mark's reason).
 var squad_outline: Array[PackedVector3Array] = []
-# {"chord": PackedVector3Array, "state": SquadLines2D.Strain, "from": member cell, "to": leader cell}
+var squad_outline_hostile: Array[bool] = []   # one per outline segment: whose squad's range it is (#1710)
+# {"chord": PackedVector3Array, "state": SquadLines2D.Strain, "from": member cell, "to": leader cell,
+# "hostile": whose squad}
 var squad_tether_chords: Array[Dictionary] = []
-var squad_tethers: Array[Dictionary] = []   # {"strokes": Array[PackedVector3Array], "state": ...}
+var squad_tethers: Array[Dictionary] = []   # {"strokes": Array[PackedVector3Array], "state": ..., "hostile"}
 # ...the ones the views DRAW (#367): the same, minus any tether a draw-in moment is standing in for,
 # since a draw-in over an already-whole tether is invisible. squad_tethers stays the truth.
 var drawn_squad_tethers: Array[Dictionary] = []
-# Whose squad the standing lines are (#1109) -- true for an enemy's, which wear the enemy colour.
+# Whose squad the standing lines are (#1109) -- true for an enemy's, which wear the enemy colour. The
+# DRAW's side; a draw of several squads (#1710) carries each one's own on its segments and tethers.
 var squad_lines_hostile := false
 # The membership MOMENTS in the air (#367): {"from", "to", "chord", "moment": SquadLines2D.Moment,
 # "start_msec", "standing", "hostile"}. `standing` is whether a standing tether exists for the same
@@ -1083,25 +1086,30 @@ static func _corner_height(cell: Vector2i, offset: Vector2i, board: BoardContext
 # of a unit's stand-ins is showing (its projected cell, a hover ghost, a formation ghost); this store
 # turns that into geometry, and nothing else does.
 #
-# `hostile` is the SIDE of the whole draw (#1109): an enemy squad's lines wear the enemy colour. ONE
-# side per draw, which holds because no caller shows two sides' squads at once -- a caller that ever
-# must would need the flag per link and per bubble instead.
+# `hostile` is the SIDE of the draw (#1109): an enemy squad's lines wear the enemy colour. A draw of
+# several sides' squads (an aim catching PLAYER and OTHER, #1710) says each one's: `sides` one per
+# bubble, and "hostile" on a link, each falling back to `hostile`.
 func show_squad_lines(bubbles: Array, links: Array[Dictionary], board: BoardContext,
-		hostile := false) -> void:
+		hostile := false, sides: Array[bool] = []) -> void:
 	if bubbles.is_empty() and links.is_empty() and squad_outline.is_empty() \
 			and squad_tether_chords.is_empty():
 		return   # idempotent -- every exit path clears, and the version moves only on real change
 	var outline: Array[PackedVector3Array] = []
-	for bubble in bubbles:
+	var outline_sides: Array[bool] = []
+	for b in bubbles.size():
 		var cells: Array[Vector2i] = []
-		cells.assign(bubble)
-		outline.append_array(outline_segments(cells, board))
+		cells.assign(bubbles[b])
+		var segments := outline_segments(cells, board)
+		outline.append_array(segments)
+		for segment in segments:
+			outline_sides.append(sides[b] if b < sides.size() else hostile)
 	var chords: Array[Dictionary] = []
 	for link: Dictionary in links:
 		chords.append({"chord": SquadLines2D.chord(link["from"], link["to"], board),
 				"state": link.get("state", SquadLines2D.Strain.SOLID),
-				"from": link["from"], "to": link["to"]})
+				"from": link["from"], "to": link["to"], "hostile": bool(link.get("hostile", hostile))})
 	squad_outline = outline
+	squad_outline_hostile = outline_sides
 	squad_tether_chords = chords
 	squad_lines_hostile = hostile
 	_rebuild_squad_tethers()
@@ -1124,7 +1132,8 @@ func _rebuild_squad_tethers() -> void:
 	var built: Array[Dictionary] = []
 	var drawn: Array[Dictionary] = []
 	for entry: Dictionary in squad_tether_chords:
-		var tether := {"strokes": SquadLines2D.tether(entry["chord"]), "state": entry["state"]}
+		var tether := {"strokes": SquadLines2D.tether(entry["chord"]), "state": entry["state"],
+				"hostile": entry["hostile"]}
 		built.append(tether)
 		if not _drawing_in(entry["from"], entry["to"]):
 			drawn.append(tether)
@@ -1135,6 +1144,7 @@ func _rebuild_squad_tethers() -> void:
 	squad_lines_version += 1
 	if _squad_lines_2d != null:
 		_squad_lines_2d.outline = squad_outline
+		_squad_lines_2d.outline_hostile = squad_outline_hostile
 		_squad_lines_2d.tethers = drawn_squad_tethers
 		_squad_lines_2d.hostile = squad_lines_hostile
 		_squad_lines_2d.moments = squad_tether_moments

@@ -53,7 +53,7 @@ const RULES := {
 	Rule.PROTECTED_UNDECLARED: {"severity": Severity.DEGRADES,
 		"names": "a unit flagged Must survive on a board with no Protect lose condition (losing it loses nothing)"},
 	Rule.ENEMY_NOT_AI: {"severity": Severity.DEGRADES,
-		"names": "ENEMY units the computer is not playing (you play both sides)"},
+		"names": "units of a side hostile to you that the computer is not playing (you play both sides)"},
 	Rule.PLACEMENT: {"severity": Severity.BLOCKS,
 		"names": "a unit standing where spawn would refuse it (dropped on the next load)"},
 	Rule.COHESION: {"severity": Severity.DEGRADES,
@@ -193,9 +193,9 @@ static func _check_protected_declared(game, board: BoardContext, found: Array[Di
 
 
 # #150, the first rule this file owned. Commanding is gated on faction == active faction, so a
-# board that doesn't hand ENEMY to the computer doesn't stall on the enemy turn -- you play both
-# sides. Scoped to ENEMY exactly as the test that used to hold this was: NEUTRAL and ALLY AI
-# stances are still undecided, so there is nothing to be wrong about yet.
+# board that doesn't hand a hostile side to the computer doesn't stall on its turn -- you play both
+# sides. Scoped to the sides hostile to the player (ENEMY, and OTHER since #1710), one finding each:
+# NEUTRAL and ALLY AI stances are still undecided, so there is nothing to be wrong about yet.
 #
 # DEGRADES, NOT BLOCKS -- playing both sides is a THING THE DEV WANTS, not a fault (2026-08-26,
 # after this red-ed main on a freshly authored Level_2): "I want to be able to have levels with no
@@ -205,20 +205,22 @@ static func _check_protected_declared(game, board: BoardContext, found: Array[Di
 # and a board he chose look identical from here -- there is no flag that says "I meant it", which
 # is exactly why this reports rather than decides. Say it once, in amber, and let him ignore it.
 static func _check_ai_factions(game, board: BoardContext, found: Array[Dictionary]) -> void:
-	var enemies := 0
-	for unit: Unit in board.units:
-		if is_instance_valid(unit) and unit.get_faction() == Team.Faction.ENEMY:
-			enemies += 1
-	if enemies == 0:
-		return
 	var ai_controller: AIController = game.ai_controller
-	if ai_controller.ai_factions().has(Team.Faction.ENEMY):
-		return
-	_add(found, Rule.ENEMY_NOT_AI,
-		("%d ENEMY unit%s on this board, but ENEMY is not computer-controlled -- you will play "
-			+ "both sides. Deliberate on a hotseat or test board; if it isn't, tick it on "
-			+ "Scenario > Squads & AI.")
-			% [enemies, "" if enemies == 1 else "s"])
+	for faction: Team.Faction in Team.all_factions():
+		if not Team.is_enemy(Team.Faction.PLAYER, faction) or ai_controller.ai_factions().has(faction):
+			continue
+		var count := 0
+		for unit: Unit in board.units:
+			if is_instance_valid(unit) and unit.get_faction() == faction:
+				count += 1
+		if count == 0:
+			continue
+		var side := String(Team.Faction.keys()[faction])
+		_add(found, Rule.ENEMY_NOT_AI,
+			("%d %s unit%s on this board, but %s is not computer-controlled -- you will play "
+				+ "both sides. Deliberate on a hotseat or test board; if it isn't, tick it on "
+				+ "Scenario > Squads & AI.")
+				% [count, side, "" if count == 1 else "s", side])
 
 
 # A unit standing where spawn would refuse it. Reachable by painting terrain UNDER a unit that is

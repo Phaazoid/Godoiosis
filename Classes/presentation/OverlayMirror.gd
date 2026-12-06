@@ -1011,8 +1011,9 @@ func _source_reach(om: OverlayManager) -> void:
 # The squad's lines (#1070): the range's stroke lies on the ground as the focus edge does, and each
 # tether hangs where its chord put it -- the middles of the two bodies -- with the cone at the
 # leader's end built exactly as a reach mark's is. The three tether STATES go to three layers,
-# because the pluck is a material uniform and only a strained tether may shake. An enemy squad's draw
-# wears the enemy colour on the same layers (#1109): the colour already arrives per draw.
+# because the pluck is a material uniform and only a strained tether may shake. An enemy squad's lines
+# wear the enemy colour on the same layers (#1109), and one draw can hold both sides (#1710), so the
+# colour rides each mark's vertex tint over a WHITE material, linearized as the element tints are.
 #
 # The pluck is pushed every frame it rings and never otherwise: the store holds a start stamp, and
 # the envelope is SquadLines2D's, so the flat line and the ribbon swing as one.
@@ -1022,22 +1023,29 @@ func _squad_lines(om: OverlayManager) -> void:
 		return
 	_last_squad_lines_version = om.squad_lines_version
 	var lift := Vector3.UP * overlays.marker_lift(BoardOverlays.Layer.COHESION_EDGE)
-	var segments: Array[PackedVector3Array] = []
-	for segment in om.squad_outline:
+	var segments: Array[Array] = []
+	var segment_tints: Array[Color] = []
+	for i in om.squad_outline.size():
 		var points := PackedVector3Array()
-		for p: Vector3 in segment:
+		for p: Vector3 in om.squad_outline[i]:
 			points.append(BoardSpace.trace_point(p) + lift)
-		segments.append(points)
-	overlays.set_lines(BoardOverlays.Layer.COHESION_EDGE, segments,
-			SquadLines2D.tether_color(om.squad_lines_hostile))
+		segments.append([points])
+		var side: bool = om.squad_outline_hostile[i] if i < om.squad_outline_hostile.size() \
+				else om.squad_lines_hostile
+		segment_tints.append(SquadLines2D.tether_color(side).srgb_to_linear())
+	overlays.set_marks(BoardOverlays.Layer.COHESION_EDGE, segments, Color.WHITE, [], [], segment_tints)
 	for state: int in SquadLines2D.Strain.values():
 		var marks: Array[Array] = []
 		var widths: Array[Array] = []
 		var cones: Array[Dictionary] = []
+		var tints: Array[Color] = []
 		# The DRAWN set, not the truth: a tether a draw-in moment stands in for waits for it (#367).
 		for entry: Dictionary in om.drawn_squad_tethers:
 			if entry["state"] != state:
 				continue
+			var tint := SquadLines2D.color_of(state,
+					bool(entry.get("hostile", om.squad_lines_hostile))).srgb_to_linear()
+			tints.append(tint)
 			var flat: Array[PackedVector3Array] = []
 			flat.assign(entry["strokes"])
 			var strokes: Array[PackedVector3Array] = []
@@ -1056,9 +1064,9 @@ func _squad_lines(om: OverlayManager) -> void:
 					"base": BoardSpace.trace_point(cone["base"]),
 					"tip": BoardSpace.trace_point(cone["tip"]),
 					"radius": overlays.squad_line_width * float(cone["scale"]) * 0.5,
+					"tint": tint,
 				})
-		overlays.set_marks(TETHER_LAYERS[state], marks, SquadLines2D.color_of(state, om.squad_lines_hostile),
-				widths, cones)
+		overlays.set_marks(TETHER_LAYERS[state], marks, Color.WHITE, widths, cones, tints)
 
 
 # The membership moments (#367), rebuilt EVERY frame one is in the air -- the growth, the pop and the
