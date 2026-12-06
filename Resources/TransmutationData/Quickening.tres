@@ -1,6 +1,6 @@
 [gd_resource type="Resource" script_class="TransmutationData" format=3 uid="uid://dvij7ie00jowt"]
 
-[ext_resource type="Resource" uid="uid://cu0du4b08ervn" path="res://Resources/AttackShapes/Wide 3 Deep 2.tres" id="1_oghuw"]
+[ext_resource type="Resource" uid="uid://b57ohrdfbj4kf" path="res://Resources/AttackShapes/Square 3.tres" id="1_oghuw"]
 [ext_resource type="Script" uid="uid://dle5ob08qngde" path="res://Classes/presentation/EffectLook.gd" id="2_pvi0o"]
 [ext_resource type="Texture2D" uid="uid://c65xgscuwul4u" path="res://Art/Icons/StateIcons/ShockIcon.png" id="3_1tdis"]
 [ext_resource type="Script" uid="uid://bgbidu2bbf33l" path="res://Classes/alchemy/TransmutationData.gd" id="4_4xhwu"]

@@ -88,6 +88,11 @@ are there to cost you the round in which the first band is still safe to cross.
 below predates that and keeps the old name. The board has not been replayed since, so the timings
 under **Key (board)** and **Window** are the two-round ones.)*
 
+*(#1704, 2026-12-06: Stillness and Conflagration's footprint changed. It is now a 3x3 square
+centred on the aimed tile, one row lower than the two rows north of it that every run below
+assumed. The board file was not changed, and the runs, keys and timings on this page were not
+replayed.)*
+
 | Run | Build | What I did | Result |
 |---|---|---|---|
 | sim | first draft, four-wide bands | nobody moved; I read off when each lane lit | the timings above. A four-wide band cannot be covered by one Stillness (it is three wide), so the bands became three wide |
@@ -105,7 +110,8 @@ under **Key (board)** and **Window** are the two-round ones.)*
   time. The second key on the card (range) kills them but does not clear the fire.
 - **The Firestarter is weak in practice.** In run 1 he lost an arm to the first Stab and did
   nothing afterwards. In run 2 he hit Isaac once. He never threatened the Chandler.
-- **The time marks cover the two rows north of the aimed tile and nothing else.** I only learned
+- **The time marks cover the two rows north of the aimed tile and nothing else** *(until #1704:
+  now a 3x3 centred on the aimed tile)*. I only learned
   the shape by casting it. Every yard on this board is north of the street because of that. A yard
   to the south could not be held from the street at all.
 - **Fourteen rounds, won on thirteen.** The run is long for a board whose playable area is 66

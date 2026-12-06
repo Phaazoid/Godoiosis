@@ -53,10 +53,10 @@ Each entry says which map wanted it, what it would have done there, and what the
   costs a turn a stone. A carving that drew from one thunderstone and struck from the next would
   make a field of stones a network instead of a path.
 
-- **A time mark whose shape can be turned** (Cinder Row). Stillness and Conflagration cover the two
-  rows north of the aimed tile, three wide, whichever way the caster faces. Every yard on Cinder Row
-  is north of the street for that reason. A circle around the aimed tile, or a shape that turns
-  with the cast, would let a fire be held from any side.
+- **A time mark whose shape can be turned** (Cinder Row). *(Granted by #1704, 2026-12-06: Stillness
+  and Conflagration now cover a 3x3 square centred on the aimed tile, so a fire can be held from any
+  side.)* They used to cover the two rows north of the aimed tile, three wide, whichever way the
+  caster faced, and every yard on Cinder Row is north of the street for that reason.
 - **Stillness that lasts as long as the caster stands there** (Cinder Row). Two rounds, then recast.
   A held fire that stays held while Isaac spends his action on it each turn is the same cost and a
   clearer picture: he is the one holding it.
