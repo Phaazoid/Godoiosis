@@ -14,7 +14,7 @@ is false on every board). The boards are playable through Mission Select in a de
 | [`wishlist.md`](wishlist.md) | Content and rules a map wanted that do not exist. Ideas for future work, not requests. |
 | [`bugs.md`](bugs.md) | Bugs and rough edges hit while building and playing. Logged, not fixed, not filed. |
 | `<MapName>.md` | One design note per map. |
-| [`GasRoom.md`](GasRoom.md), [`WindAndGas.md`](WindAndGas.md), [`RainBoard.md`](RainBoard.md), [`BlizzardBoard.md`](BlizzardBoard.md), [`VeinBoard.md`](VeinBoard.md), [`AetherSky.md`](AetherSky.md), [`ThreeSides.md`](ThreeSides.md), [`CrisisAndLimbs.md`](CrisisAndLimbs.md) | A second kind of board: TEST boards (#1688), each built round one rule, not missions. They live in `Scenarios/fixtures/` and the rules below do not apply to them. |
+| [`GasRoom.md`](GasRoom.md), [`WindAndGas.md`](WindAndGas.md), [`RainBoard.md`](RainBoard.md), [`BlizzardBoard.md`](BlizzardBoard.md), [`VeinBoard.md`](VeinBoard.md), [`AetherSky.md`](AetherSky.md), [`ThreeSides.md`](ThreeSides.md), [`CrisisAndLimbs.md`](CrisisAndLimbs.md), [`MineralGround.md`](MineralGround.md) | A second kind of board: TEST boards (#1688), each built round one rule, not missions. They live in `Scenarios/fixtures/` and the rules below do not apply to them. |
 
 ## The rules each map was built under
 
