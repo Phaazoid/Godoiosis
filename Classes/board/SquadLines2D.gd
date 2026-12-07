@@ -151,8 +151,10 @@ var outline: Array[PackedVector3Array] = []
 var tethers: Array[Dictionary] = []   # {"strokes": Array[PackedVector3Array], "state": Strain}
 var moments: Array[Dictionary] = []   # OverlayManager.squad_tether_moments
 var shake_started_msec := -1
-# Whose squad the standing lines belong to (#1109) -- one side per draw, OverlayManager.squad_lines_hostile.
+# Whose squad the standing lines belong to (#1109): the draw's side, OverlayManager.squad_lines_hostile;
+# a segment's own entry in `outline_hostile` and a tether's "hostile" outrank it (#1710).
 var hostile := false
+var outline_hostile: Array[bool] = []
 
 
 # The body's middle, in the RULE height units trace space carries (UnitSprite3D.body_middle is world).
@@ -759,9 +761,11 @@ func _draw() -> void:
 	var shift := 0.0
 	if BoardOverlays.beams_animating():
 		shift = DASH_SPEED * float(Time.get_ticks_msec()) / 1000.0
-	for segment in outline:
+	for i in outline.size():
+		var segment := outline[i]
 		if segment.size() >= 2:
-			_dashed(_flat(segment[0]), _flat(segment[segment.size() - 1]), tether_color(hostile), shift, 0.0)
+			var side: bool = outline_hostile[i] if i < outline_hostile.size() else hostile
+			_dashed(_flat(segment[0]), _flat(segment[segment.size() - 1]), tether_color(side), shift, 0.0)
 	var shake := shake_now(shake_started_msec)
 	for entry in tethers:
 		var strokes: Array[PackedVector3Array] = []
@@ -769,7 +773,7 @@ func _draw() -> void:
 		if strokes.is_empty():
 			continue
 		var state: int = entry["state"]
-		var color := color_of(state, hostile)
+		var color := color_of(state, bool(entry.get("hostile", hostile)))
 		var shaft := strokes[0]
 		var bend := shake if state == Strain.STRAIN else 0.0
 		var cone := ThreatLines2D.cone_of(strokes, ARROW_WIDTH_SCALE)

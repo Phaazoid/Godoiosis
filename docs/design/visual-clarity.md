@@ -7,7 +7,7 @@ its child [#49 Action Queue UX](https://github.com/Phaazoid/Godoiosis/issues/49)
 This is a *guidelines* doc, not a spec — it captures the principles we're holding the work to,
 plus the running order of the queue-UX checklist. Update it as items land.
 
-**Canon checked through #1649 (2026-11-09); only an entry trips a watch (#1654) folded in 2026-11-11; #1660 slice 2 (the wind leans on a shove) folded in 2026-11-12; #1657 (drowning becomes its own state) folded in 2026-11-12; #1319 slice 10 (two key hints in the top-right strip) folded in 2026-11-30.**
+**Canon checked through #1649 (2026-11-09); only an entry trips a watch (#1654) folded in 2026-11-11; #1660 slice 2 (the wind leans on a shove) folded in 2026-11-12; #1657 (drowning becomes its own state) folded in 2026-11-12; #1319 slice 10 (two key hints in the top-right strip) folded in 2026-11-30; #1710 (an aim's squad lines take each squad's own side) folded in 2026-12-06.**
 
 ## Principles
 
@@ -4616,7 +4616,7 @@ The dev, after playing #367 part 1: *"there's no good way to see the enemy's COH
 ### How it is built
 
 - **Whose side** is `SquadLines2D.is_hostile(faction)`, which is `Team.is_enemy(PLAYER, faction)`. It asks WHOSE SIDE, never who is in control (`MusicDirector`'s ruling), so a hotseat enemy squad wears the enemy colour while you command it, Join Squad included.
-- **One side per draw.** `OverlayManager.show_squad_lines(..., hostile)` stores `squad_lines_hostile`, which both views read. `game.draw_squad_cohesion` reads the side off the squad's leader, so all its callers are right with no edit. This holds because no caller draws two sides' squads at once; one that ever must would need the flag per link.
+- **The draw's side, and each squad's own.** `OverlayManager.show_squad_lines(..., hostile, sides)` stores `squad_lines_hostile`, the draw's side, which both views read. `game.draw_squad_cohesion` reads the side off the squad's leader, so all its callers are right with no edit. A draw of several sides' squads ([#1710](https://github.com/Phaazoid/Godoiosis/issues/1710)) also passes `sides`, one per bubble, and a `hostile` on each link, which outrank the draw's side (`squad_outline_hostile`, a tether's `hostile`). The 3D view draws every squad line on a WHITE material with the colour in each mark's vertex tint, linearized, as the moments already did.
 - **Moments carry their own side.** `SquadTetherPresenter._link` stamps `hostile` and `moment_drawing` reads it. Moments of both sides already share `TETHER_MOMENT`, since each rides its own vertex tint.
 - **A pass takes the hover's lines down when it starts** (`OrderExecutor.execute_orders`). The 3D picker stops polling while the board is locked, so a hovered tether would otherwise stand intact, at its old cells, beside its own break at the blow. This covers your own squad's lines too, which had the same gap.
 - **Knob:** Game tab → Squad lines → *Enemy tether and range (2D+3D)*.
@@ -4687,7 +4687,7 @@ The arrowheads, which are mostly cone face, suffered most.
   - every victim of the aim: the sweep, its current, and its payloads.
 
   A unit counts when it opposes the ATTACKER (`Team.is_enemy`) and has squadmates, so a hotseat aim shows the side it is aimed at. Nothing caught means `clear_squad_lines()`. The aim owns the squad lines while it is open.
-- **One draw for several squads.** `game.draw_squads_lines`: an AoE can catch two squads. It shares `_member_links` with `draw_squad_cohesion`. One side per draw still holds: `Team.is_enemy` gives any attacker opponents of one side only (PLAYER and ALLY attackers face {ENEMY}; an ENEMY attacker faces {PLAYER, ALLY}, both drawn in the player's colour).
+- **One draw for several squads.** `game.draw_squads_lines`: an AoE can catch two squads. It shares `_member_links` with `draw_squad_cohesion`. Each squad wears its own side's colour, in the two colours there are ([#1710](https://github.com/Phaazoid/Godoiosis/issues/1710)): an OTHER attacker opposes every side but its own and NEUTRAL, so one aim can catch a PLAYER squad and an ENEMY squad together.
 - **The aim repaints at once.** `MainActionMenu._pick_attack` and `_pick_watch` call `refresh()` after entering the aim. Without that, a melee aim picked with the pointer already on the adjacent enemy showed nothing until the pointer moved a cell. The visible side effect: the aim footprint, sight trace and target pulse also paint the moment the aim opens. It lives at the menu doors rather than in `enter_attack_mode`, whose many direct test callers would all change.
 
 **Test-craft.** The cases enter the aim through the real menu ordering (click, then `cancelled`, then `action_selected`), because the stale-lines fault exists only in that ordering. Five mutants, each red on its own case: the pointer clause, the victims clause, the empty-set clear, the menu repaint, and drawing only the first squad.

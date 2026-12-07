@@ -243,8 +243,8 @@ to rebuild a 2-D layout from flat coordinates (poor spatial reasoning). Instead 
 **compact, spatial, affordance-rich text view**; structured data stays internal (for `execute`, tests,
 the live bridge). A board is a picture made of tokens — render the picture.
 
-**Glyphs.** One char per cell. `UPPERCASE` = player unit, `lowercase` = enemy (digits = OTHER faction
-if it ever matters); each unit gets a unique letter handle used in commands. Terrain: `.` floor,
+**Glyphs.** One char per cell. `UPPERCASE` = player unit, `lowercase` = any side hostile to you, ENEMY or
+OTHER (#1710; the unit list's `E`/`O` tells them apart); each unit gets a unique letter handle used in commands. Terrain: `.` floor,
 `BoardView.GROUND` (#46): `.` grass, `,` tall grass, `:` dirt, `'` plain ground, `~` mud, `w` / `W`
 shallow / deep water (split on walkability, so deep water no longer draws as rock), `#` rock or any
 other impassable tile, `T` tree, blank a hole or off the map. **A tile state draws over its ground**:

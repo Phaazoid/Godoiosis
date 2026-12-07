@@ -2146,21 +2146,24 @@ func draw_squad_cohesion(squad: Squad, leader_cell: Vector2i, placed: Dictionary
 	overlay_manager.show_squad_lines([cohesion_bubble(squad, leader_cell, fields)], links, _board(),
 			SquadLines2D.is_hostile(squad.get_leader().get_faction()))
 
-# Several squads' standing lines in ONE draw (#1256): an aim can catch more than one squad. One side
-# per draw holds because the one caller passes only squads opposing a single attacker, and
-# Team.is_enemy gives any attacker opponents of one side only.
+# Several squads' standing lines in ONE draw (#1256): an aim can catch more than one squad, and since
+# OTHER fights every side (#1710) they can be of both sides, so each squad wears its own.
 func draw_squads_lines(squads: Array[Squad]) -> void:
 	var bubbles: Array = []
+	var sides: Array[bool] = []
 	var links: Array[Dictionary] = []
 	var ahead := next_round_board()
 	var next := _next_round_gas(ahead, squads)
 	var none: Array[Unit] = []
 	for squad in squads:
 		var leader_cell := squad.get_leader().get_projected_destination()
+		var hostile := SquadLines2D.is_hostile(squad.get_leader().get_faction())
 		bubbles.append(cohesion_bubble(squad, leader_cell))
-		links.append_array(_member_links(squad, leader_cell, {}, none, ahead, next))
-	overlay_manager.show_squad_lines(bubbles, links, _board(),
-			SquadLines2D.is_hostile(squads[0].get_leader().get_faction()))
+		sides.append(hostile)
+		for link in _member_links(squad, leader_cell, {}, none, ahead, next):
+			link["hostile"] = hostile
+			links.append(link)
+	overlay_manager.show_squad_lines(bubbles, links, _board(), sides[0], sides)
 
 # One tether per member to `leader_cell`, from its stand-in in `placed` if it has one. RED for a member
 # in `strained`, and for one the round's gas will split off at the next turn start (#1430,

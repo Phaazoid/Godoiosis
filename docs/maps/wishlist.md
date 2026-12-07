@@ -145,7 +145,8 @@ Each entry says which map wanted it, what it would have done there, and what the
 - **A third side that fights both** (the planned Three Banners). `Team.is_enemy` makes PLAYER and
   ALLY hostile to ENEMY and nothing else; NEUTRAL and OTHER fight nobody. A three-way battle where
   the player turns two enemy groups' fire and gas on each other cannot be built. The turn cycle
-  already supports the extra faction; only the hostility table is missing.
+  already supports the extra faction; only the hostility table is missing. *(Built by #1710,
+  2026-12-06: OTHER fights PLAYER, ENEMY and ALLY, and each fights it back; it acts after ENEMY.)*
 - **An objective for the escort to do something at the end** (Cinder Row). The Chandler walks to a
   zone. A unit that must reach a tile and spend an action there (light a beacon, open a gate) would
   give the last round a beat.

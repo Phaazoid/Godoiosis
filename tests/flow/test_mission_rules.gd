@@ -15,6 +15,7 @@ const PLAYER := Team.Faction.PLAYER
 const ENEMY := Team.Faction.ENEMY
 const ALLY := Team.Faction.ALLY
 const NEUTRAL := Team.Faction.NEUTRAL
+const OTHER := Team.Faction.OTHER
 
 var _sm: SquadManager
 
@@ -112,6 +113,24 @@ func test_an_active_enemy_is_a_hostile() -> void:
 	H.spawn_solo(self, _sm, ENEMY, Vector2i(4, 0))
 
 	assert_bool(MissionRules.has_active_hostiles(_board())).is_true()
+
+# A third side (#1710) is as hostile as the enemy: a rout of PLAYER, ENEMY and OTHER is won only once
+# both hostile sides are down, whichever falls first.
+func test_a_three_sided_rout_is_won_only_once_both_hostile_sides_are_down() -> void:
+	H.spawn_solo(self, _sm, PLAYER, Vector2i(0, 0))
+	var enemy := H.spawn_solo(self, _sm, ENEMY, Vector2i(4, 0))
+	var other := H.spawn_solo(self, _sm, OTHER, Vector2i(8, 0))
+	assert_int(MissionRules.active_hostile_count(_board())).is_equal(2)
+
+	enemy.lifecycle_state = Unit.LifecycleState.DOWNED
+	assert_int(_evaluate_contested()).override_failure_message(
+			"the rout was won with the OTHER side still standing").is_equal(MissionRules.Outcome.ONGOING)
+	enemy.lifecycle_state = Unit.LifecycleState.ACTIVE
+	other.lifecycle_state = Unit.LifecycleState.DOWNED
+	assert_int(_evaluate_contested()).override_failure_message(
+			"the rout was won with the enemy still standing").is_equal(MissionRules.Outcome.ONGOING)
+	enemy.lifecycle_state = Unit.LifecycleState.DOWNED
+	assert_int(_evaluate_contested()).is_equal(MissionRules.Outcome.VICTORY)
 
 func test_a_downed_enemy_is_not_an_active_hostile() -> void:
 	var enemy := H.spawn_solo(self, _sm, ENEMY, Vector2i(4, 0))

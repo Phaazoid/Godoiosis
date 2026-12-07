@@ -127,6 +127,25 @@ func test_enemies_the_computer_is_not_playing_warn_without_blocking() -> void:
 	_assert_silent(BoardLint.Severity.DEGRADES, "ENEMY")
 
 
+# Every side hostile to you is one the computer may play (#1710): an OTHER side nobody plays is the same
+# warning as an enemy, filed per side, and declaring the enemy does not answer for it. An ALLY is never named.
+func test_an_other_side_the_computer_is_not_playing_warns_on_its_own() -> void:
+	_spawn(Team.Faction.PLAYER, 0)
+	_spawn(Team.Faction.ENEMY, 1)
+	_spawn(Team.Faction.OTHER, 2)
+	_spawn(Team.Faction.ALLY, 3)
+	var enemy_only: Array[Team.Faction] = [Team.Faction.ENEMY]
+	game.ai_controller.set_ai_factions(enemy_only)
+	_assert_reports(BoardLint.Severity.DEGRADES, "OTHER")
+	_assert_silent(BoardLint.Severity.BLOCKS, "OTHER")
+	_assert_silent(BoardLint.Severity.DEGRADES, "ENEMY")
+	_assert_silent(BoardLint.Severity.DEGRADES, "ALLY")
+
+	var both: Array[Team.Faction] = [Team.Faction.ENEMY, Team.Faction.OTHER]
+	game.ai_controller.set_ai_factions(both)
+	_assert_silent(BoardLint.Severity.DEGRADES, "OTHER")
+
+
 func test_a_unit_painted_over_stands_where_spawn_would_refuse_it() -> void:
 	var unit := _spawn(Team.Faction.PLAYER, 2)
 	_assert_silent(BoardLint.Severity.BLOCKS, "DROPPED")   # legal when placed — that is the whole point

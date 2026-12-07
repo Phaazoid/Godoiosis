@@ -85,7 +85,7 @@ func _init(board: Dictionary) -> void:
 func _register(unit: Unit) -> void:
 	if _handle_by_unit.has(unit):
 		return
-	if unit.get_faction() == Team.Faction.ENEMY:
+	if Team.is_enemy(Team.Faction.PLAYER, unit.get_faction()):   # every side hostile to you, OTHER too
 		_handle_by_unit[unit] = ENEMY_GLYPHS[_next_enemy] if _next_enemy < ENEMY_GLYPHS.length() else "?"
 		_next_enemy += 1
 	else:

@@ -1,5 +1,7 @@
 extends Resource
 class_name Team
+# The sides of a battle: the Faction enum (append-only; its order is the turn order) and is_enemy, the
+# one answer to who fights whom.
 
 
 enum Faction {
@@ -18,19 +20,14 @@ static func all_factions() -> Array[Team.Faction]:
 		result.append(f)
 	return result
 
-#Hardcoded for now, can change if we ever add more complicated team stuff
+# Symmetric. PLAYER and ALLY fight ENEMY; OTHER fights every side but itself and NEUTRAL (#1710);
+# NEUTRAL fights nobody.
 static func is_enemy(a: Team.Faction, b: Team.Faction) -> bool:
-	if a == b:
+	if a == b or a == Faction.NEUTRAL or b == Faction.NEUTRAL:
 		return false
-	match a:
-		Team.Faction.PLAYER:
-			return b == Faction.ENEMY
-		Team.Faction.ENEMY:
-			return b == Faction.PLAYER or b == Faction.ALLY
-		Team.Faction.ALLY:
-			return b == Faction.ENEMY
-		_:
-			return false
+	if a == Faction.OTHER or b == Faction.OTHER:
+		return true
+	return a == Faction.ENEMY or b == Faction.ENEMY
 			
 static func faction_name(f: Faction) -> String:
 	var raw: String = Faction.keys()[f]

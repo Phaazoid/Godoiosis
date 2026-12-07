@@ -98,6 +98,7 @@ static func axes() -> Array[Dictionary]:
 		outcome_fields(), plan_lists(),
 		tile_states(), paces(), gases(), weathers(), winds(), zone_kinds(), objectives(), lose_conditions(), lethality_rungs(),
 		ground_kinds(), element_states(), turn_starts(), board_stores(), empowered_form_fields(),
+		factions(),
 	]
 
 static func _enum_label(keys: Array) -> Callable:
@@ -684,6 +685,21 @@ static func empowered_form_fields() -> Dictionary:
 		"label": _string_label(),
 		"play_all": covered(SESSION, "Materia.fires"),
 		"ai_all": covered(TACTICS, "Materia.fires"),
+		"rows": {},
+	}
+
+
+# The sides (#1710): who fights whom is Team.is_enemy alone, so a side reaches both columns through it
+# -- the Play API's handles and its threat reads, the AI's targets and its friends -- and a new side
+# (or OTHER turning hostile) needs no row.
+static func factions() -> Dictionary:
+	var F := Team.Faction
+	return {
+		"name": "factions (Team.Faction)",
+		"members": F.values(),
+		"label": _enum_label(F.keys()),
+		"play_all": covered(SESSION, "Team.is_enemy(Team.Faction.PLAYER, unit.get_faction())"),
+		"ai_all": covered(TACTICS, "Team.is_enemy(leader.get_faction(), enemy.get_faction())"),
 		"rows": {},
 	}
 

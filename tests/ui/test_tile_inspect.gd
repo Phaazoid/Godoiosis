@@ -578,6 +578,17 @@ func test_a_watch_is_named_by_side_unit_and_attack() -> void:
 	assert_str(texts).contains("Brigand Archer (%s), Test Longbow" % TileReadout.SIDE_WORDS[ENEMY])
 
 
+# A third side's watch (#1710) is named as hostile, the side word every side now has.
+func test_an_other_sides_watch_is_named_hostile() -> void:
+	var watcher := _spawn(Team.Faction.OTHER, Vector2i(2, 1), "Wanderer")
+	_arm(watcher, WATCHED)
+	game.refresh_watch_markers()
+
+	await _click(WATCHED)
+
+	assert_str(_card_texts()).contains("Wanderer (%s)" % TileReadout.SIDE_WORDS[Team.Faction.OTHER])
+
+
 func test_a_watch_whose_mark_is_gone_is_not_named() -> void:
 	# THE STORE, NOT THE UNITS. Moved off the cell it aimed from, the watcher's watch still reads
 	# armed -- but the anchor rule drops its mark, so the card must drop it too. A card that walked

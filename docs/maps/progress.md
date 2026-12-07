@@ -75,8 +75,9 @@
   (an enemy on open water nobody can walk up to). **Read the suite output before committing; do not
   chain the commit after the check.** Every enemy must start beside a tile a unit can walk to.
 - 2026-11-10: map 4, The Glass Walk, done on its first layout. Committed.
-- Factions: `Team.is_enemy` makes PLAYER and ALLY hostile to ENEMY only. NEUTRAL and OTHER fight
-  nobody, so a three-way battle cannot be built today. An AI-run ALLY squad can.
+- Factions: `Team.is_enemy` makes PLAYER and ALLY hostile to ENEMY, and since #1710 OTHER hostile to
+  every side but itself and NEUTRAL, so a three-way battle can be built. NEUTRAL fights nobody. An
+  AI-run ALLY squad can be built too.
 - 2026-11-10: map 5, Cinder Row, done after two layouts and two runs. Committed.
 - Time marks cover the two rows NORTH of the aimed tile, three wide, never turned. Fire moves one
   row a round; a held fire spreads nothing; a quickened one moves two rows and burns out in half

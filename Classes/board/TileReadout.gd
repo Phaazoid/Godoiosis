@@ -24,6 +24,7 @@ const SIDE_WORDS: Dictionary[Team.Faction, String] = {
 	Team.Faction.ENEMY: "enemy",
 	Team.Faction.ALLY: "allied",
 	Team.Faction.NEUTRAL: "neutral",
+	Team.Faction.OTHER: "hostile",
 }
 
 
