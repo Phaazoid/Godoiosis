@@ -13,6 +13,16 @@ class_name Weather
 enum Kind { CLEAR, LIGHT_RAIN, RAIN, HEAVY_RAIN, THUNDERSTORM, LIGHT_SNOW, SNOW, BLIZZARD, MIST, FOG, THICK_FOG,
 		FAINT_AURORA, AURORA, AETHERIC_STORM, DUST, SANDSTORM, DUST_WALL, LIGHT_ASHFALL, ASHFALL, ASH_STORM }
 
+# How strong each kind is, 1 to 3, as its symbol's marks show it (#1690). CLEAR has none.
+const STRENGTH: Dictionary[Kind, int] = {
+	Kind.LIGHT_RAIN: 1, Kind.RAIN: 2, Kind.HEAVY_RAIN: 3, Kind.THUNDERSTORM: 3,
+	Kind.LIGHT_SNOW: 1, Kind.SNOW: 2, Kind.BLIZZARD: 3,
+	Kind.MIST: 1, Kind.FOG: 2, Kind.THICK_FOG: 3,
+	Kind.FAINT_AURORA: 1, Kind.AURORA: 2, Kind.AETHERIC_STORM: 3,
+	Kind.DUST: 1, Kind.SANDSTORM: 2, Kind.DUST_WALL: 3,
+	Kind.LIGHT_ASHFALL: 1, Kind.ASHFALL: 2, Kind.ASH_STORM: 3,
+}
+
 
 static func name_of(kind: Kind) -> String:
 	return Kind.keys()[kind]

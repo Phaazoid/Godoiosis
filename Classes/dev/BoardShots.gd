@@ -10,6 +10,7 @@ signal shot_ready(path: String)
 const SHOT_LOOK := "Day"
 const SETTLE_FRAMES := 4
 const INDEX_FILE := "index.cfg"
+const NO_DEPLOY := -1
 
 static var dir := "user://board_shots/"
 static var live: BoardShots = null
@@ -52,12 +53,13 @@ static func _index() -> ConfigFile:
 	return index
 
 
-# {} when nothing is cached for this key; else {"texture", "facts", "weathers"}.
+# {} when nothing is cached for this key (or only an older entry without the facts' fields, which
+# re-shoots); else describe()'s fields plus "texture".
 static func entry(key: String) -> Dictionary:
 	if key == "" or not FileAccess.file_exists(shot_path(key)):
 		return {}
 	var index := _index()
-	if not index.has_section(key):
+	if not index.has_section(key) or not index.has_section_key(key, "size"):
 		return {}
 	var image := Image.load_from_file(shot_path(key))
 	if image == null:
@@ -65,9 +67,15 @@ static func entry(key: String) -> Dictionary:
 	var weathers: Array[Weather.Kind] = []
 	for kind: int in index.get_value(key, "weathers", []):
 		weathers.append(kind as Weather.Kind)
+	var objectives: Array[MissionRules.Objective] = []
+	for objective: int in index.get_value(key, "objectives", []):
+		objectives.append(objective as MissionRules.Objective)
 	return {
 		"texture": ImageTexture.create_from_image(image),
-		"facts": str(index.get_value(key, "facts", "")),
+		"size": index.get_value(key, "size", Vector2i.ZERO) as Vector2i,
+		"objectives": objectives,
+		"foes": int(index.get_value(key, "foes", 0)),
+		"deploy": int(index.get_value(key, "deploy", NO_DEPLOY)),
 		"weathers": weathers,
 	}
 
@@ -76,7 +84,9 @@ static func store(key: String, image: Image, about: Dictionary) -> void:
 	DirAccess.make_dir_recursive_absolute(dir)
 	image.save_png(shot_path(key))
 	var index := _index()
-	index.set_value(key, "facts", about["facts"])
+	for field: String in ["size", "foes", "deploy"]:
+		index.set_value(key, field, about[field])
+	index.set_value(key, "objectives", Array(about["objectives"]))
 	index.set_value(key, "weathers", Array(about["weathers"]))
 	index.save(dir.path_join(INDEX_FILE))
 
@@ -107,20 +117,21 @@ static func weathers_of(scenario: ScenarioData) -> Array[Weather.Kind]:
 	return kinds
 
 
+# What a tile says about a board: its size, what wins it (Rout when it declares nothing), its foes, its
+# deployment cap (NO_DEPLOY with no roster) and its weathers.
 static func describe(scenario: ScenarioData, size: Vector2i) -> Dictionary:
-	var goals: Array[String] = []
-	for objective: MissionRules.Objective in scenario.objectives:
-		goals.append(String(MissionRules.Objective.keys()[objective]).capitalize())
-	if goals.is_empty():
-		goals.append("Rout")
+	var objectives: Array[MissionRules.Objective] = scenario.objectives.duplicate()
+	if objectives.is_empty():
+		objectives.append(MissionRules.Objective.ROUT)
 	var foes := 0
 	for unit_entry: ScenarioUnitEntry in scenario.unit_entries:
 		if unit_entry.unit_data != null and Team.is_enemy(Team.Faction.PLAYER, unit_entry.unit_data.faction):
 			foes += 1
-	var facts := "%dx%d  %s  %d foes" % [size.x, size.y, ", ".join(goals), foes]
-	if scenario.roster != "":
-		facts += "  deploy %d" % scenario.deployment_cap
-	return {"facts": facts, "weathers": weathers_of(scenario)}
+	return {
+		"size": size, "objectives": objectives, "foes": foes,
+		"deploy": scenario.deployment_cap if scenario.roster != "" else NO_DEPLOY,
+		"weathers": weathers_of(scenario),
+	}
 
 
 # The board as the picture wants it: one plain look, no weather, no authored start camera. A copy,
