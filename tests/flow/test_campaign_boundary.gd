@@ -1,0 +1,287 @@
+# A campaign carries its roster across a mission boundary (#1724), on the real game scene: win mission 1
+# with a unit that lost a limb and picked up gear, one downed and one killed, go through the
+# between-missions card, and ask mission 2's roster. A defeat and its Retry leave the run untouched.
+#
+# The victory is the controller's Continue door (continue_campaign), not a clicked banner: the banner is
+# a label change, and what this suite pins is the boundary behind it.
+#
+# The scratch missions and the campaign are authored IN MEMORY and saved to user://, never into
+# Scenarios/ or Resources/Campaigns/ (test_pre_mission_restart.gd's setup, for its reasons).
+extends GdUnitTestSuite
+
+const MAIN_SCENE := "res://Scenes/Main.tscn"
+const FIRST := "user://__campaign_1724_a.tres"
+const SECOND := "user://__campaign_1724_b.tres"
+
+const GRASS_SOURCE := 0
+const GRASS_ATLAS := Vector2i(5, 0)   # walkable=true in the shipped tileset
+const ROW_WIDTH := 10
+const ZONE_CELLS := 5
+const CAP := 3
+const TEST_SAVE_DIR := "user://__test_saves_1724/"
+
+var _main: Node
+var game: Node2D
+var sm: ScenarioManager
+var mc: MissionController
+
+
+func before_test() -> void:
+	ScenarioManager.save_dir = TEST_SAVE_DIR   # the save-refusal case must never reach the dev's own slots
+	_main = (load(MAIN_SCENE) as PackedScene).instantiate()
+	_main.name = "Main"
+	get_tree().root.add_child(_main)
+	await await_idle_frame()
+	game = _main.get_node("GameContainer/GameView/Game")
+	mc = game.mission_controller
+	sm = game.scenario_manager
+	mc._close_mission_select()
+	sm.clear_board()
+	game.game_state = game.GameState.IDLE
+	await await_idle_frame()
+
+
+func after_test() -> void:
+	await DialogFixtures.end_all_dialog(self)
+	for card: Node in game.card_layer.get_children():
+		card.queue_free()
+	sm.clear_board()
+	await await_idle_frame()
+	get_tree().root.remove_child(_main)
+	_main.free()
+	for path: String in [FIRST, SECOND]:
+		if FileAccess.file_exists(path):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	if DirAccess.dir_exists_absolute(TEST_SAVE_DIR):
+		for file in DirAccess.get_files_at(TEST_SAVE_DIR):
+			DirAccess.remove_absolute(TEST_SAVE_DIR + file)
+	ScenarioManager.save_dir = ScenarioManager.DEFAULT_SAVE_DIR
+
+
+# The one roster on disk, or "" -- a content precondition, never an assertion (the content razor).
+func _a_roster() -> String:
+	var names: Array[String] = RosterCatalog.saved_rosters()
+	return "" if names.is_empty() else names[0]
+
+
+func _author(roster: String, path: String) -> void:
+	sm.clear_board()
+	for x in range(ROW_WIDTH):
+		game.grid.paint(Vector2i(x, 0), GRASS_SOURCE, GRASS_ATLAS)
+	for x in range(ZONE_CELLS):
+		game.zone_manager.paint_cell("landing", ZoneManager.Kind.DEPLOYMENT, Vector2i(x, 0))
+	sm.current_roster = roster
+	sm.current_deployment_cap = CAP
+	assert_int(ResourceSaver.save(sm.capture_scenario("campaign_1724", true), path)).is_equal(OK)
+
+
+# Into mission 1's phase of a two-mission run, committed. False when the shipped roster cannot carry the
+# case (fewer than three units, or repeated names -- identity here is by name across board teardowns).
+func _start_run() -> bool:
+	var roster := _a_roster()
+	if roster == "":
+		push_warning("no rosters are shipped, so a run cannot be exercised")
+		return false
+	_author(roster, FIRST)
+	_author(roster, SECOND)
+	var campaign := Campaign.new()
+	campaign.missions = [FIRST, SECOND]
+	mc.start_run(campaign)
+	await await_idle_frame()
+	game.scenario_director.disarm()
+	var seen: Dictionary = {}
+	for unit: Unit in mc.roster_units():
+		if seen.has(unit.get_unit_name()):
+			push_warning("the shipped roster draws two characters of one name")
+			return false
+		seen[unit.get_unit_name()] = true
+	if _standing().size() < CAP:
+		push_warning("the shipped roster stood fewer than three units")
+		return false
+	assert_bool(mc.commit_deployment()).is_true()
+	await await_idle_frame()
+	return true
+
+
+func _standing() -> Array[Unit]:
+	var units: Array[Unit] = []
+	for unit: Unit in mc.roster_units():
+		if is_instance_valid(unit) and game.is_deployed(unit):
+			units.append(unit)
+	return units
+
+
+func _named(name: String) -> Unit:
+	for unit: Unit in mc.roster_units():
+		if is_instance_valid(unit) and unit.get_unit_name() == name:
+			return unit
+	return null
+
+
+func _a_spare_weapon() -> WeaponInstance:
+	var template := WeaponData.new()
+	template.weapon_type = WeaponData.WeaponType.CARBINE
+	template.main_attack = WeaponAttackData.new()
+	var weapon := WeaponInstance.make(template)
+	weapon.display_name = "Campaign Spoils"
+	return weapon
+
+
+# Continue, then press the card's button. Returns the card's report as it stood.
+func _continue() -> Array[Dictionary]:
+	mc.continue_campaign()
+	await await_idle_frame()
+	var card: BetweenMissionsCard = null
+	for child: Node in game.card_layer.get_children():
+		if child is BetweenMissionsCard:
+			card = child
+	assert_object(card).override_failure_message("Continue opened no between-missions card").is_not_null()
+	var report: Array[Dictionary] = mc.run.report.duplicate()
+	card.done.emit()
+	for i in 3:
+		await await_idle_frame()
+	return report
+
+
+func test_the_roster_carries_into_the_next_mission() -> void:
+	if not await _start_run():
+		return
+	var standing := _standing()
+	var maimed := standing[0]
+	var downed := standing[1]
+	var killed := standing[2]
+	var names := [maimed.get_unit_name(), downed.get_unit_name(), killed.get_unit_name()]
+
+	assert_bool(maimed.unit_instance.sever_next_limb()).is_true()
+	var lost_slot: int = UnitInstance.MAIM_ROTATION[0]
+	if maimed.add_block_reason(_a_spare_weapon()) != "":
+		maimed.inventory[maimed.inventory.size() - 1] = null   # room for the spoils; the drop is the point
+	assert_bool(maimed.add_item(_a_spare_weapon())).is_true()
+	downed.take_damage(downed.get_current_hp())
+	assert_bool(downed.is_downed()).is_true()   # setup
+	killed.die()
+	assert_bool(killed.unit_instance.permadead).override_failure_message("Unit.die() did not set permadead").is_true()
+
+	var report := await _continue()
+
+	var fell: Array = report.filter(func(line: Dictionary) -> bool: return line["fallen"])
+	assert_int(fell.size()).is_equal(1)
+	assert_str(fell[0]["name"]).is_equal(names[2])
+	assert_bool(mc.is_deploying()).override_failure_message("mission 2's pre-mission screen did not open").is_true()
+	assert_int(mc.run.index).is_equal(1)
+
+	var carried := _named(names[0])
+	assert_object(carried).is_not_null()
+	assert_int(carried.unit_instance.limbs[lost_slot].state).override_failure_message("the lost limb did not carry") \
+		.is_equal(UnitInstance.LimbState.EMPTY)
+	var held: Array = carried.inventory.filter(func(i: Item) -> bool: return i != null and i.display_name == "Campaign Spoils")
+	assert_int(held.size()).override_failure_message("the gear picked up in mission 1 did not carry").is_equal(1)
+
+	var risen := _named(names[1])
+	assert_object(risen).is_not_null()
+	assert_int(risen.lifecycle_state).is_equal(Unit.LifecycleState.ACTIVE)
+	assert_bool(risen.wounded).override_failure_message("the downed unit arrived Wounded").is_false()
+	assert_int(risen.get_current_hp()).is_equal(risen.get_max_hp())
+
+	assert_object(_named(names[2])).override_failure_message("the killed unit was offered again").is_null()
+
+
+func test_a_defeat_and_retry_leave_the_run_untouched() -> void:
+	if not await _start_run():
+		return
+	var killed := _standing()[0]
+	var name := killed.get_unit_name()
+	killed.die()
+
+	mc.restart_mission()   # the defeat banner's Retry
+	await await_idle_frame()
+
+	assert_int(mc.run.index).is_equal(0)
+	assert_array(mc.run.fallen).override_failure_message("a retried mission wrote the run").is_empty()
+	assert_object(_named(name)).override_failure_message("a unit killed in a retried attempt stayed dead") \
+		.is_not_null()
+
+
+func test_a_carried_unit_keeps_its_roster_entrys_placement() -> void:
+	var run := CampaignRun.new(Campaign.new())
+	var character := UnitData.new()
+	character.take_over_path("res://__campaign_1724_character.tres")
+	var authored := ScenarioUnitEntry.new()
+	authored.unit_data = character
+	authored.state_saved = false
+	authored.must_survive = true
+	authored.ai_profile = "Cautious"
+	var snapshot := ScenarioUnitEntry.new()
+	snapshot.unit_data = character
+	snapshot.jobs = ["Scout"]
+	run.carried[character.resource_path] = snapshot
+
+	var offered := run.entries_for([authored] as Array[ScenarioUnitEntry])
+
+	assert_int(offered.size()).is_equal(1)
+	assert_bool(offered[0].must_survive).override_failure_message("a carried VIP lost its forced flag").is_true()
+	assert_str(offered[0].ai_profile).is_equal("Cautious")
+	assert_bool(offered[0].state_saved).override_failure_message("the carried snapshot did not replace the entry").is_true()
+	assert_array(offered[0].jobs).is_equal(["Scout"])
+
+
+func test_the_fallen_are_dropped_and_the_rest_of_the_party_is_offered() -> void:
+	var run := CampaignRun.new(Campaign.new())
+	var gone := UnitData.new()
+	gone.take_over_path("res://__campaign_1724_gone.tres")
+	var extra := UnitData.new()
+	extra.take_over_path("res://__campaign_1724_extra.tres")
+	var authored := ScenarioUnitEntry.new()
+	authored.unit_data = gone
+	run.fallen.append(gone.resource_path)
+	var carried := ScenarioUnitEntry.new()
+	carried.unit_data = extra
+	run.carried[extra.resource_path] = carried
+
+	var offered := run.entries_for([authored] as Array[ScenarioUnitEntry])
+
+	assert_int(offered.size()).is_equal(1)
+	assert_object(offered[0].unit_data).is_same(extra)
+
+
+func test_a_save_is_refused_during_a_run() -> void:
+	if not await _start_run():
+		return
+	assert_bool(sm.save_to_slot(0)).override_failure_message("a slot was written in the middle of a run").is_false()
+
+
+# Stay would close a run's victory banner with nothing after it that offers Continue, stranding the run.
+# A defeat keeps it: Abandon campaign is what leaves there.
+func test_a_runs_victory_banner_offers_no_stay() -> void:
+	if not await _start_run():
+		return
+	mc.mission.outcome = MissionRules.Outcome.VICTORY
+	mc._end_mission()   # the real ending, which awaits the banner's choice
+	for i in 3:
+		await await_idle_frame()
+	var banner: MissionEndBanner = null
+	for child: Node in game.card_layer.get_children():
+		if child is MissionEndBanner:
+			banner = child
+	assert_object(banner).override_failure_message("a run's victory drew no banner").is_not_null()
+	var labels := _button_labels(banner)
+	assert_array(labels).override_failure_message("buttons: %s" % [labels]).contains([MissionEndBanner.CONTINUE_TEXT])
+	assert_bool(labels.any(func(text: String) -> bool: return text.begins_with("Stay"))) \
+		.override_failure_message("a run's victory banner offered Stay: %s" % [labels]).is_false()
+
+	var defeat := MissionEndBanner.new()
+	game.card_layer.add_child(defeat)
+	defeat._build(false, true, game, "", true)
+	var defeat_labels := _button_labels(defeat)
+	assert_bool(defeat_labels.any(func(text: String) -> bool: return text.begins_with("Stay"))) \
+		.override_failure_message("a run's defeat banner lost Stay: %s" % [defeat_labels]).is_true()
+	defeat.queue_free()
+	banner.chosen.emit(MissionEndBanner.Choice.STAY)   # releases _end_mission's await
+	await await_idle_frame()
+
+
+func _button_labels(node: Node) -> Array[String]:
+	var labels: Array[String] = []
+	for child: Node in node.find_children("*", "Button", true, false):
+		labels.append((child as Button).text)
+	return labels

@@ -80,6 +80,8 @@ func _build(can_restart: bool, can_load: bool, game_node: Node, mid_pass: bool) 
 		# ...and once the mission is over (#1352): Stay leaves the board open to this menu, and a
 		# slot taken then would resume a finished mission as one still being fought.
 		_refuse_while(save_button, game_node.mission_controller.is_over(), SAVE_REFUSED_OVER)
+		_refuse_while(save_button, game_node.mission_controller.in_campaign(),
+			ScenarioManager.SAVE_REFUSED_CAMPAIGN)   # #1724; the gate is save_to_slot
 		_refuse_while(save_button, mid_pass,
 			"Not while orders are playing out -- the save would catch them half-done.")
 

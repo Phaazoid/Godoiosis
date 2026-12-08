@@ -44,7 +44,10 @@ func cap() -> int:
 # TWO ENDINGS SINCE #763, and only the reserve draw is shared: the authored walk is what a mission
 # opens on, and a RESTART of a mission the player has committed once replays what they chose.
 # Where this is CALLED is the host's design, not this file's -- see MissionController.deploy_roster.
-func draw(roster_name: String, staged: PreMissionSnapshot = null) -> int:
+#
+# A campaign `run` (#1724) swaps carried characters in for their roster entries, drops the fallen and
+# offers the rest of its party; the roster still supplies the newcomers, stash, mods and jobs.
+func draw(roster_name: String, staged: PreMissionSnapshot = null, run: CampaignRun = null) -> int:
 	# "" resolves to null: every board with no pre-mission phase. A NAMED roster that will not
 	# resolve push_errors and is a BLOCKS finding on Check board.
 	var roster: Roster = RosterCatalog.resolve(roster_name)
@@ -53,6 +56,8 @@ func draw(roster_name: String, staged: PreMissionSnapshot = null) -> int:
 	# RESOLVED ONCE and passed to both walks (#812): offered_entries() SYNTHESIZES entries under
 	# "every character", and _stand_authored keys unit_of_entry BY THE ENTRY.
 	var entries: Array[ScenarioUnitEntry] = roster.offered_entries()
+	if run != null:
+		entries = run.entries_for(entries)
 	var unit_of_entry: Dictionary = _draw_reserve(roster, entries)
 
 	var deployed := 0

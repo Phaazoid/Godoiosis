@@ -22,6 +22,9 @@ enum Choice { RETRY, MISSION_SELECT, STAY }
 signal chosen(choice: Choice)
 
 const BUTTON_ROW_SEPARATION := 24
+# MISSION_SELECT's words inside a campaign run (#1724); the controller decides what the choice does.
+const CONTINUE_TEXT := "Continue"
+const ABANDON_TEXT := "Abandon campaign"
 
 var form: ReportForm
 
@@ -31,16 +34,16 @@ func _init() -> void:
 
 # Takes the Game node rather than a parent, for the reason PauseMenu.show_menu does.
 static func show_banner(game_node: Node, victory: bool, can_retry: bool, reason := "",
-		frame: Image = null) -> Choice:
+		frame: Image = null, in_campaign := false) -> Choice:
 	var banner := MissionEndBanner.new()
 	game_node.card_layer.add_child(banner)
-	banner._build(victory, can_retry, game_node, reason)
+	banner._build(victory, can_retry, game_node, reason, in_campaign)
 	game_node.serve_report_form(banner.form, frame)
 	var choice: Choice = await banner.chosen
 	banner.queue_free()
 	return choice
 
-func _build(victory: bool, can_retry: bool, game_node: Node, reason := "") -> void:
+func _build(victory: bool, can_retry: bool, game_node: Node, reason := "", in_campaign := false) -> void:
 	title_color = Color(1, 0.85, 0.3) if victory else Color(0.85, 0.2, 0.2)
 
 	var content := _build_chrome(game_node)
@@ -57,10 +60,15 @@ func _build(victory: bool, can_retry: bool, game_node: Node, reason := "") -> vo
 	if can_retry:
 		_add_button(row, "Retry Mission", func(): chosen.emit(Choice.RETRY))
 
-	_add_button(row, "Mission Select", func(): chosen.emit(Choice.MISSION_SELECT))
-	_add_button(row, "Stay (inspect)", func(): chosen.emit(Choice.STAY), Color(0.75, 0.75, 0.8))
+	var leave_text := "Mission Select"
+	if in_campaign:
+		leave_text = CONTINUE_TEXT if victory else ABANDON_TEXT
+	_add_button(row, leave_text, func(): chosen.emit(Choice.MISSION_SELECT))
+	# Not on a run's victory: the run moves on only through Continue, and nothing after Stay offers it.
+	if not (in_campaign and victory):
+		_add_button(row, "Stay (inspect)", func(): chosen.emit(Choice.STAY), Color(0.75, 0.75, 0.8))
 
-	# Below the verdict, and it cannot back out: the three buttons above are the only ways off this
+	# Below the verdict, and it cannot back out: the buttons above are the only ways off this
 	# card, and a note left unsubmitted when one is pressed is simply dropped. No focus grab either --
 	# the form is optional, and a focused note box would swallow the player's first keypress.
 	content.add_child(HSeparator.new())

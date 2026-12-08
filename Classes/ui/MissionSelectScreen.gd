@@ -31,6 +31,7 @@ class_name MissionSelectScreen
 # window, so a maximised 1440p monitor has the same 720px to spend as the dev's editor does.
 
 signal mission_chosen(path: String)
+signal campaign_chosen(campaign_name: String)   # #1724
 signal load_game_chosen
 signal sandbox_chosen
 signal glossary_chosen
@@ -52,6 +53,7 @@ const FOE_ICON := preload("res://Art/Icons/BoardIcons/FoeIcon.png")
 const FACT_INK := Color(0.72, 0.72, 0.8)
 
 var _game: Node = null
+var _campaigns: Array[String] = []
 var _gallery_paths: Array[String] = []
 var _tiles: Dictionary = {}   # board path -> its tile's {picture, wait, facts, weathers}
 
@@ -73,11 +75,13 @@ func _init() -> void:
 # no list behind it, and the empty-state wording. It deliberately does NOT filter `other_paths` --
 # WHICH boards belong in each list is MissionController's one answer (#860), and re-asking it here
 # would be a second place to change when that rule moves. This screen renders what it is handed.
+# `campaigns` are names (Campaign.saved_campaigns), drawn in the dev gallery only (#1724).
 static func open(game_node: Node, mission_paths: Array[String], other_paths: Array[String],
-		dev_tools := true) -> MissionSelectScreen:
+		dev_tools := true, campaigns: Array[String] = []) -> MissionSelectScreen:
 	var screen := MissionSelectScreen.new()
 	game_node.card_layer.add_child(screen)
 	screen._game = game_node
+	screen._campaigns = campaigns
 	screen._build(mission_paths, other_paths, dev_tools)
 	return screen
 
@@ -264,6 +268,8 @@ func _build_gallery(column: VBoxContainer, mission_paths: Array[String], other_p
 	sections.add_theme_constant_override("separation", 6)
 	scroll.add_child(sections)
 
+	if not _campaigns.is_empty():
+		_add_campaigns(sections)
 	var keys: Array[String] = []
 	if not mission_paths.is_empty():
 		var grid := _add_tile_grid(sections, "MISSIONS")
@@ -278,6 +284,42 @@ func _build_gallery(column: VBoxContainer, mission_paths: Array[String], other_p
 		return   # a process that cannot shoot never prunes either: a test run must not empty the cache
 	BoardShots.prune(keys)
 	_fill_gallery()
+
+
+# One row per campaign (#1724): its name, mission count and the chain in the facts ink. A campaign that
+# cannot start is greyed with the reason.
+func _add_campaigns(parent: Container) -> void:
+	_add_section(parent, "CAMPAIGNS")
+	for campaign_name: String in _campaigns:
+		var campaign := Campaign.resolve(campaign_name)
+		if campaign == null:
+			continue
+		var button := _add_button(parent, "", func(): campaign_chosen.emit(campaign_name))
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.custom_minimum_size = Vector2(0, LIST_ROW_HEIGHT + 4)
+		var refusal := campaign.start_block_reason()
+		if refusal != "":
+			button.disabled = true
+			button.tooltip_text = UiText.wrap(refusal)
+		var face := HBoxContainer.new()
+		face.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 8)
+		face.add_theme_constant_override("separation", 12)
+		face.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		button.add_child(face)
+		var label := Label.new()
+		var count := campaign.missions.size()
+		label.text = "%s — %d mission%s" % [campaign_name, count, "" if count == 1 else "s"]
+		label.add_theme_font_size_override("font_size", 14)
+		label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		face.add_child(label)
+		var names: Array = campaign.missions.map(
+				func(path: String) -> String: return ScenarioManager.display_name(path).trim_prefix("missions/"))
+		var chain := _fact(null, "  ·  ".join(names), "The missions, in order")
+		chain.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		chain.clip_contents = true
+		chain.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		face.add_child(chain)
+	parent.add_child(HSeparator.new())
 
 
 func _add_tile_grid(parent: Container, heading: String) -> GridContainer:

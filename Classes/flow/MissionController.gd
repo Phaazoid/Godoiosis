@@ -71,6 +71,8 @@ var weather_rng := RandomNumberGenerator.new()
 # is advice about a choice already made. Cleared in _close_deployment_menu rather than in reset(),
 # which is the only door every exit takes -- abandon_mission never reaches reset() at all.
 var _briefing := false
+# The campaign in progress (#1724), or null. Memory only; the title screen ends it (_open_mission_select).
+var run: CampaignRun = null
 # Has a turn actually STARTED on this board (#736)? Battle-scoped like `mission`, and set from
 # _begin_turn -- the one door every arrival takes (mission select, restart, resume, sandbox), and
 # NOT from begin_mission, which #737's pre-mission phase will run inside. False therefore means
@@ -206,6 +208,7 @@ func open_mission_select() -> void:
 # branch would be unreachable code no test could ever enter, on the one feature whose entire job is
 # to behave differently there.
 func _open_mission_select(dev: bool) -> void:
+	run = null   # the title screen is outside every run: Abandon, Campaign complete and Return to Title land here
 	if is_instance_valid(_select_screen):
 		return
 	game.game_state = game.GameState.MENU
@@ -219,8 +222,11 @@ func _open_mission_select(dev: bool) -> void:
 		for path in game.scenario_manager.get_saved_scenarios():
 			if not missions.has(path):
 				others.append(path)
-	_select_screen = MissionSelectScreen.open(game, missions, others, dev)
+	# Campaigns are dev-only for now (#1724).
+	var campaigns: Array[String] = Campaign.saved_campaigns() if dev else ([] as Array[String])
+	_select_screen = MissionSelectScreen.open(game, missions, others, dev, campaigns)
 	_select_screen.mission_chosen.connect(begin_mission)
+	_select_screen.campaign_chosen.connect(begin_campaign)
 	_select_screen.load_game_chosen.connect(_on_load_game_chosen)
 	_select_screen.sandbox_chosen.connect(_on_sandbox_chosen)
 	_select_screen.glossary_chosen.connect(func(): GlossaryScreen.show_screen(game))
@@ -294,6 +300,49 @@ func _close_mission_select() -> void:
 # is the player's to click, which is true of this screen and three other situations besides.
 func mission_select_is_up() -> bool:
 	return is_instance_valid(_select_screen)
+
+# Start a campaign run (#1724) at its first mission. Refused, loudly, when the campaign cannot start.
+func begin_campaign(campaign_name: String) -> void:
+	var campaign := Campaign.resolve(campaign_name)
+	if campaign == null:
+		return
+	start_run(campaign, campaign_name)
+
+
+# The run's one entry, handed the Campaign itself (a suite builds one in memory).
+func start_run(campaign: Campaign, campaign_name := "") -> void:
+	var refusal := campaign.start_block_reason()
+	if refusal != "":
+		push_error("Campaign '%s': %s" % [campaign_name, refusal])
+		return
+	run = CampaignRun.new(campaign)
+	begin_mission(run.mission_path())
+
+
+func in_campaign() -> bool:
+	return run != null
+
+
+# The victory's Continue (#1724): the boundary, the between-missions card, then the next mission or
+# the title. Before the card, which reads the run's report while the board still stands.
+func continue_campaign() -> void:
+	var cleared := run.mission_path()
+	var count := run.campaign.missions.size()
+	run.close_mission()
+	var done := run.is_complete()
+	var title := "CAMPAIGN COMPLETE" if done else "MISSION %d OF %d CLEARED" % [run.index, count]
+	var subtitle := ScenarioManager.display_name(cleared).trim_prefix("missions/")
+	var button := "Mission Select"
+	if done:
+		subtitle = "%d of %d missions cleared" % [count, count]
+	else:
+		button = "Next mission: %s" % ScenarioManager.display_name(run.mission_path()).trim_prefix("missions/")
+	await BetweenMissionsCard.show_card(game, run.report, title, subtitle, button)
+	if done:
+		open_mission_select()
+	else:
+		begin_mission(run.mission_path())
+
 
 # The one path-taking mission entry, public since #220 — the Mission Select signal
 # and the Battle3D driver both start missions through this door.
@@ -530,7 +579,7 @@ func deploy_roster(staged: PreMissionSnapshot = null) -> int:
 	var scenario_manager: ScenarioManager = game.scenario_manager
 	_phase = PreMissionPhase.new(game, game.zone_manager, game.squad_manager,
 			func() -> int: return scenario_manager.current_deployment_cap)
-	var deployed := _phase.draw(scenario_manager.current_roster, staged)
+	var deployed := _phase.draw(scenario_manager.current_roster, staged, run)
 	if deployed > 0:
 		# apply_scenario's own last two calls, repeated because the board has mutated AGAIN since it
 		# made them -- #134's write-point trap: the HUD refreshed before these units existed.
@@ -638,6 +687,8 @@ func restart_mission() -> void:
 # resume, the sandbox or a replay: those reach _begin_turn holding the state they restore.
 func _battle_begins() -> void:
 	TurnBoundary.battle_begins(game._all_units(), game._board())
+	if run != null:
+		run.note_battle_begins(_phase.units)   # the between-missions card's baseline (#1724)
 
 # Player-facing resume (#144): the same two-step arrival begin_mission makes, except the
 # board comes from a save slot and last_loaded_path is aimed at the ORIGIN mission -- so Restart
@@ -648,6 +699,7 @@ func resume_from_slot(slot: int) -> void:
 	var save: SaveGame = game.scenario_manager.load_slot(slot)
 	if save == null:
 		return
+	run = null   # a slot holds a board, never a run (#186)
 	game.scenario_manager.apply_scenario(save.scenario, save.mission_path)
 	_begin_turn(true, true)
 	game.scenario_director.disarm()   # a resume is not a fresh start; dialog beats are fresh-start content (#182)
@@ -799,7 +851,8 @@ func _end_mission() -> void:
 	# wants the board as the mission ended, not a picture of the form. _open_pause_menu's rule, and
 	# its reason for locking first -- the extra frame is not interactive.
 	var frame: Image = await game.bug_reporter.capture_frame()
-	var choice: MissionEndBanner.Choice = await MissionEndBanner.show_banner(game, victory, can_restart(), reason, frame)
+	var choice: MissionEndBanner.Choice = await MissionEndBanner.show_banner(game, victory, can_restart(), reason,
+			frame, in_campaign())
 
 	_ending = false
 	game.game_state = game._base_state()   # unlock; dev mode survives a mission end (2026-08-11)
@@ -807,7 +860,11 @@ func _end_mission() -> void:
 		MissionEndBanner.Choice.RETRY:
 			restart_mission()
 		MissionEndBanner.Choice.MISSION_SELECT:
-			open_mission_select()
+			# In a run this button reads Continue on a victory and Abandon campaign on a defeat (#1724).
+			if in_campaign() and victory:
+				continue_campaign()
+			else:
+				open_mission_select()
 		_:
 			pass   # STAY: board unlocks for inspection. The mission stays over -- check() is
 				   # latched, and the turn cycle does not resume.

@@ -234,6 +234,7 @@ static func hud_doors() -> Dictionary:
 			"MissionSelectScreen.credits_chosen": {"play": never(UI_ONLY)},
 			"MissionSelectScreen.feedback_chosen": {"play": never("a report is the player's channel to the dev")},
 			"MissionSelectScreen.quit_chosen": {"play": cmd("quit")},
+			"MissionSelectScreen.campaign_chosen": {"play": gap("#46", "a campaign run has no headless verb yet (#1724)")},
 			"PauseMenu.RESUME": {"play": never("nothing is ever paused headlessly")},
 			"PauseMenu.RESTART": {"play": cmd("restart")},
 			"PauseMenu.TITLE": {"play": never("a headless run has no title screen; `load` replaces the board")},

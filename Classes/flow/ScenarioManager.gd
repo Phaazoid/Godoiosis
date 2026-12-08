@@ -27,6 +27,8 @@ static func scenario_path(scenario_name: String) -> String:
 # anything under Scenarios/ is picked up by Mission Select's scan and #9's integrity suite.
 const SLOT_COUNT := 3
 const DEFAULT_SAVE_DIR := "user://saves/"
+# Why save_to_slot refuses during a campaign run (#1724); the pause menu greys its row with it.
+const SAVE_REFUSED_CAMPAIGN := "A campaign can't be saved yet."
 # Injectable for TESTS ONLY -- suites redirect it so falsification runs never touch real slots.
 static var save_dir := DEFAULT_SAVE_DIR
 
@@ -231,6 +233,11 @@ func save_to_slot(slot: int) -> bool:
 	# protected_lost latch, so a lost protect mission would come back playable and winnable.
 	if game.mission_controller.is_over():
 		push_warning("Cannot save once the mission is over -- restart it to play again")
+		return false
+	# Refused during a campaign run (#1724): a slot holds only the board, so loading it would drop the
+	# run without a word. Saving a run is #186.
+	if game.mission_controller.in_campaign():
+		push_warning(SAVE_REFUSED_CAMPAIGN)
 		return false
 	var save := SaveGame.new()
 	save.scenario = capture_scenario(display_name(last_loaded_path), false)
