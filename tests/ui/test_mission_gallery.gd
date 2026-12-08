@@ -1,8 +1,10 @@
-# Mission Select's dev gallery (#1689): a tile per board, its weathers, and the picture cache.
+# Mission Select's dev gallery (#1689): a tile per board, its facts and weathers (#1690), and the
+# picture cache.
 #
 # Headless, so no picture is ever rendered here. What a suite CAN ask:
 #   * does a dev build get a tile per board, and a shipped build none?
-#   * does a tile show what the cache holds for its board?
+#   * does a tile show what the cache holds for its board, a symbol per weather?
+#   * does describe say what a board holds, and does an entry from before #1690 read as a miss?
 #   * are a board's weathers its locked one, or exactly what it draws between?
 #   * does a changed board file get a new cache key, and is a dead entry pruned?
 #   * does a fill STOP the moment the screen closes, leaving the board that was picked?
@@ -89,6 +91,11 @@ func _picture() -> Image:
 	return Image.create(4, 4, false, Image.FORMAT_RGBA8)
 
 
+func _about(foes := 0, weathers: Array[Weather.Kind] = []) -> Dictionary:
+	return {"size": Vector2i(7, 5), "objectives": [MissionRules.Objective.ROUT] as Array[MissionRules.Objective],
+			"foes": foes, "deploy": BoardShots.NO_DEPLOY, "weathers": weathers}
+
+
 func test_a_dev_build_gets_a_tile_per_board_and_a_shipped_build_none() -> void:
 	var missions: Array[String] = [_write_probe("a"), _write_probe("b")]
 	var others: Array[String] = [_write_probe("c")]
@@ -117,16 +124,54 @@ func test_one_click_on_a_tile_chooses_its_board() -> void:
 
 func test_a_tile_shows_what_the_cache_holds_for_its_board() -> void:
 	var path := _write_probe("a")
-	var weathers: Array[Weather.Kind] = [Weather.Kind.RAIN, Weather.Kind.SNOW]
-	BoardShots.store(BoardShots.key_of(path), _picture(), {"facts": "the facts line", "weathers": weathers})
+	var weathers: Array[Weather.Kind] = [Weather.Kind.RAIN, Weather.Kind.SNOW, Weather.Kind.THUNDERSTORM]
+	BoardShots.store(BoardShots.key_of(path), _picture(), _about(13, weathers))
 
 	var screen := MissionSelectScreen.open(game, [path] as Array[String], [] as Array[String], true)
 	await await_idle_frame()
-	var texts := _labels_under(_tiles(screen)[0])
-	assert_bool(texts.has("the facts line")).is_true()
+	var tile := _tiles(screen)[0]
+	var texts := _labels_under(tile)
+	assert_bool(texts.has("7x5")).is_true()
+	assert_bool(texts.has("13")).override_failure_message("the tile has no foe count").is_true()
+	var symbols: Array[String] = []
+	for node: Node in tile.find_children("*", "WeatherSymbol", true, false):
+		symbols.append((node as Control).tooltip_text)
+	assert_int(symbols.size()).override_failure_message("the tile shows %s" % [symbols]).is_equal(weathers.size())
 	for kind: Weather.Kind in weathers:
-		assert_bool(texts.has(Weather.display_name(kind))).override_failure_message(
-			"the tile has no chip for %s" % Weather.display_name(kind)).is_true()
+		assert_bool(symbols.has(Weather.display_name(kind))).override_failure_message(
+			"the tile has no symbol for %s" % Weather.display_name(kind)).is_true()
+
+
+func test_describe_says_what_a_board_holds() -> void:
+	var scenario := ScenarioData.new()
+	var plain := BoardShots.describe(scenario, Vector2i(9, 4))
+	assert_object(plain["size"]).is_equal(Vector2i(9, 4))
+	assert_array(plain["objectives"]).contains_exactly([MissionRules.Objective.ROUT])
+	assert_int(plain["deploy"]).override_failure_message("a board with no roster deploys nobody") 			.is_equal(BoardShots.NO_DEPLOY)
+
+	var objectives: Array[MissionRules.Objective] = [MissionRules.Objective.CAPTURE, MissionRules.Objective.EXTRACT]
+	scenario.objectives = objectives
+	scenario.roster = "res://some_roster.tres"
+	scenario.deployment_cap = 4
+	var mission := BoardShots.describe(scenario, Vector2i(9, 4))
+	assert_array(mission["objectives"]).contains_exactly(objectives)
+	assert_int(mission["deploy"]).is_equal(4)
+
+
+func test_an_entry_from_before_the_symbols_reads_as_a_miss() -> void:
+	var path := _write_probe("a")
+	var key := BoardShots.key_of(path)
+	BoardShots.store(key, _picture(), _about())
+	var index := ConfigFile.new()   # rewrite it the way #1689 wrote it: one facts string, no fields
+	index.set_value(key, "facts", "7x5  Rout  0 foes")
+	index.set_value(key, "weathers", [])
+	index.save(SHOT_DIR.path_join(BoardShots.INDEX_FILE))
+	assert_bool(BoardShots.entry(key).is_empty()).override_failure_message(
+		"an old entry answered, so its board is never re-shot").is_true()
+
+	var screen := MissionSelectScreen.open(game, [path] as Array[String], [] as Array[String], true)
+	await await_idle_frame()
+	assert_int(_tiles(screen).size()).is_equal(1)
 
 
 func test_a_locked_board_offers_its_one_weather() -> void:
@@ -152,17 +197,17 @@ func test_a_drawing_board_offers_exactly_what_it_draws_between() -> void:
 func test_an_edited_board_gets_a_new_key_and_a_dead_entry_is_pruned() -> void:
 	var path := _write_probe("a", Weather.Kind.CLEAR)
 	var before := BoardShots.key_of(path)
-	BoardShots.store(before, _picture(), {"facts": "old", "weathers": [] as Array[Weather.Kind]})
+	BoardShots.store(before, _picture(), _about(1))
 	_write_probe("a", Weather.Kind.RAIN)
 	var after := BoardShots.key_of(path)
 	assert_str(after).is_not_equal(before)
 	assert_bool(BoardShots.entry(after).is_empty()).override_failure_message(
 		"an edited board still answered with its old picture").is_true()
 
-	BoardShots.store(after, _picture(), {"facts": "new", "weathers": [] as Array[Weather.Kind]})
+	BoardShots.store(after, _picture(), _about(2))
 	BoardShots.prune([after] as Array[String])
 	assert_bool(BoardShots.entry(before).is_empty()).is_true()
-	assert_str(BoardShots.entry(after)["facts"]).is_equal("new")
+	assert_int(BoardShots.entry(after)["foes"]).is_equal(2)
 	assert_bool(FileAccess.file_exists(BoardShots.shot_path(before))).is_false()
 
 

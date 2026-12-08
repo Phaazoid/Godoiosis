@@ -74,15 +74,23 @@ Pinned by `test_a_modal_leaves_the_click_path_into_the_subviewport_alive`, which
 
 ## Mission Select's dev gallery
 
-A dev build's Mission Select is a gallery ([#1689](https://github.com/Phaazoid/Godoiosis/issues/1689), 2026-12-02): the fixed rows in a left column, and a five-across grid of tiles filling the rest, under two headings (MISSIONS, SCENARIOS & FIXTURES). A tile is ONE button: the board's picture, its name, a facts line and a chip per weather the board can have. One click still starts the board. The dev asked for it because the one-column list showed a handful of 39 boards at a time, by name alone.
+A dev build's Mission Select is a gallery ([#1689](https://github.com/Phaazoid/Godoiosis/issues/1689), 2026-12-02): the fixed rows in a left column, and a five-across grid of tiles filling the rest, under two headings (MISSIONS, SCENARIOS & FIXTURES). A tile is ONE button: the board's picture, its name, a row of facts and a symbol per weather the board can have. One click still starts the board. The dev asked for it because the one-column list showed a handful of 39 boards at a time, by name alone.
 
 **The shipped and demo builds keep the one-column list, unchanged.** The fork is the `dev_tools` argument `MissionSelectScreen.open` already took; both layouts share `_add_fixed_rows`. The dev's ruling: this presentation is his, and a player-facing one is separate, later work.
 
 **The screen reads only the cache.** Opening it loads no scenario: every tile asks `BoardShots.entry(key)` and shows a placeholder when there is none. The screen then starts `BoardShots.fill`, and each `shot_ready` redraws one tile. The fill is tied to the screen, so `MissionController` knows nothing of it: the loop ends when the screen is freed or queued for deletion, which is what choosing a board does. The fill and the prune are both asked only when `BoardShots.can_shoot()`, so a headless run never touches the dev's cache. → `dev-tools.md` → *BoardShots*
 
-**A board's weathers** are `BoardShots.weathers_of`: what `WeatherDraw.offered` answers for a drawing board, or the one weather a locked board has. The chips are text, coloured by family; symbols for weather, objectives, enemies and deployment are [#1690](https://github.com/Phaazoid/Godoiosis/issues/1690), which is also what fixes a facts line too long for its tile.
+**A board's weathers** are `BoardShots.weathers_of`: what `WeatherDraw.offered` answers for a drawing board, or the one weather a locked board has.
 
-Pinned by `tests/ui/test_mission_gallery.gd`. It cannot see the real picture, the music during a fill, or the dev window during one.
+**Symbols, not text, since [#1690](https://github.com/Phaazoid/Godoiosis/issues/1690)** (2026-12-07). Until then the facts were one text line, which clipped at five tiles across, and each weather was a text chip coloured by a family table of its own. The dev asked for a symbol for each weather, the objectives, the enemies and deployment. Now:
+
+- **The facts row** is the board's size, then an icon per objective, the foe icon and count, and the deployment icon and cap (no deployment icon on a board without a roster). Each pair carries a tooltip. The objective icons are the board's own zone emblems (`ZoneMarks.EMBLEMS` through `MissionRules.zone_kind_of_objective`); Rout has no zone, so it wears the attack's icon. `BoardShots.describe` answers in fields (`size`, `objectives`, `foes`, `deploy`, `weathers`), never a formatted string.
+- **A weather's symbol is `WeatherSymbol.make(kind)`** (`ui/`), the ONE builder, which the pre-mission CONDITIONS box shares. Its icon is its FAMILY's, and the family is `WeatherLook.fall`, read through `WeatherLook.for_kind`. Thunderstorm, whose fall is rain, is the one kind with an icon of its own (`WeatherSymbol.KIND_ICONS`), and CLEAR, which has no look, wears the sun. Beside the icon sit one to three marks, `Weather.STRENGTH`, the one table of how strong a kind is.
+- **The old colour table, `MissionSelectScreen.WEATHER_FAMILY_COLORS`, is retired.** It re-derived the family from substrings of the kind's name, a second answer to the question `fall` already answered (Law #4). The art carries the colour now.
+- **The art is placeholder**, 16-pixel PNGs in `Art/Icons/WeatherIcons/` and `Art/Icons/BoardIcons/FoeIcon.png`, the dev's to redraw with no code change.
+- **A symbol and a fact catch the mouse with `PASS`**, so the tooltip shows and the tile still takes the click. In CONDITIONS the symbol is `IGNORE`, so the row's own tooltip, which names the draw, still shows.
+
+Pinned by `tests/ui/test_mission_gallery.gd`; every kind's strength, icon and marks by `tests/law/test_weather_symbol_coverage.gd`. Neither can see the real picture, how the 16-pixel marks read at a window size that scales by a fraction, the music during a fill, or the dev window during one.
 
 ## The matchup card
 
