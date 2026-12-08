@@ -64,9 +64,11 @@ func _build(victory: bool, can_retry: bool, game_node: Node, reason := "", in_ca
 	if in_campaign:
 		leave_text = CONTINUE_TEXT if victory else ABANDON_TEXT
 	_add_button(row, leave_text, func(): chosen.emit(Choice.MISSION_SELECT))
-	_add_button(row, "Stay (inspect)", func(): chosen.emit(Choice.STAY), Color(0.75, 0.75, 0.8))
+	# Not on a run's victory: the run moves on only through Continue, and nothing after Stay offers it.
+	if not (in_campaign and victory):
+		_add_button(row, "Stay (inspect)", func(): chosen.emit(Choice.STAY), Color(0.75, 0.75, 0.8))
 
-	# Below the verdict, and it cannot back out: the three buttons above are the only ways off this
+	# Below the verdict, and it cannot back out: the buttons above are the only ways off this
 	# card, and a note left unsubmitted when one is pressed is simply dropped. No focus grab either --
 	# the form is optional, and a focused note box would swallow the player's first keypress.
 	content.add_child(HSeparator.new())

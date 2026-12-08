@@ -248,3 +248,40 @@ func test_a_save_is_refused_during_a_run() -> void:
 	if not await _start_run():
 		return
 	assert_bool(sm.save_to_slot(0)).override_failure_message("a slot was written in the middle of a run").is_false()
+
+
+# Stay would close a run's victory banner with nothing after it that offers Continue, stranding the run.
+# A defeat keeps it: Abandon campaign is what leaves there.
+func test_a_runs_victory_banner_offers_no_stay() -> void:
+	if not await _start_run():
+		return
+	mc.mission.outcome = MissionRules.Outcome.VICTORY
+	mc._end_mission()   # the real ending, which awaits the banner's choice
+	for i in 3:
+		await await_idle_frame()
+	var banner: MissionEndBanner = null
+	for child: Node in game.card_layer.get_children():
+		if child is MissionEndBanner:
+			banner = child
+	assert_object(banner).override_failure_message("a run's victory drew no banner").is_not_null()
+	var labels := _button_labels(banner)
+	assert_array(labels).override_failure_message("buttons: %s" % [labels]).contains([MissionEndBanner.CONTINUE_TEXT])
+	assert_bool(labels.any(func(text: String) -> bool: return text.begins_with("Stay"))) \
+		.override_failure_message("a run's victory banner offered Stay: %s" % [labels]).is_false()
+
+	var defeat := MissionEndBanner.new()
+	game.card_layer.add_child(defeat)
+	defeat._build(false, true, game, "", true)
+	var defeat_labels := _button_labels(defeat)
+	assert_bool(defeat_labels.any(func(text: String) -> bool: return text.begins_with("Stay"))) \
+		.override_failure_message("a run's defeat banner lost Stay: %s" % [defeat_labels]).is_true()
+	defeat.queue_free()
+	banner.chosen.emit(MissionEndBanner.Choice.STAY)   # releases _end_mission's await
+	await await_idle_frame()
+
+
+func _button_labels(node: Node) -> Array[String]:
+	var labels: Array[String] = []
+	for child: Node in node.find_children("*", "Button", true, false):
+		labels.append((child as Button).text)
+	return labels

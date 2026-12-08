@@ -27,6 +27,8 @@ static func scenario_path(scenario_name: String) -> String:
 # anything under Scenarios/ is picked up by Mission Select's scan and #9's integrity suite.
 const SLOT_COUNT := 3
 const DEFAULT_SAVE_DIR := "user://saves/"
+# Why save_to_slot refuses during a campaign run (#1724); the pause menu greys its row with it.
+const SAVE_REFUSED_CAMPAIGN := "A campaign can't be saved yet."
 # Injectable for TESTS ONLY -- suites redirect it so falsification runs never touch real slots.
 static var save_dir := DEFAULT_SAVE_DIR
 
@@ -45,8 +47,6 @@ static func any_save_exists() -> bool:
 
 # The inverse: a saved path's dropdown-relative name ("missions/Prolog"). One spelling for the
 # trim -- the Scenario tab's list, its Loaded label, and its auto-aim all read this.
-const SAVE_REFUSED_CAMPAIGN := "A campaign can't be saved yet."
-
 static func display_name(path: String) -> String:
 	return path.trim_prefix(SCENARIO_DIR).trim_suffix(".tres")
 
