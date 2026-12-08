@@ -35,7 +35,6 @@
 [ext_resource type="Resource" uid="uid://d34p7eo3eg3pa" path="res://Resources/Armor/BulwarkPlate.tres" id="33_cfq6d"]
 [ext_resource type="Resource" path="res://Resources/Armor/RivetedMail.tres" id="34_t5w1n"]
 [ext_resource type="Resource" path="res://Resources/Armor/BallastHarness.tres" id="35_2netf"]
-[ext_resource type="Resource" uid="uid://dnaegm286jmsk" path="res://Resources/RuneVariants/woosh.tres" id="36_3jrsh"]
 [ext_resource type="Resource" path="res://Resources/Vials/FireVial.tres" id="37_08yif"]
 [ext_resource type="Resource" path="res://Resources/Vials/WaterVial.tres" id="38_tyau0"]
 [ext_resource type="Resource" path="res://Resources/Vials/EarthVial.tres" id="39_a5w56"]
@@ -113,5 +112,5 @@ state_saved = false
 [resource]
 script = ExtResource("18_5w7p4")
 entries = Array[ExtResource("2_4f1ee")]([SubResource("Resource_0fyjw"), SubResource("Resource_4f1ee"), SubResource("Resource_mkq2r"), SubResource("Resource_sb5al"), SubResource("Resource_ejc0o"), SubResource("Resource_b5n5x"), SubResource("Resource_lguiq"), SubResource("Resource_mtskq"), SubResource("Resource_6hvhk"), SubResource("Resource_pbcbp"), SubResource("Resource_of63e"), SubResource("Resource_gab1u"), SubResource("Resource_jkpnf")])
-stash = Array[ExtResource("3_mkq2r")]([ExtResource("19_inbok"), ExtResource("20_wmr43"), ExtResource("21_xx5ck"), ExtResource("22_n88xx"), ExtResource("23_76q04"), ExtResource("24_7tgew"), ExtResource("25_8dxlg"), ExtResource("26_56gkx"), ExtResource("27_sav6j"), ExtResource("28_66k1j"), ExtResource("29_y1610"), ExtResource("30_4ur3m"), ExtResource("31_p6okl"), ExtResource("32_m5jyv"), ExtResource("33_cfq6d"), ExtResource("34_t5w1n"), ExtResource("35_2netf"), ExtResource("25_8dxlg"), ExtResource("26_56gkx"), ExtResource("27_sav6j"), ExtResource("36_3jrsh"), ExtResource("37_08yif"), ExtResource("38_tyau0"), ExtResource("39_a5w56"), ExtResource("40_wuk83"), ExtResource("41_q4lu7"), ExtResource("42_6a2x0"), ExtResource("43_yy65y"), ExtResource("44_lktu8")])
+stash = Array[ExtResource("3_mkq2r")]([ExtResource("19_inbok"), ExtResource("20_wmr43"), ExtResource("21_xx5ck"), ExtResource("22_n88xx"), ExtResource("23_76q04"), ExtResource("24_7tgew"), ExtResource("25_8dxlg"), ExtResource("26_56gkx"), ExtResource("27_sav6j"), ExtResource("28_66k1j"), ExtResource("29_y1610"), ExtResource("30_4ur3m"), ExtResource("31_p6okl"), ExtResource("32_m5jyv"), ExtResource("33_cfq6d"), ExtResource("34_t5w1n"), ExtResource("35_2netf"), ExtResource("25_8dxlg"), ExtResource("26_56gkx"), ExtResource("27_sav6j"), ExtResource("28_66k1j"), ExtResource("37_08yif"), ExtResource("38_tyau0"), ExtResource("39_a5w56"), ExtResource("40_wuk83"), ExtResource("41_q4lu7"), ExtResource("42_6a2x0"), ExtResource("43_yy65y"), ExtResource("44_lktu8")])
 offers_every_job = false

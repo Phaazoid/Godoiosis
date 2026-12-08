@@ -148,7 +148,7 @@ is_leader = true
 script = ExtResource("14_gkkfx")
 inscriptions = Array[ExtResource("11_r05ue")]([ExtResource("21_a5n8y")])
 temper = 6
-display_name = "woosh"
+display_name = "Wind Rune"
 weight = 1
 
 [sub_resource type="Resource" id="Resource_xhlih"]
@@ -221,7 +221,7 @@ is_leader = true
 script = ExtResource("14_gkkfx")
 inscriptions = Array[ExtResource("11_r05ue")]([ExtResource("21_a5n8y")])
 temper = 6
-display_name = "woosh"
+display_name = "Wind Rune"
 weight = 1
 
 [sub_resource type="Resource" id="Resource_mayhp"]
@@ -416,7 +416,7 @@ weapon_battle_states = Dictionary[int, Dictionary]({
 script = ExtResource("14_gkkfx")
 inscriptions = Array[ExtResource("11_r05ue")]([ExtResource("21_a5n8y")])
 temper = 6
-display_name = "woosh"
+display_name = "Wind Rune"
 weight = 1
 
 [sub_resource type="Resource" id="Resource_xgaef"]

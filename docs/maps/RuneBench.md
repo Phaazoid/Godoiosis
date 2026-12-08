@@ -5,13 +5,15 @@
 [#1718](https://github.com/Phaazoid/Godoiosis/issues/1718). A bench, not a mission: no encounters, no
 roster, no objectives. File: `Scenarios/fixtures/RuneBench.tres`.
 
+**Since 2026-12-07 (later the same day), `woosh.tres` is retired**: it was a third copy of Gust. Noemie's copy is now named Wind Rune, so the bench holds 19 rune files' carvings. The tables below were measured with it named `woosh`; nothing it does changed.
+
 ## What it is for
 
 Two halves on one board (the dev's ruling, 2026-12-07):
 
 - **Your side:** the casts no other board had. The **Salve Rune**, the **Stone Shards Rune**, and a
   unit with the **Water Walker** job.
-- **The enemy side:** the AI holding **every rune file** in `Resources/RuneVariants/`, all 20, to see
+- **The enemy side:** the AI holding **every rune file** in `Resources/RuneVariants/`, all 20 when built (19 since `woosh` was retired), to see
   which carvings the AI actually casts. **Tank** and **Scout** ride on two enemies.
 
 The question the plan expected to answer: do carvings that deal no damage ever win the AI's scoring?
@@ -108,15 +110,16 @@ a target without moving.
 | | | Celest (16,3) | Fire Wall Rune | Fire Wall |
 | | | Celest (17,3) | Quickening Rune (shown as "Conflagration Rune") | Conflagration |
 | South-east | **Rushdown** | Isaac (18,11) (leader) | Wind Rune | Gust |
-| | | Noemie (19,11) | `woosh` | Gust |
+| | | Noemie (19,11) | Wind Rune (a second copy; was `woosh`) | Gust |
 | | | Celest (18,12) | Stillness Rune | Stillness |
 
 Two enemies start hurt so the healers have something to do from round 1.
 
-**Two rune files look like placeholders,** reported rather than dropped:
+**Two rune files looked like placeholders,** reported rather than dropped:
 
 - **`woosh.tres`** is a third copy of Gust. It has the same carving, temper and weight as the Wind
-  Rune and the Air Rune, and a lower-case name. It is on the board and was cast.
+  Rune and the Air Rune, and a lower-case name. It is on the board and was cast. **Retired 2026-12-07:**
+  the file is deleted, and every copy and roster entry is now the Wind Rune.
 - **`Quickening Rune.tres`** is named "Conflagration Rune" in game. It works.
 
 ## Differences from the plan
@@ -180,11 +183,11 @@ Then the turn's orders (`squad_action_queued`) and their hits.
 | Fire Wall Rune (Celest) | Fire Wall ×5 | R1: no reach | 2 to 4; a line of burning tiles |
 | Quickening Rune (Celest) | Conflagration ×5 | R1: no reach | 0 damage; marks 5 to 8 units, both sides |
 | Wind Rune (Isaac) | Gust ×5 | R1: no reach | 0 damage; shoves |
-| woosh (Noemie) | Gust ×5 | R1: no reach | 0 damage; shoves |
+| woosh, now a Wind Rune copy (Noemie) | Gust ×5 | R1: no reach | 0 damage; shoves |
 | Stillness Rune (Celest) | Stillness ×5 | R1: no reach | 0 damage; marks 1 to 7 units, both sides |
 
 **Never cast:**
-- **No rune.** All 20 were cast at least twice.
+- **No rune.** All 20 were cast at least twice (19 files since `woosh` was retired).
 - **One carving: Zap Cannon** (Lightning Tome). It was fireable, with your units in reach, on every
   turn Isaac lived. The AI chose Greater Fireball, the same rune's other carving, every time. That is
   "fireable but outscored", by its own rune-mate.

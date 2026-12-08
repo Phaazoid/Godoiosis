@@ -127,7 +127,7 @@
   the trench mouth meets them one at a time. A Spring or a Freeze up the file hits two or three.
 - Company: Aldin, Aster, Bram, Celest (Rock Throw: any rock or cut-stone tile is a source), Dorian,
   Isaac, Noemie, Rebecca, Ross. Stash: Bulwark Plate, Riveted Mail, Ballast Harness, Fire and
-  Electric runes, a diamond, "woosh" (Gust), the Gun (equip it: Super Gun, 13 at 1 to 10 tiles,
+  Electric runes, a diamond, a Wind Rune (Gust), the Gun (equip it: Super Gun, 13 at 1 to 10 tiles,
   needs a clear line), seven vials, Asbestos Shroud. `wear` puts armour on; `reload` loads a spear.
 - Extract waits for the downed too: they must be rescued and walked out. A unit with a leg off
   moves two tiles a round.
