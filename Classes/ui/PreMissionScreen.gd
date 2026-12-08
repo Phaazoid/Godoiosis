@@ -86,6 +86,7 @@ var _last_refusal := ""
 var _hover_note := ""
 var _weather_value: Label
 var _weather_row: HBoxContainer   # carries the draw's tooltip (#1509)
+var _weather_symbol: HBoxContainer   # holds the weather's WeatherSymbol (#1690)
 var _weather_does: VBoxContainer   # what the weather does to units and the ground (#1660), rebuilt per weather
 var _wind_value: Label
 var _wind_does: VBoxContainer   # what the wind does to gas and a shove (#1660), rebuilt per wind
@@ -256,6 +257,10 @@ func _build_conditions() -> Control:
 	var weather := _condition_row("Weather")
 	_weather_value = weather[1]
 	_weather_row = weather[0]
+	_weather_symbol = HBoxContainer.new()
+	_weather_symbol.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_weather_row.add_child(_weather_symbol)
+	_weather_row.move_child(_weather_symbol, _weather_value.get_index())
 	column.add_child(weather[0])
 
 	_weather_does = VBoxContainer.new()
@@ -548,6 +553,12 @@ func _refresh_conditions() -> void:
 	var weather: Weather.Kind = sm.current_weather
 	var reading := sm.air_reading()
 	_weather_value.text = Weather.display_name(weather)
+	for old: Node in _weather_symbol.get_children():
+		_weather_symbol.remove_child(old)
+		old.queue_free()
+	var symbol := WeatherSymbol.make(weather)
+	symbol.mouse_filter = Control.MOUSE_FILTER_IGNORE   # the row's own tooltip names the draw
+	_weather_symbol.add_child(symbol)
 	# A board that draws its weather (#1509) says so, and from what: the draw is shown before the commit,
 	# so the player can read it as the circumstance it is. The row's labels let the hover through to it.
 	var odds := sm.current_weather_odds

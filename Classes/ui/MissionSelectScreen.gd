@@ -48,16 +48,12 @@ const GALLERY_TILE_HEIGHT := 176
 const GALLERY_MENU_WIDTH := 200
 const GALLERY_MARGIN := 24
 const TILE_PATH_META := &"board_path"
-const WEATHER_FAMILY_COLORS := {
-	"CLEAR": Color(0.95, 0.85, 0.4), "RAIN": Color(0.35, 0.55, 0.95), "THUNDER": Color(0.55, 0.45, 0.95),
-	"SNOW": Color(0.75, 0.88, 1.0), "BLIZZARD": Color(0.75, 0.88, 1.0), "FOG": Color(0.6, 0.65, 0.7),
-	"MIST": Color(0.6, 0.65, 0.7), "AURORA": Color(0.4, 0.9, 0.7), "AETHERIC": Color(0.4, 0.9, 0.7),
-	"DUST": Color(0.8, 0.65, 0.4), "SAND": Color(0.8, 0.65, 0.4), "ASH": Color(0.75, 0.45, 0.35),
-}
+const FOE_ICON := preload("res://Art/Icons/BoardIcons/FoeIcon.png")
+const FACT_INK := Color(0.72, 0.72, 0.8)
 
 var _game: Node = null
 var _gallery_paths: Array[String] = []
-var _tiles: Dictionary = {}   # board path -> its tile's {picture, wait, facts, chips}
+var _tiles: Dictionary = {}   # board path -> its tile's {picture, wait, facts, weathers}
 
 func _init() -> void:
 	claims_modal_lock = false
@@ -295,7 +291,7 @@ func _add_tile_grid(parent: Container, heading: String) -> GridContainer:
 	return grid
 
 
-# One board: a button whose face is the picture, the name, the facts line and the weather chips.
+# One board: a button whose face is the picture, the name, the facts row and the weather symbols.
 # Returns the board file's cache key.
 func _add_tile(grid: Container, path: String, tint: Color) -> String:
 	var button := _add_button(grid, "", func(): mission_chosen.emit(path), tint)
@@ -333,18 +329,12 @@ func _add_tile(grid: Container, path: String, tint: Color) -> String:
 	label.add_theme_font_size_override("font_size", 14)
 	label.clip_text = true
 	face.add_child(label)
-	var facts := Label.new()
-	facts.add_theme_font_size_override("font_size", 11)
-	facts.modulate = Color(0.72, 0.72, 0.8)
-	facts.clip_text = true
+	var facts := _tile_row(8)
 	face.add_child(facts)
-	var chips := HBoxContainer.new()
-	chips.custom_minimum_size.y = 18
-	chips.add_theme_constant_override("separation", 4)
-	chips.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	face.add_child(chips)
+	var weathers := _tile_row(6)
+	face.add_child(weathers)
 
-	_tiles[path] = {"picture": picture, "wait": wait, "facts": facts, "chips": chips}
+	_tiles[path] = {"picture": picture, "wait": wait, "facts": facts, "weathers": weathers}
 	var key := BoardShots.key_of(path)
 	_show_tile(path, BoardShots.entry(key))
 	return key
@@ -353,40 +343,68 @@ func _add_tile(grid: Container, path: String, tint: Color) -> String:
 # Fills a tile from its cache entry; an empty entry is the placeholder.
 func _show_tile(path: String, shot: Dictionary) -> void:
 	var tile: Dictionary = _tiles[path]
-	var chips: HBoxContainer = tile["chips"]
-	for chip: Node in chips.get_children():
-		chips.remove_child(chip)
-		chip.queue_free()
+	var facts: HBoxContainer = tile["facts"]
+	var weathers: HBoxContainer = tile["weathers"]
+	for row: HBoxContainer in [facts, weathers]:
+		for child: Node in row.get_children():
+			row.remove_child(child)
+			child.queue_free()
 	(tile["picture"] as TextureRect).texture = shot.get("texture")
-	(tile["facts"] as Label).text = shot.get("facts", "")
 	(tile["wait"] as Label).text = "" if not shot.is_empty() else (
 			"shooting…" if BoardShots.can_shoot() else "no picture")
-	for kind: Weather.Kind in shot.get("weathers", []):
-		chips.add_child(_weather_chip(kind))
+	if shot.is_empty():
+		return
+	var size: Vector2i = shot["size"]
+	facts.add_child(_fact(null, "%dx%d" % [size.x, size.y], "Board size"))
+	for objective: MissionRules.Objective in shot["objectives"]:
+		facts.add_child(_fact(_objective_icon(objective), "",
+				String(MissionRules.Objective.keys()[objective]).capitalize()))
+	var foes: int = shot["foes"]
+	facts.add_child(_fact(FOE_ICON, str(foes), "%d foes" % foes))
+	var deploy: int = shot["deploy"]
+	if deploy != BoardShots.NO_DEPLOY:
+		facts.add_child(_fact(ZoneMarks.EMBLEMS[ZoneManager.Kind.DEPLOYMENT], str(deploy), "Deploy %d" % deploy))
+	for kind: Weather.Kind in shot["weathers"]:
+		weathers.add_child(WeatherSymbol.make(kind))
 
 
-func _weather_chip(kind: Weather.Kind) -> Control:
-	var key := Weather.name_of(kind)
-	var color := Color(0.8, 0.8, 0.8)
-	for family: String in WEATHER_FAMILY_COLORS:
-		if key.contains(family):
-			color = WEATHER_FAMILY_COLORS[family]
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(color, 0.22)
-	style.border_color = Color(color, 0.8)
-	style.set_border_width_all(1)
-	style.set_corner_radius_all(3)
-	style.content_margin_left = 4
-	style.content_margin_right = 4
-	var chip := PanelContainer.new()
-	chip.add_theme_stylebox_override("panel", style)
-	chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var label := Label.new()
-	label.text = Weather.display_name(kind)
-	label.add_theme_font_size_override("font_size", 10)
-	label.add_theme_color_override("font_color", color.lightened(0.4))
-	chip.add_child(label)
-	return chip
+func _tile_row(separation: int) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.custom_minimum_size.y = 18
+	row.add_theme_constant_override("separation", separation)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return row
+
+
+# A board's objective as the board draws its zone; Rout has no zone, so it wears the attack's icon.
+static func _objective_icon(objective: MissionRules.Objective) -> Texture2D:
+	var zone := MissionRules.zone_kind_of_objective(objective)
+	return AttackAction.ATTACK_ICON if zone == MissionRules.NO_ZONE else ZoneMarks.EMBLEMS[zone]
+
+
+# One fact: an icon and a number, or text alone. PASS lets its tooltip show and the tile take the click.
+func _fact(icon: Texture2D, text: String, tip: String) -> HBoxContainer:
+	var fact := HBoxContainer.new()
+	fact.add_theme_constant_override("separation", 2)
+	fact.tooltip_text = tip
+	fact.mouse_filter = Control.MOUSE_FILTER_PASS
+	if icon != null:
+		var rect := TextureRect.new()
+		rect.texture = icon
+		rect.custom_minimum_size = Vector2(16, 16)
+		rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		fact.add_child(rect)
+	if text != "":
+		var label := Label.new()
+		label.text = text
+		label.add_theme_font_size_override("font_size", 11)
+		label.modulate = FACT_INK
+		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		fact.add_child(label)
+	return fact
 
 
 func _fill_gallery() -> void:
