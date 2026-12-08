@@ -1,0 +1,125 @@
+extends RefCounted
+class_name CampaignRun
+
+# A campaign in progress (#1724): which mission is next, who carries, who fell. Held by
+# MissionController and null outside a run. MEMORY ONLY: quitting ends the run (saving it is #186).
+#
+# WRITTEN ONLY AT A VICTORY (close_mission). A defeat, a Retry or a restart touches nothing, so a retry
+# replays the mission from the run's start-of-mission state.
+#
+# A character is keyed by its character FILE (Unit.unit_data_source). A unit with no file never merges
+# with a roster entry; it is carried under a key of its own and still offered.
+
+var campaign: Campaign
+var index := 0
+# key -> the unit's snapshot entry, battle half already forgotten. Insertion order is offer order.
+var carried: Dictionary[String, ScenarioUnitEntry] = {}
+var fallen: Array[String] = []
+# What the last close_mission saw, one row per roster unit, for the between-missions card.
+var report: Array[Dictionary] = []
+
+# The roster as the battle began: one row per unit, with what it held then.
+var _began: Array[Dictionary] = []
+
+
+func _init(chain: Campaign) -> void:
+	campaign = chain
+
+
+func mission_path() -> String:
+	return campaign.missions[index] if index < campaign.missions.size() else ""
+
+
+func is_complete() -> bool:
+	return index >= campaign.missions.size()
+
+
+static func key_of(unit: Unit) -> String:
+	return unit.unit_data_source.resource_path if unit.unit_data_source != null else ""
+
+
+# The mission's authored entries, as this run offers them: a carried character stands where its roster
+# entry stands, the fallen are dropped, and carried characters the roster does not name are offered too.
+func entries_for(authored: Array[ScenarioUnitEntry]) -> Array[ScenarioUnitEntry]:
+	var out: Array[ScenarioUnitEntry] = []
+	var used: Dictionary[String, bool] = {}
+	for entry: ScenarioUnitEntry in authored:
+		var key := _entry_key(entry)
+		if key != "" and fallen.has(key):
+			continue
+		if key != "" and carried.has(key) and not used.has(key):
+			out.append(carried[key].placed_as(entry))
+			used[key] = true
+		else:
+			out.append(entry)
+	for key: String in carried:
+		if not used.has(key):
+			out.append(carried[key].duplicate() as ScenarioUnitEntry)
+	return out
+
+
+# The baseline the card compares against, taken as the battle begins (MissionController._battle_begins).
+func note_battle_begins(units: Array[Unit]) -> void:
+	_began.clear()
+	for unit: Unit in units:
+		if not is_instance_valid(unit):
+			continue
+		var held: Array[Item] = []
+		for item: Item in unit.inventory:
+			if item != null:
+				held.append(item)
+		_began.append({"unit": unit, "instance": unit.unit_instance, "key": key_of(unit),
+			"name": unit.get_unit_name(), "sprite": unit.unit_data.map_sprite, "held": held})
+
+
+# The boundary, at a victory: the killed fall, everyone else is captured and forgets the battle.
+#
+# carried is REBUILT from the units that fought, since every carried character is offered and drawn;
+# a mission that drew no roster leaves it as it was.
+func close_mission() -> void:
+	report.clear()
+	var next: Dictionary[String, ScenarioUnitEntry] = {}
+	var serial := 0
+	for row: Dictionary in _began:
+		var key: String = row["key"]
+		if key == "":
+			key = "%s#%d#%d" % [row["name"], index, serial]   # no character file: a key of its own
+			serial += 1
+		var instance: UnitInstance = row["instance"]
+		var unit: Unit = row["unit"] if is_instance_valid(row["unit"]) else null
+		var line := {"name": row["name"], "sprite": row["sprite"], "unit": unit, "fallen": false,
+			"downed": false, "gained": [] as Array[Item], "lost": [] as Array[Item]}
+		if instance.permadead:
+			if not fallen.has(key):
+				fallen.append(key)
+			line["fallen"] = true
+		elif unit != null:
+			var entry := ScenarioUnitEntry.new()
+			entry.unit_data = unit.unit_data_source if unit.unit_data_source != null \
+					else unit.unit_data.duplicate(true)
+			entry.capture_unit_state(unit)
+			line["downed"] = entry.lifecycle_state != Unit.LifecycleState.ACTIVE
+			entry.forget_battle()
+			next[key] = entry
+			var now: Array[Item] = []
+			for item: Item in unit.inventory:
+				if item != null:
+					now.append(item)
+			var held: Array[Item] = row["held"]
+			line["gained"] = now.filter(func(i: Item) -> bool: return not held.has(i))
+			line["lost"] = held.filter(func(i: Item) -> bool: return not now.has(i))
+		elif carried.has(key):
+			push_warning("Campaign: %s left the board without dying; carried as before" % row["name"])
+			next[key] = carried[key]
+		report.append(line)
+	if not _began.is_empty():
+		carried = next
+	_began.clear()
+	index += 1
+
+
+static func _entry_key(entry: ScenarioUnitEntry) -> String:
+	if entry == null or entry.unit_data == null:
+		return ""
+	var path := entry.unit_data.resource_path
+	return "" if path.contains("::") else path

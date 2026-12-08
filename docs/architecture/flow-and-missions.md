@@ -52,6 +52,18 @@ Moved verbatim out of [`CLAUDE.md`](../../CLAUDE.md) on 2026-10-20, when that fi
 
 **The filter is at the menu's call site, NEVER inside `get_missions()`** — CI sweeps that list to lint every shipped mission, and filtering at the source would stop linting exactly the boards nobody ticked.
 
+## Campaigns: the mission boundary
+
+**A campaign run carries the roster across a VICTORY's boundary ([#1724](https://github.com/Phaazoid/Godoiosis/issues/1724), 2026-12-08).** The design and the rulings → [missions.md](../design/missions.md) → *Campaigns: the mission boundary*. How it is wired, and why:
+
+- **Where the run lives.** `MissionController.run`, a `CampaignRun`, null outside a run. `begin_campaign(name)` resolves the file and `start_run(campaign)` starts it (a suite hands `start_run` a `Campaign` built in memory). `_open_mission_select` sets it to null first, so every way back to the title ends the run in one place; `resume_from_slot` nulls it too, because a slot holds a board and never a run.
+- **The baseline is taken at `_battle_begins`**, the moment each fresh start's units stand where the battle begins: `CampaignRun.note_battle_begins(_phase.units)` holds each roster unit's `Unit`, its `UnitInstance` and what it carried. The instance is held because a killed unit's node is freed before the boundary runs, and `permadead` lives on the instance.
+- **The boundary is `CampaignRun.close_mission`, reached only from the victory banner's Continue** (`continue_campaign`). It REBUILDS `carried` from the units that fought, since every carried character is offered and drawn; a mission that drew no roster leaves it as it was. A defeat or a Retry never reaches it, which is the whole of "a retry replays the run's start-of-mission state": there is nothing to undo.
+- **`forget_battle` resets by REFLECTION over `ScenarioUnitEntry.BATTLE_FIELDS`**, each field back to a fresh entry's default, so the list is the one statement of what a boundary drops. Every `@export` field sits in exactly one of `PLACEMENT_FIELDS`, `BATTLE_FIELDS` and `CARRIED_FIELDS`; `tests/law/test_forget_battle.gd` refuses one in none (falsified once by skipping `wounded`: red, "a carried unit arrived Wounded"). `placed_as` copies the PLACEMENT list the same way, which is what keeps a roster VIP forced when its carried snapshot replaces the entry.
+- **`current_hp` -1 is FULL in `apply_unit_state`**, set after the gear lands so the gear's max counts. Before #1724, -1 kept whatever the spawn's `initialize` left, which was the max before gear; only pre-#83 saves ever wrote -1.
+- **The roster seam is one parameter**, `PreMissionPhase.draw(roster, staged, run)`, applied to `offered_entries()` before the reserve draw; the headless Play API passes none.
+- **The card reads `CampaignRun.report`**, built at the boundary while the cleared board still stands, so a carried unit's row can draw its aura ring off the live `Unit`; a fallen unit's row draws its bare sprite. The card is freed before `begin_mission` clears that board.
+
 ## The mission start's weather draw
 
 **A fresh start may DRAW the weather ([#1509](https://github.com/Phaazoid/Godoiosis/issues/1509), 2026-10-27).** `MissionController._draw_weather` sits beside `deploy_roster` at the same two doors, `begin_mission` and `restart_mission`, after the load and before the phase opens, so the pre-mission screen shows the draw and telemetry's `board.tres` (written in `_begin_turn`) records it. Every other arrival restores: `resume_from_slot`, `ReplayDriver.seed`, F2 and the dev header's Load all cross `apply_scenario` and replay the weather the file holds. `restart_mission` reads the weather BEFORE its reload, as it reads `_deploying`, and keeps it. The model and the headless twin → [presentation.md](presentation.md) → *Weather*. **The drawn sky's opening strike lands straight after the draw** (`MissionController._opening_strike`, [#1701](https://github.com/Phaazoid/Godoiosis/issues/1701)): a weather at `ground_from` 0 has already struck the ground, so the deployment phase and the start-of-battle soak below see the ice.
@@ -60,4 +72,4 @@ Moved verbatim out of [`CLAUDE.md`](../../CLAUDE.md) on 2026-10-20, when that fi
 
 ## The flow/ folder
 
-`flow/` — `TurnManager`, `ScenarioManager` + `ScenarioData`/`ScenarioUnitEntry`; `MissionRules` (the pure win/lose predicate) + `MissionState` (the latches and the rules over them, one per mission, owned by both hosts since #46) + `MissionController` (what the game does about an ending).
+`flow/` — `TurnManager`, `ScenarioManager` + `ScenarioData`/`ScenarioUnitEntry`; `MissionRules` (the pure win/lose predicate) + `MissionState` (the latches and the rules over them, one per mission, owned by both hosts since #46) + `MissionController` (what the game does about an ending); `Campaign` + `CampaignRun` (a chain of missions and the run through it, #1724).

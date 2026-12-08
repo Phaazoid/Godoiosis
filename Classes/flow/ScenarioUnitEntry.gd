@@ -66,8 +66,8 @@ class_name ScenarioUnitEntry
 # (not @export'd on Unit/WeaponInstance, so a mission boundary still resets for free). ---
 @export var weapon_battle_states: Dictionary[int, Dictionary] = {}   # inventory index -> that weapon's own keys
 @export var element_states: Array[Elemental.State] = []
-# The burned vial this unit is attuned to (#697), or null. Battle-scoped like the rest of this
-# block: a mission boundary clears it for free because Unit does not @export it.
+# The burned vial this unit is attuned to (#697), or null. In this block, but a campaign's mission
+# boundary CARRIES it (#1724 ruling: a vial is a scarce item), so it is a CARRIED_FIELD.
 @export var attunement: VialData = null
 @export var stat_effects: Array[StatEffect] = []
 @export var lifecycle_state: Unit.LifecycleState = Unit.LifecycleState.ACTIVE   # DEAD never saves: a corpse is absent, not stored
@@ -133,6 +133,38 @@ func apply_placement(unit: Unit) -> void:
 	unit.squad.archetype = squad_archetype
 	unit.squad.zone_name = squad_zone
 	unit.squad.home_cell = squad_home_cell if squad_home_saved else cell
+
+# Every @export field, sorted by what a campaign's mission boundary does with it (#1724).
+# tests/law/test_forget_battle.gd refuses a field missing from all three, so a new one is classified.
+# PLACEMENT: the board's, never the unit's. A carried unit takes them from the roster entry it replaces.
+const PLACEMENT_FIELDS: Array[StringName] = [&"cell", &"squad_id", &"is_leader", &"squad_name",
+	&"squad_archetype", &"squad_zone", &"squad_home_saved", &"squad_home_cell", &"must_survive",
+	&"ai_profile"]
+# BATTLE: what a boundary drops. A field's own default is the reset value (current_hp -1 = full).
+const BATTLE_FIELDS: Array[StringName] = [&"current_hp", &"weapon_battle_states", &"element_states",
+	&"stat_effects", &"lifecycle_state", &"downed_turns_remaining", &"wounded", &"in_crisis",
+	&"crisis_surge_pending", &"squad_has_acted", &"guard_ward_index", &"guard_spent", &"guard_sequence",
+	&"watch_anchor", &"watch_aim", &"watch_cells", &"watch_path_lengths", &"watch_effect_cells",
+	&"watch_attack_index", &"watch_spent", &"watch_cancelled", &"watch_empowered",
+	&"watch_leans_on_vial", &"watch_sequence"]
+# CARRIED: the unit's own, kept across the boundary. attunement carries by ruling (#1724: a vial is scarce).
+const CARRIED_FIELDS: Array[StringName] = [&"unit_data", &"state_saved", &"jobs", &"stats",
+	&"inventory", &"equipped_index", &"worn_armor_index", &"weapon_proficiency", &"aura", &"affinity",
+	&"is_alkahest_affine", &"affinity_saved", &"limb_states", &"limb_prosthetic_stats",
+	&"limb_prosthetic_items", &"attunement"]
+
+# What a mission boundary drops (#1724): the ONE statement of it. Every BATTLE field back to its default.
+func forget_battle() -> void:
+	var fresh := ScenarioUnitEntry.new()
+	for field: StringName in BATTLE_FIELDS:
+		set(field, fresh.get(field))
+
+# A copy of this entry standing where `authored` stands: its PLACEMENT fields, this entry's unit (#1724).
+func placed_as(authored: ScenarioUnitEntry) -> ScenarioUnitEntry:
+	var entry := duplicate() as ScenarioUnitEntry
+	for field: StringName in PLACEMENT_FIELDS:
+		entry.set(field, authored.get(field))
+	return entry
 
 # Does this entry spawn as a BODY, RulesService.can_spawn_at's is_body (#116)? A saved DOWNED or DROWNING unit may
 # lie on ground nothing may STAND on -- deep water -- and without this a load would silently drop it.
@@ -352,3 +384,5 @@ func apply_unit_state(unit: Unit) -> void:
 		# gear-less max — so every save/load of an armoured unit quietly shed the band's worth of
 		# HP. A data-losing round trip, not just a bad readout.
 		unit.set_current_hp(maxi(1, current_hp))   # floor 1: never fire died() out of a load
+	else:
+		unit.set_current_hp(unit.get_max_hp())   # unsaved = full, against the max the gear above sets (#1724)

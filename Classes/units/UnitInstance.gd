@@ -225,10 +225,9 @@ func is_dead() -> bool:
 # Permadeath. A unit that really dies in a mission never fields again, and that fact has to
 # outlive the battle -- so it sits here on the persistent instance, not on the transient Unit.
 #
-# NOT WIRED YET, on purpose: there are no missions or persistent rosters, so nothing sets or
-# reads it. When the campaign layer lands, `Unit.die()` is the setter (it already funnels every
-# death path, including the dev kill button) and roster assembly is the reader. Enemies will set
-# it too and simply never be asked.
+# WIRED by #1724: `Unit.die()` is the setter (it funnels every death path, the dev kill button
+# included) and CampaignRun is the reader, at a victory's boundary. Enemies set it too and are
+# never asked.
 #
 # Named for the game term because it is the THIRD distinct "dead" on this seam and the other two
 # are both battle-scoped: `is_dead()` above is `current_hp <= 0`, and `Unit.is_dead()` is

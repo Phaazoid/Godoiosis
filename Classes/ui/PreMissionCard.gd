@@ -469,7 +469,14 @@ func refresh() -> void:
 
 func _refresh_limbs() -> void:
 	_clear(_limbs_row)
-	var inst: UnitInstance = unit.unit_instance
+	for chip: Label in limb_chips(unit.unit_instance):
+		_limbs_row.add_child(chip)
+
+
+# The limb chips, one per limb that is not natural, or "whole". Static: the between-missions card
+# draws the same row (#1724).
+static func limb_chips(inst: UnitInstance) -> Array[Label]:
+	var chips: Array[Label] = []
 	var hurt := false
 	for slot: UnitInstance.LimbSlot in UnitInstance.LIMB_SHORT:
 		var fitting: UnitInstance.LimbFitting = inst.limbs.get(slot)
@@ -479,14 +486,15 @@ func _refresh_limbs() -> void:
 		var maimed := fitting.state == UnitInstance.LimbState.EMPTY
 		# The prosthetic blue is adapted rather than authored twice: pale enough to GLOW on slate is
 		# pale enough to vanish on paper, and only its weight may move (#814).
-		_limbs_row.add_child(_chip(UnitInstance.LIMB_SHORT[slot],
+		chips.append(_chip(UnitInstance.LIMB_SHORT[slot],
 			QueueStyle.ink(QueueStyle.Role.ROW_REFUSED_BORDER) if maimed
 				else QueueStyle.adapted_ink(Color(0.62, 0.82, 1.0)),
 			"%s: %s" % [UnitInstance.LIMB_FULL[slot], "maimed" if maimed else "prosthetic"]))
 	# A whole body is worth saying out loud -- an empty row reads as a card that failed to draw.
 	if not hurt:
-		_limbs_row.add_child(_chip("whole", QueueStyle.ink(QueueStyle.Role.HEADER_TEXT),
+		chips.append(_chip("whole", QueueStyle.ink(QueueStyle.Role.HEADER_TEXT),
 			"Every limb natural"))
+	return chips
 
 
 # MOVES THE SELECTION, BUILDS NOTHING. See _build_job_picker.
@@ -753,7 +761,7 @@ func _rest_ink(label: Label) -> void:
 # The MEASURING is UiText.fit_width since #1024, where the same mechanism bit a card that could not
 # reach this function. The two constants stay here: what this column can spare is this card's own
 # fact, and a shared helper's constant is a fact about whichever caller it was measured at.
-func _chip(text: String, tint: Color, tip: String) -> Label:
+static func _chip(text: String, tint: Color, tip: String) -> Label:
 	var chip := Label.new()
 	chip.text = text
 	chip.clip_text = true

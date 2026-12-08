@@ -737,6 +737,7 @@ func die():
 	if lifecycle_state == LifecycleState.DEAD:
 		return
 	lifecycle_state = LifecycleState.DEAD
+	unit_instance.permadead = true   # gone for the rest of a campaign run (#1724); CampaignRun reads it
 	unit_died.emit(self)
 	queue_free()
 
@@ -855,7 +856,8 @@ func awaits_rescue() -> bool:
 # DECLARED three-way split (re-verified #104, guard declared on UnitInstance.permadead):
 # THIS is "went down the permanent path this mission" and is the only one anything reads.
 # UnitInstance.is_dead() is `current_hp <= 0` (currently zero call sites); permadead is
-# "never fields again" (unwired). Don't add a fourth, and don't rename any of them to `dead`.
+# "never fields again" (set by die(), read by CampaignRun, #1724). Don't add a fourth, and don't
+# rename any of them to `dead`.
 func is_dead() -> bool:
 	return lifecycle_state == LifecycleState.DEAD
 

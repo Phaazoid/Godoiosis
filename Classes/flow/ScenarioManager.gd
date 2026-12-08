@@ -45,6 +45,8 @@ static func any_save_exists() -> bool:
 
 # The inverse: a saved path's dropdown-relative name ("missions/Prolog"). One spelling for the
 # trim -- the Scenario tab's list, its Loaded label, and its auto-aim all read this.
+const SAVE_REFUSED_CAMPAIGN := "A campaign can't be saved yet."
+
 static func display_name(path: String) -> String:
 	return path.trim_prefix(SCENARIO_DIR).trim_suffix(".tres")
 
@@ -231,6 +233,11 @@ func save_to_slot(slot: int) -> bool:
 	# protected_lost latch, so a lost protect mission would come back playable and winnable.
 	if game.mission_controller.is_over():
 		push_warning("Cannot save once the mission is over -- restart it to play again")
+		return false
+	# Refused during a campaign run (#1724): a slot holds only the board, so loading it would drop the
+	# run without a word. Saving a run is #186.
+	if game.mission_controller.in_campaign():
+		push_warning(SAVE_REFUSED_CAMPAIGN)
 		return false
 	var save := SaveGame.new()
 	save.scenario = capture_scenario(display_name(last_loaded_path), false)
