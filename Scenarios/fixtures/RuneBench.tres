@@ -1820,7 +1820,7 @@ template = ExtResource("19_7b0qa")
 script = ExtResource("28_1jgqr")
 inscriptions = Array[ExtResource("26_j4egh")]([ExtResource("61_a1euw")])
 temper = 6
-display_name = "woosh"
+display_name = "Wind Rune"
 weight = 1
 
 [sub_resource type="Resource" id="Resource_2jy0d"]
