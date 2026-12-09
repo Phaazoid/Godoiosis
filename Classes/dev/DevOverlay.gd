@@ -38,6 +38,7 @@ class_name DevOverlay
 @onready var dev_info: DevInfoTool = get_node("%Info")
 @onready var replay_tool: ReplayTool = get_node("%Replay")
 @onready var roster_tool: RosterTool = get_node("%Rosters")
+@onready var campaign_tool: CampaignTool = get_node("%Campaigns")
 @onready var weights_tool: WeightsTool = get_node("%Weights")
 @onready var camera_tool: CameraTool = get_node("%Camera")
 @onready var weather_tool: WeatherTool = get_node("%Weather")
@@ -74,6 +75,8 @@ const LEAVES: Array[Dictionary] = [
 		"tip": "Every body's BLD and every item's weight on one page, with what each character weighs and the band that puts them in. Save writes the files you changed."},
 	{"scope": "Project", "label": "Rosters", "page": "%Rosters",
 		"tip": "What a mission OFFERS — the units it fields, the gear its stash starts with, and the mods its fitting card lists. A scenario names one on the Properties page."},
+	{"scope": "Project", "label": "Campaigns", "page": "%Campaigns",
+		"tip": "Chain missions into a campaign: played in order, the roster carries from one to the next. Mission Select lists each saved campaign under CAMPAIGNS."},
 	{"scope": "Project", "label": "Attacks", "page": "%Attack Editor",
 		"tip": "Author attacks — Transmutation, Weapon Attack, or Weapon Families (edit a family's main in place and pick its extra attacks); toggle at top."},
 	{"scope": "Project", "label": "Alchemy", "page": "%Alchemy",
@@ -136,6 +139,7 @@ func _ready() -> void:
 	sync_dev_mode_button(game.dev_mode_enabled)
 	scenario_header.init(scenario_manager, game)
 	scenario_tool.init(scenario_manager, game, scenario_header)
+	campaign_tool.init(scenario_manager)
 	squads_ai.init(game, scenario_header)
 	dialog_tool.init(game, scenario_header)
 	spawn.init(game, scenario_header)

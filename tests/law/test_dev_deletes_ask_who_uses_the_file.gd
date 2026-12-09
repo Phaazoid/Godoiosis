@@ -18,10 +18,12 @@ const DOOR := "DevWidgets.confirm_delete("
 const GUARD := "DevWidgets.refuse_delete_in_use("
 
 # Pages whose victims nothing names by PATH, keyed to the folder they delete from: a board names
-# its look and its roster by NAME (a missing one falls back, or BoardLint BLOCKS it), and nothing
-# holds a scenario or a ground's ignition reaction at all. Asking users_of there would promise a
-# guard that cannot see the reference that matters.
+# its look and its roster by NAME (a missing one falls back, or BoardLint BLOCKS it), Mission Select
+# passes a campaign by NAME too (#1724), and nothing holds a scenario or a ground's ignition
+# reaction at all. Asking users_of there would promise a guard that cannot see the reference that
+# matters.
 const NAMED_BY_NOTHING := {
+	"CampaignTool.gd": Campaign.CAMPAIGN_DIR,
 	"MoodsTool.gd": LookKnobs.PRESET_DIR,
 	"ObjectTool.gd": TerrainReactionCatalog.REACTION_DIR,
 	"RosterTool.gd": RosterCatalog.ROSTER_DIR,

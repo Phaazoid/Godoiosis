@@ -25,6 +25,7 @@
 [ext_resource type="Script" path="res://Classes/dev/WeatherTool.gd" id="19_wthr"]
 [ext_resource type="Script" uid="uid://bpj5krtnoqaen" path="res://Classes/dev/AlchemyTool.gd" id="20_alch"]
 [ext_resource type="Script" uid="uid://cp1syosu5bgya" path="res://Classes/dev/AirGasTool.gd" id="21_airgas"]
+[ext_resource type="Script" uid="uid://dw2dxivjn8vwv" path="res://Classes/dev/CampaignTool.gd" id="22_cmpgn"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_1dnd3"]
 bg_color = Color(0.4416867, 0.22230786, 0.4029888, 1)
@@ -688,6 +689,85 @@ unique_name_in_owner = true
 layout_mode = 2
 size_flags_vertical = 3
 
+[node name="Campaigns" type="VBoxContainer" parent="Panel/MarginContainer/VBoxContainer/Body/DevTabs" unique_id=990017240]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+script = ExtResource("22_cmpgn")
+metadata/_tab_index = 10
+
+[node name="ExistingRow" type="HBoxContainer" parent="Panel/MarginContainer/VBoxContainer/Body/DevTabs/Campaigns" unique_id=990017241]
+layout_mode = 2
+
+[node name="CampaignLoadDropdown" type="OptionButton" parent="Panel/MarginContainer/VBoxContainer/Body/DevTabs/Campaigns/ExistingRow" unique_id=990017242]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="LoadCampaignButton" type="Button" parent="Panel/MarginContainer/VBoxContainer/Body/DevTabs/Campaigns/ExistingRow" unique_id=990017243]
+layout_mode = 2
+text = "Load"
+
+[node name="UpdateCampaignButton" type="Button" parent="Panel/MarginContainer/VBoxContainer/Body/DevTabs/Campaigns/ExistingRow" unique_id=990017244]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Update"
+
+[node name="DeleteCampaignButton" type="Button" parent="Panel/MarginContainer/VBoxContainer/Body/DevTabs/Campaigns/ExistingRow" unique_id=990017245]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Delete"
+
+[node name="NewRow" type="HBoxContainer" parent="Panel/MarginContainer/VBoxContainer/Body/DevTabs/Campaigns" unique_id=990017246]
+layout_mode = 2
+
+[node name="NewCampaignButton" type="Button" parent="Panel/MarginContainer/VBoxContainer/Body/DevTabs/Campaigns/NewRow" unique_id=990017247]
+layout_mode = 2
+text = "New"
+
+[node name="CampaignNameInput" type="LineEdit" parent="Panel/MarginContainer/VBoxContainer/Body/DevTabs/Campaigns/NewRow" unique_id=990017248]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+placeholder_text = "New campaign name"
+
+[node name="SaveAsCampaignButton" type="Button" parent="Panel/MarginContainer/VBoxContainer/Body/DevTabs/Campaigns/NewRow" unique_id=990017249]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Save As"
+
+[node name="CampaignStatusLabel" type="Label" parent="Panel/MarginContainer/VBoxContainer/Body/DevTabs/Campaigns" unique_id=990017250]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.45, 0.35, 1)
+autowrap_mode = 3
+
+[node name="HSeparator" type="HSeparator" parent="Panel/MarginContainer/VBoxContainer/Body/DevTabs/Campaigns" unique_id=990017251]
+layout_mode = 2
+
+[node name="AddRow" type="HBoxContainer" parent="Panel/MarginContainer/VBoxContainer/Body/DevTabs/Campaigns" unique_id=990017252]
+layout_mode = 2
+
+[node name="CampaignMissionPicker" type="OptionButton" parent="Panel/MarginContainer/VBoxContainer/Body/DevTabs/Campaigns/AddRow" unique_id=990017253]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="AddCampaignMissionButton" type="Button" parent="Panel/MarginContainer/VBoxContainer/Body/DevTabs/Campaigns/AddRow" unique_id=990017254]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Add mission"
+
+[node name="MissionScroll" type="ScrollContainer" parent="Panel/MarginContainer/VBoxContainer/Body/DevTabs/Campaigns" unique_id=990017255]
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="CampaignMissions" type="VBoxContainer" parent="Panel/MarginContainer/VBoxContainer/Body/DevTabs/Campaigns/MissionScroll" unique_id=990017256]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
 [connection signal="toggled" from="Panel/MarginContainer/VBoxContainer/TopRow/DevModeBanner/DevModeToggle" to="." method="_on_dev_mode_toggled"]
 [connection signal="item_selected" from="Panel/MarginContainer/VBoxContainer/Body/DevTabs/Rosters/ExistingRow/RosterLoadDropdown" to="Panel/MarginContainer/VBoxContainer/Body/DevTabs/Rosters" method="_on_load_dropdown_item_selected"]
 [connection signal="pressed" from="Panel/MarginContainer/VBoxContainer/Body/DevTabs/Rosters/ExistingRow/LoadRosterButton" to="Panel/MarginContainer/VBoxContainer/Body/DevTabs/Rosters" method="_on_load_pressed"]
@@ -695,6 +775,13 @@ size_flags_vertical = 3
 [connection signal="pressed" from="Panel/MarginContainer/VBoxContainer/Body/DevTabs/Rosters/ExistingRow/DeleteRosterButton" to="Panel/MarginContainer/VBoxContainer/Body/DevTabs/Rosters" method="_on_delete_pressed"]
 [connection signal="pressed" from="Panel/MarginContainer/VBoxContainer/Body/DevTabs/Rosters/NewRow/NewRosterButton" to="Panel/MarginContainer/VBoxContainer/Body/DevTabs/Rosters" method="_on_new_pressed"]
 [connection signal="pressed" from="Panel/MarginContainer/VBoxContainer/Body/DevTabs/Rosters/NewRow/SaveAsRosterButton" to="Panel/MarginContainer/VBoxContainer/Body/DevTabs/Rosters" method="_on_save_as_pressed"]
+[connection signal="item_selected" from="Panel/MarginContainer/VBoxContainer/Body/DevTabs/Campaigns/ExistingRow/CampaignLoadDropdown" to="Panel/MarginContainer/VBoxContainer/Body/DevTabs/Campaigns" method="_on_load_dropdown_item_selected"]
+[connection signal="pressed" from="Panel/MarginContainer/VBoxContainer/Body/DevTabs/Campaigns/ExistingRow/LoadCampaignButton" to="Panel/MarginContainer/VBoxContainer/Body/DevTabs/Campaigns" method="_on_load_pressed"]
+[connection signal="pressed" from="Panel/MarginContainer/VBoxContainer/Body/DevTabs/Campaigns/ExistingRow/UpdateCampaignButton" to="Panel/MarginContainer/VBoxContainer/Body/DevTabs/Campaigns" method="_on_update_pressed"]
+[connection signal="pressed" from="Panel/MarginContainer/VBoxContainer/Body/DevTabs/Campaigns/ExistingRow/DeleteCampaignButton" to="Panel/MarginContainer/VBoxContainer/Body/DevTabs/Campaigns" method="_on_delete_pressed"]
+[connection signal="pressed" from="Panel/MarginContainer/VBoxContainer/Body/DevTabs/Campaigns/NewRow/NewCampaignButton" to="Panel/MarginContainer/VBoxContainer/Body/DevTabs/Campaigns" method="_on_new_pressed"]
+[connection signal="pressed" from="Panel/MarginContainer/VBoxContainer/Body/DevTabs/Campaigns/NewRow/SaveAsCampaignButton" to="Panel/MarginContainer/VBoxContainer/Body/DevTabs/Campaigns" method="_on_save_as_pressed"]
+[connection signal="pressed" from="Panel/MarginContainer/VBoxContainer/Body/DevTabs/Campaigns/AddRow/AddCampaignMissionButton" to="Panel/MarginContainer/VBoxContainer/Body/DevTabs/Campaigns" method="_on_add_mission_pressed"]
 [connection signal="text_changed" from="Panel/MarginContainer/VBoxContainer/Body/DevTabs/Unit Authoring/AuthoringTabs/Spawn/UnitNameInput" to="Panel/MarginContainer/VBoxContainer/Body/DevTabs/Unit Authoring/AuthoringTabs/Spawn" method="_on_unit_name_input_text_changed"]
 [connection signal="item_selected" from="Panel/MarginContainer/VBoxContainer/Body/DevTabs/Unit Authoring/AuthoringTabs/Spawn/WeaponRow/WeaponDropdown" to="Panel/MarginContainer/VBoxContainer/Body/DevTabs/Unit Authoring/AuthoringTabs/Spawn" method="_on_weapon_dropdown_item_selected"]
 [connection signal="item_selected" from="Panel/MarginContainer/VBoxContainer/Body/DevTabs/Unit Authoring/AuthoringTabs/Spawn/SpriteRow/SpriteDropdown" to="Panel/MarginContainer/VBoxContainer/Body/DevTabs/Unit Authoring/AuthoringTabs/Spawn" method="_on_sprite_dropdown_item_selected"]
