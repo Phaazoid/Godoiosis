@@ -24,11 +24,8 @@ static func of(events: Array[Dictionary]) -> Dictionary:
 	var snapshots := _all(events, "turn_start")
 	var faction_of := _faction_index(events)
 
-	var last_round := 0
-	var last_ms := 0
-	for e: Dictionary in events:
-		last_round = maxi(last_round, int(e.get("round", 0)))
-		last_ms = maxi(last_ms, int(e.get("t_ms", 0)))
+	var last_round := _last(events, "round")
+	var last_ms := _last(events, "t_ms")
 
 	# --- orders the player gave, and took back, outside a running pass ---
 	var queued := 0
@@ -47,6 +44,8 @@ static func of(events: Array[Dictionary]) -> Dictionary:
 	var units_used := {}     # unit name -> count of orders
 	var damage_to := {}      # target faction -> damage landed on it, every source
 	var heal_to := {}        # target faction -> HP restored
+	# Damage landed on OTHER factions, telemetry's balance rule. results() asks Team.is_enemy instead,
+	# the player's question (an ally's hit on a neutral is not "dealt"); the two answer different things.
 	var damage_by := {}      # actor faction -> damage landed on OTHER factions
 	var turn_of_last_damage := 0
 	for e: Dictionary in _all(events, "pass"):
@@ -189,6 +188,83 @@ static func of(events: Array[Dictionary]) -> Dictionary:
 		"hp_pct_at_end": hp_pct,
 		"reconciliation": _reconcile(net_loss, damage_to, heal_to),
 	}
+
+
+# The results screen (#1729): the same events, read for the player rather than for balance.
+#   rounds, enemies_felled (distinct units the player's side fights that went down or died),
+#   downed (distinct PLAYER units downed), fielded (ids deployed at the commit), and
+#   units: id -> {dealt, felled, healed, taken}. dealt and felled count a unit's non-skipped hits on
+#   targets Team.is_enemy says it fights, felled only DOWNED or KILLED (a CRISIS is still standing);
+#   taken is every hit's damage on it plus the ground's (turn_effects, sinks).
+static func results(events: Array[Dictionary]) -> Dictionary:
+	var faction_of := _faction_index(events)
+	var units := {}
+	for e: Dictionary in _all(events, "pass"):
+		for hit: Dictionary in e.get("hits", []):
+			if bool(hit.get("skipped", false)):
+				continue
+			var actor := _id_of(hit.get("actor"))
+			var target := _id_of(hit.get("target"))
+			var damage := int(hit.get("damage", 0))
+			var heal := int(hit.get("heal", 0))
+			_tally(units, target)["taken"] += damage
+			var row := _tally(units, actor)
+			row["healed"] += heal
+			if damage > 0 and _fights(faction_of.get(actor, ""), faction_of.get(target, "")):
+				row["dealt"] += damage
+				if str(hit.get("lethality", "")) in ["DOWNED", "KILLED"]:
+					row["felled"] += 1
+		for sink: Dictionary in e.get("sinks", []):
+			_tally(units, _id_of(sink.get("unit")))["taken"] += int(sink.get("damage", 0))
+	for e: Dictionary in _all(events, "turn_effects"):
+		for hit: Dictionary in e.get("hits", []):
+			_tally(units, _id_of(hit.get("unit")))["taken"] += int(hit.get("damage", 0))
+
+	var felled := {}
+	var downed := {}
+	for e: Dictionary in events:
+		var kind := str(e.get("event", ""))
+		if kind != "unit_downed" and kind != "unit_died":
+			continue
+		var faction := str(e.get("faction", ""))
+		if _fights(PLAYER, faction):
+			felled[_id_of(e)] = true
+		if kind == "unit_downed" and faction == PLAYER:
+			downed[_id_of(e)] = true
+	var fielded: Array[int] = []
+	for u: Dictionary in _first(events, "mission_start").get("roster", []):
+		if bool(u.get("deployed", false)):
+			fielded.append(_id_of(u))
+	return {
+		"rounds": _last(events, "round"),
+		"enemies_felled": felled.size(),
+		"downed": downed.size(),
+		"fielded": fielded,
+		"units": units,
+	}
+
+
+static func _tally(units: Dictionary, id: int) -> Dictionary:
+	if not units.has(id):
+		units[id] = {"dealt": 0, "felled": 0, "healed": 0, "taken": 0}
+	return units[id]
+
+
+# Faction NAMES as the log writes them; an unknown name fights nobody.
+static func _fights(a: Variant, b: Variant) -> bool:
+	var fa: int = Team.Faction.get(str(a), -1)
+	var fb: int = Team.Faction.get(str(b), -1)
+	if fa == -1 or fb == -1:
+		return false
+	return Team.is_enemy(fa, fb)
+
+
+# The largest value of `key` over every event: rounds, or milliseconds.
+static func _last(events: Array[Dictionary], key: String) -> int:
+	var most := 0
+	for e: Dictionary in events:
+		most = maxi(most, int(e.get(key, 0)))
+	return most
 
 
 # Per faction: what the snapshots say was lost against what the hits account for.

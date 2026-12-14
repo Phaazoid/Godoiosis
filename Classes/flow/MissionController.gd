@@ -328,7 +328,8 @@ func in_campaign() -> bool:
 func continue_campaign() -> void:
 	var cleared := run.mission_path()
 	var count := run.campaign.missions.size()
-	run.close_mission(_phase.loadout.stash)   # passed: the phase stands until begin_mission clears it
+	# Passed: the phase stands until begin_mission clears it, and the log keeps its events until then.
+	run.close_mission(_phase.loadout.stash, game.mission_log.events())
 	var done := run.is_complete()
 	var title := "CAMPAIGN COMPLETE" if done else "MISSION %d OF %d CLEARED" % [run.index, count]
 	var subtitle := ScenarioManager.display_name(cleared).trim_prefix("missions/")
@@ -337,7 +338,7 @@ func continue_campaign() -> void:
 		subtitle = "%d of %d missions cleared" % [count, count]
 	else:
 		button = "Next mission: %s" % ScenarioManager.display_name(run.mission_path()).trim_prefix("missions/")
-	await BetweenMissionsCard.show_card(game, run.report, title, subtitle, button)
+	await BetweenMissionsCard.show_card(game, run.report, run.results, title, subtitle, button)
 	if done:
 		open_mission_select()
 	else:

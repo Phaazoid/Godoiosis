@@ -10,6 +10,7 @@
 extends GdUnitTestSuite
 
 const MAIN_SCENE := "res://Scenes/Main.tscn"
+const H := preload("res://tests/support/squad_fixtures.gd")
 const FIRST := "user://__campaign_1724_a.tres"
 const SECOND := "user://__campaign_1724_b.tres"
 
@@ -24,6 +25,10 @@ var _main: Node
 var game: Node2D
 var sm: ScenarioManager
 var mc: MissionController
+# What the last _continue saw: the log at the Continue, and the card's results labels (#1729).
+var _events_at_continue: Array[Dictionary] = []
+var _card_tallies := 0
+var _card_mission_line := ""
 
 
 func before_test() -> void:
@@ -136,6 +141,7 @@ func _a_spare_weapon() -> WeaponInstance:
 
 # Continue, then press the card's button. Returns the card's report as it stood.
 func _continue() -> Array[Dictionary]:
+	_events_at_continue = game.mission_log.events()
 	mc.continue_campaign()
 	await await_idle_frame()
 	var card: BetweenMissionsCard = null
@@ -144,6 +150,8 @@ func _continue() -> Array[Dictionary]:
 			card = child
 	assert_object(card).override_failure_message("Continue opened no between-missions card").is_not_null()
 	var report: Array[Dictionary] = mc.run.report.duplicate()
+	_card_tallies = card.tallies.size()
+	_card_mission_line = card.mission_line.text if card.mission_line != null else ""
 	card.done.emit()
 	for i in 3:
 		await await_idle_frame()
@@ -176,6 +184,10 @@ func test_the_roster_carries_into_the_next_mission() -> void:
 	assert_str(fell[0]["name"]).is_equal(names[2])
 	assert_bool(mc.is_deploying()).override_failure_message("mission 2's pre-mission screen did not open").is_true()
 	assert_int(mc.run.index).is_equal(1)
+
+	var maimed_line: Array = report.filter(func(line: Dictionary) -> bool: return line["name"] == names[0])
+	assert_array(maimed_line[0]["lost_limbs"]).override_failure_message("the card does not name the lost limb") \
+		.contains([lost_slot])
 
 	var carried := _named(names[0])
 	assert_object(carried).is_not_null()
@@ -359,3 +371,45 @@ func test_the_runs_stash_is_copies() -> void:
 		return
 	assert_int(mc.run.stash.size()).override_failure_message("moving out of mission 2's stash shrank the run's") \
 		.is_equal(kept)
+
+
+# THE WIRE (#1729): every report line's tally is MissionSummary.results' row for the id the log names it
+# by, so a mismatched id or an unpassed log reads zero where the log says otherwise. One real attack
+# lands first, so the log holds a hit to disagree about.
+func test_each_units_tally_is_the_logs() -> void:
+	if not await _open_run():
+		return
+	# The foe stands before the commit, as a mission's own enemies do, so mission_start names its
+	# faction; one spawned mid-battle is in no line the summary reads factions from.
+	var hero: Unit = _standing()[0]
+	for unit: Unit in _standing():
+		if unit.movement.cell.x > hero.movement.cell.x:
+			hero = unit
+	var cell: Vector2i = hero.movement.cell + Vector2i(1, 0)
+	var foe: Unit = game.spawn_unit(H.make_unit_data({Stats.Stat.LDR: 10}, Team.Faction.ENEMY), cell) \
+			if cell.x < ROW_WIDTH and game.get_unit_at_cell(cell) == null else null
+	if foe == null:
+		push_warning("no open cell east of the standing units, so no hit can land")
+		return
+	assert_bool(mc.commit_deployment()).is_true()
+	await await_idle_frame()
+	hero.equipped_weapon = H.make_weapon(4)
+	foe.unit_instance.stats[Stats.Stat.MHP] = 200
+	foe.set_current_hp(200)
+	var action := AttackAction.declare(hero, hero.movement.cell, foe.movement.cell)
+	assert_bool(game.squad_manager.queue_action(hero.squad, action)).override_failure_message(
+		"fixture: the attack never queued").is_true()
+	await game.order_executor.execute_orders(hero)
+
+	var report := await _continue()
+
+	var expected: Dictionary = MissionSummary.results(_events_at_continue)
+	var dealt := 0
+	for line: Dictionary in report:
+		var want: Dictionary = expected["units"].get(line["id"], {"dealt": 0, "felled": 0, "healed": 0, "taken": 0})
+		assert_dict(line["tally"]).override_failure_message("%s's tally is not the log's" % line["name"]).is_equal(want)
+		dealt += int(line["tally"]["dealt"])
+	assert_int(dealt).override_failure_message(
+		"the log held a hit but no unit's tally dealt anything -- the id or the log is not wired").is_greater(0)
+	assert_int(_card_tallies).override_failure_message("the card drew a tally per row").is_equal(report.size())
+	assert_str(_card_mission_line).starts_with("Won in ")
