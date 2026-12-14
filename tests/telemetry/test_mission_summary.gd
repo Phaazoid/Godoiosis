@@ -180,3 +180,86 @@ func test_an_empty_log_summarises_to_nothing() -> void:
 	assert_int(int(s.get("rounds"))).is_equal(0)
 	assert_int(int(s.get("passes"))).is_equal(0)
 	assert_bool((s.get("reconciliation") as Dictionary).is_empty()).is_true()
+
+
+# --- the results screen (#1729): MissionSummary.results, each rule on its own ---
+
+const HEALER := 303    # the player's, never fielded
+const BRUTE := 404     # a second enemy
+const BYSTANDER := 505 # neutral: nobody fights it
+
+
+static func _hit(actor: int, target: int, damage: int, lethality := "NONE", heal := 0, skipped := false) -> Dictionary:
+	return {"actor": _ref(actor, "a"), "target": _ref(target, "t"), "damage": damage, "heal": heal,
+		"lethality": lethality, "skipped": skipped}
+
+
+static func _results_events() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	out.append(_line(0, 1, "mission_start", {"roster": [
+		{"id": A, "name": "Aldin", "faction": "PLAYER", "deployed": true},
+		{"id": HEALER, "name": "Dorian", "faction": "PLAYER", "deployed": false},
+		{"id": B, "name": "Brigand", "faction": "ENEMY", "deployed": true},
+		{"id": BRUTE, "name": "Brute", "faction": "ENEMY", "deployed": true},
+		{"id": BYSTANDER, "name": "Cow", "faction": "NEUTRAL", "deployed": true},
+	]}))
+	out.append(_line(1, 1, "pass", {"faction": "PLAYER", "hits": [
+		_hit(A, B, 6, "DOWNED"),
+		_hit(A, BYSTANDER, 3),
+		_hit(A, B, 9, "KILLED", 0, true),
+		_hit(A, BRUTE, 4, "CRISIS"),
+		_hit(HEALER, A, 0, "NONE", 5),
+	], "sinks": [{"unit": _ref(A, "Aldin"), "damage": 2}]}))
+	out.append(_line(2, 2, "pass", {"faction": "ENEMY", "hits": [_hit(B, A, 5)], "sinks": []}))
+	out.append(_line(3, 2, "turn_effects", {"faction": "PLAYER", "hits": [
+		{"unit": _ref(A, "Aldin"), "state": "BURNING", "damage": 1, "lethality": "NONE"}]}))
+	out.append(_line(4, 2, "unit_downed", {"id": B, "name": "Brigand", "faction": "ENEMY"}))
+	out.append(_line(5, 3, "unit_died", {"id": B, "name": "Brigand", "faction": "ENEMY"}))
+	out.append(_line(6, 3, "unit_downed", {"id": A, "name": "Aldin", "faction": "PLAYER"}))
+	out.append(_line(7, 3, "unit_downed", {"id": BYSTANDER, "name": "Cow", "faction": "NEUTRAL"}))
+	return out
+
+
+func _tally_of(id: int) -> Dictionary:
+	return MissionSummary.results(_results_events())["units"][id]
+
+
+func test_results_deal_only_to_enemies() -> void:
+	# 6 on the Brigand and 4 on the Brute; the 3 on the neutral is not "dealt".
+	assert_int(_tally_of(A)["dealt"]).is_equal(10)
+	assert_int(_tally_of(B)["dealt"]).is_equal(5)
+
+
+func test_results_count_nothing_for_a_skipped_hit() -> void:
+	# The skipped 9 would have made dealt 19 and felled 2.
+	assert_int(_tally_of(A)["dealt"]).is_equal(10)
+	assert_int(_tally_of(A)["felled"]).is_equal(1)
+
+
+func test_results_fell_on_downed_or_killed_never_crisis() -> void:
+	assert_int(_tally_of(A)["felled"]).override_failure_message("a CRISIS counted as felled").is_equal(1)
+
+
+func test_results_take_the_grounds_damage_too() -> void:
+	# 5 from the Brigand's hit, 2 from the sink, 1 from the burn.
+	assert_int(_tally_of(A)["taken"]).is_equal(8)
+	assert_int(_tally_of(BYSTANDER)["taken"]).is_equal(3)
+
+
+func test_results_count_heals() -> void:
+	assert_int(_tally_of(HEALER)["healed"]).is_equal(5)
+	assert_int(_tally_of(HEALER)["dealt"]).is_equal(0)
+
+
+func test_results_count_a_downed_then_killed_enemy_once() -> void:
+	var results := MissionSummary.results(_results_events())
+	assert_int(results["enemies_felled"]).override_failure_message("the Brigand counted twice, or the neutral counted") \
+		.is_equal(1)
+	assert_int(results["downed"]).is_equal(1)
+	assert_int(results["rounds"]).is_equal(3)
+
+
+func test_results_fielded_reads_deployed() -> void:
+	var fielded: Array = MissionSummary.results(_results_events())["fielded"]
+	assert_bool(fielded.has(A)).is_true()
+	assert_bool(fielded.has(HEALER)).override_failure_message("a unit left in reserve read as fielded").is_false()

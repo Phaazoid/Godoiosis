@@ -2,10 +2,11 @@ extends ModalCard
 class_name BetweenMissionsCard
 
 # The card between two missions of a campaign run (#1724): who carried on, what each lost or gained
-# since the battle began, who fell. Built from CampaignRun.report, while the cleared board still stands.
+# since the battle began, who fell, and since #1729 the results: a mission line and a tally per unit,
+# read from MissionSummary.results. Built from CampaignRun.report while the cleared board still stands.
 # Its one button goes on: to the next mission, or after the last one back to Mission Select.
 #
-# Usage:  await BetweenMissionsCard.show_card(game_node, run.report, title, subtitle, button_text)
+# Usage:  await BetweenMissionsCard.show_card(game_node, run.report, run.results, title, subtitle, button_text)
 
 signal done
 
@@ -18,6 +19,9 @@ const PORTRAIT := 40
 const MAX_LIST_HEIGHT := 420
 
 var rows: Array[Control] = []
+var tallies: Array[Label] = []
+var mission_line: Label
+var _fielded: Array = []
 
 
 func _init() -> void:
@@ -25,17 +29,18 @@ func _init() -> void:
 	button_size = Vector2(240, 44)
 
 
-static func show_card(game_node: Node, report: Array[Dictionary], title: String, subtitle: String,
-		button_text: String) -> void:
+static func show_card(game_node: Node, report: Array[Dictionary], results: Dictionary, title: String,
+		subtitle: String, button_text: String) -> void:
 	var card := BetweenMissionsCard.new()
 	game_node.card_layer.add_child(card)
-	card._build(game_node, report, title, subtitle, button_text)
+	card._build(game_node, report, results, title, subtitle, button_text)
 	await card.done
 	card.queue_free()
 
 
-func _build(game_node: Node, report: Array[Dictionary], title: String, subtitle: String,
-		button_text: String) -> void:
+func _build(game_node: Node, report: Array[Dictionary], results: Dictionary, title: String,
+		subtitle: String, button_text: String) -> void:
+	_fielded = results.get("fielded", [])
 	var content := _build_chrome(game_node)
 	_build_title(content, title)
 	var sub := _build_body(content, subtitle)
@@ -43,6 +48,10 @@ func _build(game_node: Node, report: Array[Dictionary], title: String, subtitle:
 
 	var carried := report.filter(func(line: Dictionary) -> bool: return not line["fallen"])
 	var fallen := report.filter(func(line: Dictionary) -> bool: return line["fallen"])
+
+	mission_line = _build_body(content, mission_text(results, fallen.size()))
+	mission_line.add_theme_font_size_override("font_size", 13)
+	mission_line.add_theme_color_override("font_color", QueueStyle.ink(QueueStyle.Role.BODY_TEXT))
 
 	# The list scrolls past MAX_LIST_HEIGHT, so a large roster never pushes the button off the card.
 	var scroll := ScrollContainer.new()
@@ -66,6 +75,30 @@ func _build(game_node: Node, report: Array[Dictionary], title: String, subtitle:
 func _bound_list(scroll: ScrollContainer, list: Control) -> void:
 	var wanted := list.get_combined_minimum_size()
 	scroll.custom_minimum_size = Vector2(wanted.x, minf(wanted.y, MAX_LIST_HEIGHT))
+
+
+# "Won in 7 rounds · 9 enemies felled · 2 of yours downed · 1 fallen": the last two only when non-zero.
+static func mission_text(results: Dictionary, fallen: int) -> String:
+	var rounds := int(results.get("rounds", 0))
+	var parts: Array[String] = ["Won in %d round%s" % [rounds, "" if rounds == 1 else "s"],
+		"%d %s felled" % [int(results.get("enemies_felled", 0)),
+			"enemy" if int(results.get("enemies_felled", 0)) == 1 else "enemies"]]
+	var downed := int(results.get("downed", 0))
+	if downed > 0:
+		parts.append("%d of yours downed" % downed)
+	if fallen > 0:
+		parts.append("%d fallen" % fallen)
+	return "   ·   ".join(parts)
+
+
+# "34 dealt · 2 felled · 9 taken": dealt, felled and healed only when non-zero, taken always.
+static func tally_text(tally: Dictionary) -> String:
+	var parts: Array[String] = []
+	for key: String in ["dealt", "felled", "healed"]:
+		if int(tally.get(key, 0)) > 0:
+			parts.append("%d %s" % [int(tally[key]), key])
+	parts.append("%d taken" % int(tally.get("taken", 0)))
+	return "  ·  ".join(parts)
 
 
 func _heading(text: String) -> Label:
@@ -128,6 +161,13 @@ func _row(line: Dictionary) -> Control:
 	name.add_theme_color_override("font_color", QueueStyle.ink(QueueStyle.Role.NAME_TEXT))
 	meta.add_child(name)
 
+	var tally := Label.new()
+	tally.text = tally_text(line["tally"]) if _fielded.has(line["id"]) else "In reserve"
+	tally.add_theme_font_size_override("font_size", 10)
+	tally.add_theme_color_override("font_color", QueueStyle.ink(QueueStyle.Role.HEADER_TEXT))
+	meta.add_child(tally)
+	tallies.append(tally)
+
 	var chips := HFlowContainer.new()
 	chips.add_theme_constant_override("h_separation", 3)
 	meta.add_child(chips)
@@ -142,6 +182,10 @@ func _row(line: Dictionary) -> Control:
 	var changes := HFlowContainer.new()
 	changes.add_theme_constant_override("h_separation", 6)
 	meta.add_child(changes)
+	for slot: int in line["lost_limbs"]:
+		var limb: String = UnitInstance.LIMB_FULL[slot]
+		changes.add_child(_change("Lost: " + limb, QueueStyle.ink(QueueStyle.Role.ROW_REFUSED_BORDER),
+				"%s lost this mission. It stays lost." % limb))
 	for item: Item in line["gained"]:
 		changes.add_child(_change("+ " + item.shown_name(), GAINED_INK, ItemText.hover(item, unit)))
 	for item: Item in line["lost"]:

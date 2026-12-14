@@ -25,6 +25,8 @@ var stash: Array[Item] = []
 var owns_stash := false
 # What the last close_mission saw, one row per roster unit, for the between-missions card.
 var report: Array[Dictionary] = []
+# MissionSummary.results over the last cleared mission's log (#1729), for the card's mission line.
+var results: Dictionary = {}
 
 # The roster as the battle began: one row per unit, with what it held then.
 var _began: Array[Dictionary] = []
@@ -81,16 +83,25 @@ func note_battle_begins(units: Array[Unit]) -> void:
 		for item: Item in unit.inventory:
 			if item != null:
 				held.append(item)
+		var intact: Array[int] = []
+		for slot: int in unit.unit_instance.limbs:
+			if unit.unit_instance.limbs[slot].state != UnitInstance.LimbState.EMPTY:
+				intact.append(slot)
+		# `id` is the instance id the mission log names this unit by (#1729).
 		_began.append({"unit": unit, "instance": unit.unit_instance, "key": key_of(unit),
-			"name": unit.get_unit_name(), "sprite": unit.unit_data.map_sprite, "held": held})
+			"name": unit.get_unit_name(), "sprite": unit.unit_data.map_sprite, "held": held,
+			"id": unit.get_instance_id(), "intact": intact})
 
 
 # The boundary, at a victory: the killed fall, everyone else is captured and forgets the battle.
 #
 # carried is REBUILT from the units that fought, since every carried character is offered and drawn;
 # a mission that drew no roster leaves it as it was.
-func close_mission(left_in_stash: Array[Item]) -> void:
+# `events` is the cleared mission's log; each line's tally is MissionSummary.results' row for its id.
+func close_mission(left_in_stash: Array[Item], events: Array[Dictionary]) -> void:
 	report.clear()
+	results = MissionSummary.results(events)
+	var tallies: Dictionary = results["units"]
 	var next: Dictionary[String, ScenarioUnitEntry] = {}
 	var serial := 0
 	for row: Dictionary in _began:
@@ -101,7 +112,9 @@ func close_mission(left_in_stash: Array[Item]) -> void:
 		var instance: UnitInstance = row["instance"]
 		var unit: Unit = row["unit"] if is_instance_valid(row["unit"]) else null
 		var line := {"name": row["name"], "sprite": row["sprite"], "unit": unit, "fallen": false,
-			"downed": false, "gained": [] as Array[Item], "lost": [] as Array[Item]}
+			"downed": false, "gained": [] as Array[Item], "lost": [] as Array[Item], "id": row["id"],
+			"tally": tallies.get(row["id"], {"dealt": 0, "felled": 0, "healed": 0, "taken": 0}),
+			"lost_limbs": [] as Array[int]}
 		if instance.permadead:
 			if not fallen.has(key):
 				fallen.append(key)
@@ -121,6 +134,9 @@ func close_mission(left_in_stash: Array[Item]) -> void:
 			var held: Array[Item] = row["held"]
 			line["gained"] = now.filter(func(i: Item) -> bool: return not held.has(i))
 			line["lost"] = held.filter(func(i: Item) -> bool: return not now.has(i))
+			var intact: Array[int] = row["intact"]
+			line["lost_limbs"] = intact.filter(func(slot: int) -> bool:
+				return instance.limbs[slot].state == UnitInstance.LimbState.EMPTY)
 		elif carried.has(key):
 			push_warning("Campaign: %s left the board without dying; carried as before" % row["name"])
 			next[key] = carried[key]
