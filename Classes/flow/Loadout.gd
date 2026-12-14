@@ -47,11 +47,15 @@ var available_jobs: Array[String] = []
 #
 # Every list comes off the ROSTER'S accessors rather than its fields, so "or everything" is resolved
 # once, where it is declared, instead of by every reader asking about a flag (#812).
-static func from_roster(roster: Roster) -> Loadout:
+# A campaign `run` (#1727) supplies the stash once it owns one; copying stays here either way.
+static func from_roster(roster: Roster, run: CampaignRun = null) -> Loadout:
 	var made := Loadout.new()
 	if roster == null:
 		return made
-	for item: Item in roster.offered_stash():
+	var offered: Array[Item] = roster.offered_stash()
+	if run != null:
+		offered = run.stash_for(offered)
+	for item: Item in offered:
 		if item == null:
 			continue
 		# A TEMPLATE answers copy_for_grant with an instance, and with null for an unmapped family

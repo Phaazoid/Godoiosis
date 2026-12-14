@@ -1,8 +1,13 @@
 extends RefCounted
 class_name CampaignRun
 
-# A campaign in progress (#1724): which mission is next, who carries, who fell. Held by
-# MissionController and null outside a run. MEMORY ONLY: quitting ends the run (saving it is #186).
+# A campaign in progress (#1724): which mission is next, who carries, who fell, and the stash (#1727).
+# Held by MissionController and null outside a run. MEMORY ONLY: quitting ends the run (saving it is
+# #186).
+#
+# THE STASH: mission 1's roster seeds it, and from the first victory on the run owns it, so a later
+# mission's authored stash is ignored (new gear arrives as rewards, #1728). The fallen's gear is lost
+# with them (#1736).
 #
 # WRITTEN ONLY AT A VICTORY (close_mission). A defeat, a Retry or a restart touches nothing, so a retry
 # replays the mission from the run's start-of-mission state.
@@ -15,6 +20,9 @@ var index := 0
 # key -> the unit's snapshot entry, battle half already forgotten. Insertion order is offer order.
 var carried: Dictionary[String, ScenarioUnitEntry] = {}
 var fallen: Array[String] = []
+# What the pre-mission stash held when the last victory closed; copies, so no loadout shares them.
+var stash: Array[Item] = []
+var owns_stash := false
 # What the last close_mission saw, one row per roster unit, for the between-missions card.
 var report: Array[Dictionary] = []
 
@@ -32,6 +40,11 @@ func mission_path() -> String:
 
 func is_complete() -> bool:
 	return index >= campaign.missions.size()
+
+
+# The stash a mission's loadout starts from: the run's once it owns one, else the roster's.
+func stash_for(authored: Array[Item]) -> Array[Item]:
+	return stash if owns_stash else authored
 
 
 static func key_of(unit: Unit) -> String:
@@ -76,7 +89,7 @@ func note_battle_begins(units: Array[Unit]) -> void:
 #
 # carried is REBUILT from the units that fought, since every carried character is offered and drawn;
 # a mission that drew no roster leaves it as it was.
-func close_mission() -> void:
+func close_mission(left_in_stash: Array[Item]) -> void:
 	report.clear()
 	var next: Dictionary[String, ScenarioUnitEntry] = {}
 	var serial := 0
@@ -114,6 +127,12 @@ func close_mission() -> void:
 		report.append(line)
 	if not _began.is_empty():
 		carried = next
+		stash.clear()
+		for item: Item in left_in_stash:
+			var copy: Item = item.copy_for_grant() if item != null else null
+			if copy != null:   # copy_for_grant answers null for an unmapped family (Loadout.from_roster)
+				stash.append(copy)
+		owns_stash = true
 	_began.clear()
 	index += 1
 

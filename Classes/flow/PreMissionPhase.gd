@@ -46,7 +46,8 @@ func cap() -> int:
 # Where this is CALLED is the host's design, not this file's -- see MissionController.deploy_roster.
 #
 # A campaign `run` (#1724) swaps carried characters in for their roster entries, drops the fallen and
-# offers the rest of its party; the roster still supplies the newcomers, stash, mods and jobs.
+# offers the rest of its party, and from its first victory supplies the stash (#1727); the roster still
+# supplies the newcomers, mods and jobs.
 func draw(roster_name: String, staged: PreMissionSnapshot = null, run: CampaignRun = null) -> int:
 	# "" resolves to null: every board with no pre-mission phase. A NAMED roster that will not
 	# resolve push_errors and is a BLOCKS finding on Check board.
@@ -58,7 +59,7 @@ func draw(roster_name: String, staged: PreMissionSnapshot = null, run: CampaignR
 	var entries: Array[ScenarioUnitEntry] = roster.offered_entries()
 	if run != null:
 		entries = run.entries_for(entries)
-	var unit_of_entry: Dictionary = _draw_reserve(roster, entries)
+	var unit_of_entry: Dictionary = _draw_reserve(roster, entries, run)
 
 	var deployed := 0
 	if staged != null and staged.fits(units):
@@ -229,10 +230,10 @@ static func kept_by_restart(buffer: PreMissionSnapshot, from_inside_phase: bool)
 
 # The half BOTH endings need: the whole roster spawns into reserve (#738), so a card is a real Unit
 # and every wielder-taking predicate serves it unchanged. Returns entry -> reserve Unit.
-func _draw_reserve(roster: Roster, entries: Array[ScenarioUnitEntry]) -> Dictionary:
+func _draw_reserve(roster: Roster, entries: Array[ScenarioUnitEntry], run: CampaignRun = null) -> Dictionary:
 	var unit_of_entry: Dictionary = {}   # ScenarioUnitEntry -> its reserve Unit
 	units.clear()
-	loadout = Loadout.from_roster(roster)
+	loadout = Loadout.from_roster(roster, run)
 	for entry: ScenarioUnitEntry in entries:
 		# The same skip PreMission.deployment_plan makes, so the two loops agree about who exists.
 		if entry == null or entry.unit_data == null:
