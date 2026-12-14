@@ -78,6 +78,15 @@ func _author(roster: String, path: String) -> void:
 # Into mission 1's phase of a two-mission run, committed. False when the shipped roster cannot carry the
 # case (fewer than three units, or repeated names -- identity here is by name across board teardowns).
 func _start_run() -> bool:
+	if not await _open_run():
+		return false
+	assert_bool(mc.commit_deployment()).is_true()
+	await await_idle_frame()
+	return true
+
+
+# _start_run short of the commit: mission 1's pre-mission phase, open.
+func _open_run() -> bool:
 	var roster := _a_roster()
 	if roster == "":
 		push_warning("no rosters are shipped, so a run cannot be exercised")
@@ -98,8 +107,6 @@ func _start_run() -> bool:
 	if _standing().size() < CAP:
 		push_warning("the shipped roster stood fewer than three units")
 		return false
-	assert_bool(mc.commit_deployment()).is_true()
-	await await_idle_frame()
 	return true
 
 
@@ -197,6 +204,8 @@ func test_a_defeat_and_retry_leave_the_run_untouched() -> void:
 	await await_idle_frame()
 
 	assert_int(mc.run.index).is_equal(0)
+	assert_bool(mc.run.owns_stash).override_failure_message("a retried mission took the stash").is_false()
+	assert_array(mc.run.stash).is_empty()
 	assert_array(mc.run.fallen).override_failure_message("a retried mission wrote the run").is_empty()
 	assert_object(_named(name)).override_failure_message("a unit killed in a retried attempt stayed dead") \
 		.is_not_null()
@@ -285,3 +294,68 @@ func _button_labels(node: Node) -> Array[String]:
 	for child: Node in node.find_children("*", "Button", true, false):
 		labels.append((child as Button).text)
 	return labels
+
+
+# Names with counts, sorted: what a stash holds, compared without pinning what the roster authored.
+static func _names_of(items: Array[Item]) -> Array[String]:
+	var names: Array[String] = []
+	for item: Item in items:
+		names.append(item.shown_name())
+	names.sort()
+	return names
+
+
+# One stash item a roster unit can take, moved onto that unit through the loadout. Returns the unit's
+# name and the item's, or {} when nothing in the stash fits anyone.
+func _move_one_out_of_the_stash() -> Dictionary:
+	var loadout := mc.loadout()
+	for item: Item in loadout.stash.duplicate():
+		for unit: Unit in mc.roster_units():
+			if loadout.move_block_reason(item, null, unit) == "":
+				assert_str(loadout.move(item, null, unit)).is_empty()
+				return {"unit": unit.get_unit_name(), "item": item.shown_name()}
+	return {}
+
+
+func test_the_stash_carries_into_the_next_mission() -> void:
+	if not await _open_run():
+		return
+	var moved := _move_one_out_of_the_stash()
+	if moved.is_empty():
+		push_warning("nothing in the shipped roster's stash fits any of its units")
+		return
+	var left := _names_of(mc.loadout().stash)
+	var authored := _names_of(RosterCatalog.resolve(_a_roster()).offered_stash())
+	assert_bool(mc.commit_deployment()).is_true()
+	await await_idle_frame()
+
+	await _continue()
+
+	assert_bool(mc.is_deploying()).override_failure_message("mission 2's pre-mission screen did not open").is_true()
+	var stash := _names_of(mc.loadout().stash)
+	assert_array(stash).override_failure_message(
+		"mission 2's stash is %s, not what mission 1 left (%s)" % [stash, left]).is_equal(left)
+	assert_array(stash).override_failure_message("mission 2's stash is its authored one").is_not_equal(authored)
+	var rider := _named(moved["unit"])
+	assert_object(rider).is_not_null()
+	var held: Array = rider.inventory.filter(func(i: Item) -> bool: return i != null and i.shown_name() == moved["item"])
+	assert_int(held.size()).override_failure_message("the item moved onto %s did not ride on" % moved["unit"]) \
+		.is_greater_equal(1)
+
+
+func test_the_runs_stash_is_copies() -> void:
+	if not await _start_run():
+		return
+	await _continue()
+	var kept := mc.run.stash.size()
+	if mc.loadout().stash.is_empty():
+		push_warning("the shipped roster's stash is empty, so a copy cannot be exercised")
+		return
+	for item: Item in mc.loadout().stash:
+		assert_bool(mc.run.stash.has(item)).override_failure_message("the loadout holds the run's own object") \
+			.is_false()
+	if _move_one_out_of_the_stash().is_empty():
+		push_warning("nothing in the shipped roster's stash fits any of its units")
+		return
+	assert_int(mc.run.stash.size()).override_failure_message("moving out of mission 2's stash shrank the run's") \
+		.is_equal(kept)

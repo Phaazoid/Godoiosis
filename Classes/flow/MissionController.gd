@@ -328,7 +328,7 @@ func in_campaign() -> bool:
 func continue_campaign() -> void:
 	var cleared := run.mission_path()
 	var count := run.campaign.missions.size()
-	run.close_mission()
+	run.close_mission(_phase.loadout.stash)   # passed: the phase stands until begin_mission clears it
 	var done := run.is_complete()
 	var title := "CAMPAIGN COMPLETE" if done else "MISSION %d OF %d CLEARED" % [run.index, count]
 	var subtitle := ScenarioManager.display_name(cleared).trim_prefix("missions/")
