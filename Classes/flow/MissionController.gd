@@ -327,19 +327,25 @@ func in_campaign() -> bool:
 # the title. Before the card, which reads the run's report while the board still stands.
 func continue_campaign() -> void:
 	var cleared := run.mission_path()
-	var count := run.campaign.missions.size()
+	var count := run.campaign.steps.size()
 	# Passed: the phase stands until begin_mission clears it, and the log keeps its events until then.
 	run.close_mission(_phase.loadout.stash, game.mission_log.events())
 	var done := run.is_complete()
+	var hub := run.hub_follows()
 	var title := "CAMPAIGN COMPLETE" if done else "MISSION %d OF %d CLEARED" % [run.index, count]
 	var subtitle := ScenarioManager.display_name(cleared).trim_prefix("missions/")
 	var button := "Mission Select"
 	if done:
 		subtitle = "%d of %d missions cleared" % [count, count]
+	elif hub:
+		button = "Continue"
 	else:
 		button = "Next mission: %s" % ScenarioManager.display_name(run.mission_path()).trim_prefix("missions/")
 	await BetweenMissionsCard.show_card(game, run.report, run.results, title, subtitle, button)
-	if done:
+	# The hub (#1730) opens over the same finished board; Next is what begins the next mission.
+	if hub and await HubCard.show_card(game, run) == HubCard.Choice.TITLE:
+		open_mission_select()
+	elif done:
 		open_mission_select()
 	else:
 		begin_mission(run.mission_path())

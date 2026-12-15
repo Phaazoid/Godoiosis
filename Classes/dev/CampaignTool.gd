@@ -1,8 +1,9 @@
 extends VBoxContainer
 class_name CampaignTool
 
-# Project > Campaigns (#1724): authors a `Campaign`, the ordered list of missions a run plays, on the
-# pool chrome every Project-scope editor wears (Load / Update / Delete / New / name / Save As).
+# Project > Campaigns (#1724): authors a `Campaign`, the ordered steps a run plays (each a mission and
+# whether the hub opens after it, #1730), on the pool chrome every Project-scope editor wears
+# (Load / Update / Delete / New / name / Save As).
 # RosterTool's file half, and like it the page edits a COPY. Mission Select reads the saved files by
 # name (Campaign.saved_campaigns), so nothing here has to tell it a campaign changed.
 
@@ -161,19 +162,19 @@ func _on_add_mission_pressed() -> void:
 	var index := mission_picker.selected
 	if index < 0:
 		return
-	current.missions.append(String(mission_picker.get_item_metadata(index)))
+	current.steps.append(CampaignStep.of(String(mission_picker.get_item_metadata(index))))
 	_edited()
 
 
 func _move_mission(index: int, delta: int) -> void:
-	var path := current.missions[index]
-	current.missions.remove_at(index)
-	current.missions.insert(index + delta, path)
+	var step := current.steps[index]   # the whole step, so its hub flag travels with it
+	current.steps.remove_at(index)
+	current.steps.insert(index + delta, step)
 	_edited()
 
 
 func _remove_mission(index: int) -> void:
-	current.missions.remove_at(index)
+	current.steps.remove_at(index)
 	_edited()
 
 
@@ -189,8 +190,8 @@ func _rebuild() -> void:
 		mission_rows.remove_child(child)
 		child.queue_free()
 	var missing := current.missing_missions()
-	for index in current.missions.size():
-		mission_rows.add_child(_mission_row(index, missing.has(current.missions[index])))
+	for index in current.steps.size():
+		mission_rows.add_child(_mission_row(index, missing.has(current.steps[index].mission)))
 	status_label.text = current.start_block_reason()
 	_refresh_buttons()
 
@@ -198,12 +199,24 @@ func _rebuild() -> void:
 func _mission_row(index: int, missing: bool) -> HBoxContainer:
 	var row := HBoxContainer.new()
 	var label := Label.new()
-	var shown := ScenarioManager.display_name(current.missions[index])
+	var shown := ScenarioManager.display_name(current.steps[index].mission)
 	label.text = "%d.  %s" % [index + 1, ("missing: " + shown) if missing else shown]
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	if missing:
 		label.add_theme_color_override("font_color", MISSING_INK)
 	row.add_child(label)
+
+	# No rebuild on a toggle: which row is last, the only thing the box's state depends on, is unchanged.
+	var hub := CheckBox.new()
+	hub.text = "Hub after"
+	hub.button_pressed = current.steps[index].hub_after
+	hub.disabled = index == current.steps.size() - 1
+	hub.tooltip_text = "No hub after the last mission" if hub.disabled \
+			else "Open the camp between this mission and the next"
+	hub.toggled.connect(func(on: bool) -> void:
+		current.steps[index].hub_after = on
+		_mark_dirty())
+	row.add_child(hub)
 
 	var up := Button.new()
 	up.text = "^"
@@ -212,7 +225,7 @@ func _mission_row(index: int, missing: bool) -> HBoxContainer:
 	row.add_child(up)
 	var down := Button.new()
 	down.text = "v"
-	down.disabled = index == current.missions.size() - 1
+	down.disabled = index == current.steps.size() - 1
 	down.pressed.connect(func() -> void: _move_mission(index, 1))
 	row.add_child(down)
 	var remove := Button.new()

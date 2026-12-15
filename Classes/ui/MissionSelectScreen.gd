@@ -307,12 +307,12 @@ func _add_campaigns(parent: Container) -> void:
 		face.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		button.add_child(face)
 		var label := Label.new()
-		var count := campaign.missions.size()
+		var count := campaign.steps.size()
 		label.text = "%s — %d mission%s" % [campaign_name, count, "" if count == 1 else "s"]
 		label.add_theme_font_size_override("font_size", 14)
 		label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		face.add_child(label)
-		var names: Array = campaign.missions.map(
+		var names: Array = campaign.mission_paths().map(
 				func(path: String) -> String: return ScenarioManager.display_name(path).trim_prefix("missions/"))
 		var chain := _fact(null, "  ·  ".join(names), "The missions, in order")
 		chain.size_flags_vertical = Control.SIZE_SHRINK_CENTER

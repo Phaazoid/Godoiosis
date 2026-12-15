@@ -37,11 +37,21 @@ func _init(chain: Campaign) -> void:
 
 
 func mission_path() -> String:
-	return campaign.missions[index] if index < campaign.missions.size() else ""
+	var paths := campaign.mission_paths()
+	return paths[index] if index < paths.size() else ""
 
 
 func is_complete() -> bool:
-	return index >= campaign.missions.size()
+	return index >= campaign.steps.size()
+
+
+# Whether the hub opens before the next mission (#1730): asked after close_mission advanced index, so
+# it reads the CLEARED step. Never after the last mission, whatever its flag says.
+func hub_follows() -> bool:
+	if index <= 0 or is_complete():
+		return false
+	var cleared := campaign.steps[index - 1]
+	return cleared != null and cleared.hub_after
 
 
 # The stash a mission's loadout starts from: the run's once it owns one, else the roster's.
