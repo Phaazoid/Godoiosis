@@ -4,14 +4,15 @@ class_name Campaign
 # An authored chain of missions (#1724): play them in order and the roster carries from one to the
 # next. CampaignRun is the run in progress; this is only the list.
 #
-# Missions are scenario PATHS, never references, so a renamed board cannot hard-fail the file (#596);
+# Each step (CampaignStep, #1730) names a mission and whether the hub opens after it. Missions are
+# scenario PATHS, never references, so a renamed board cannot hard-fail the file (#596);
 # missing_missions() names any path that no longer resolves, and the Mission Select row greys on it.
 #
 # No display_name: a campaign's identity is its FILENAME, a Roster's rule (RosterCatalog).
 
 const CAMPAIGN_DIR := "res://Resources/Campaigns/"
 
-@export var missions: Array[String] = []
+@export var steps: Array[CampaignStep] = []
 
 
 static func saved_campaigns() -> Array[String]:
@@ -36,9 +37,17 @@ static func resolve(name: String) -> Campaign:
 	return campaign
 
 
+# The missions in order, for a reader that wants only the paths.
+func mission_paths() -> Array[String]:
+	var paths: Array[String] = []
+	for step: CampaignStep in steps:
+		paths.append(step.mission if step != null else "")
+	return paths
+
+
 func missing_missions() -> Array[String]:
 	var missing: Array[String] = []
-	for path: String in missions:
+	for path: String in mission_paths():
 		if not ResourceLoader.exists(path):
 			missing.append(path)
 	return missing
@@ -46,7 +55,7 @@ func missing_missions() -> Array[String]:
 
 # Why this campaign cannot start, or "".
 func start_block_reason() -> String:
-	if missions.is_empty():
+	if steps.is_empty():
 		return "This campaign lists no missions."
 	var missing := missing_missions()
 	if not missing.is_empty():

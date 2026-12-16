@@ -29,6 +29,9 @@ var mc: MissionController
 var _events_at_continue: Array[Dictionary] = []
 var _card_tallies := 0
 var _card_mission_line := ""
+# The hub (#1730): whether the last _continue met one, and whether mission 2 had begun while it was up.
+var _hub_seen := false
+var _deploying_under_hub := false
 
 
 func before_test() -> void:
@@ -82,8 +85,8 @@ func _author(roster: String, path: String) -> void:
 
 # Into mission 1's phase of a two-mission run, committed. False when the shipped roster cannot carry the
 # case (fewer than three units, or repeated names -- identity here is by name across board teardowns).
-func _start_run() -> bool:
-	if not await _open_run():
+func _start_run(hubs: Array[bool] = [false, false]) -> bool:
+	if not await _open_run(hubs):
 		return false
 	assert_bool(mc.commit_deployment()).is_true()
 	await await_idle_frame()
@@ -91,7 +94,7 @@ func _start_run() -> bool:
 
 
 # _start_run short of the commit: mission 1's pre-mission phase, open.
-func _open_run() -> bool:
+func _open_run(hubs: Array[bool] = [false, false]) -> bool:
 	var roster := _a_roster()
 	if roster == "":
 		push_warning("no rosters are shipped, so a run cannot be exercised")
@@ -99,7 +102,7 @@ func _open_run() -> bool:
 	_author(roster, FIRST)
 	_author(roster, SECOND)
 	var campaign := Campaign.new()
-	campaign.missions = [FIRST, SECOND]
+	campaign.steps = [CampaignStep.of(FIRST, hubs[0]), CampaignStep.of(SECOND, hubs[1])]
 	mc.start_run(campaign)
 	await await_idle_frame()
 	game.scenario_director.disarm()
@@ -139,8 +142,9 @@ func _a_spare_weapon() -> WeaponInstance:
 	return weapon
 
 
-# Continue, then press the card's button. Returns the card's report as it stood.
-func _continue() -> Array[Dictionary]:
+# Continue, then press the card's button, and the hub's Next when one opens (unless press_next is false,
+# which leaves the hub up). Returns the card's report as it stood.
+func _continue(press_next := true) -> Array[Dictionary]:
 	_events_at_continue = game.mission_log.events()
 	mc.continue_campaign()
 	await await_idle_frame()
@@ -149,13 +153,35 @@ func _continue() -> Array[Dictionary]:
 		if child is BetweenMissionsCard:
 			card = child
 	assert_object(card).override_failure_message("Continue opened no between-missions card").is_not_null()
+	assert_object(_hub()).override_failure_message("the hub opened before the results card closed").is_null()
 	var report: Array[Dictionary] = mc.run.report.duplicate()
 	_card_tallies = card.tallies.size()
 	_card_mission_line = card.mission_line.text if card.mission_line != null else ""
 	card.done.emit()
 	for i in 3:
 		await await_idle_frame()
+	var hub := _hub()
+	_hub_seen = hub != null
+	_deploying_under_hub = hub != null and mc.is_deploying()
+	if hub != null and press_next:
+		hub.next_button.pressed.emit()
+		for i in 3:
+			await await_idle_frame()
 	return report
+
+
+func _hub() -> HubCard:
+	for child: Node in game.card_layer.get_children():
+		if child is HubCard and not child.is_queued_for_deletion():
+			return child
+	return null
+
+
+func _confirm() -> ConfirmCard:
+	for child: Node in game.card_layer.get_children():
+		if child is ConfirmCard and not child.is_queued_for_deletion():
+			return child
+	return null
 
 
 func test_the_roster_carries_into_the_next_mission() -> void:
@@ -413,3 +439,66 @@ func test_each_units_tally_is_the_logs() -> void:
 		"the log held a hit but no unit's tally dealt anything -- the id or the log is not wired").is_greater(0)
 	assert_int(_card_tallies).override_failure_message("the card drew a tally per row").is_equal(report.size())
 	assert_str(_card_mission_line).starts_with("Won in ")
+
+
+# --- The hub (#1730) ---
+
+func test_the_hub_opens_after_the_results_and_next_begins_mission_2() -> void:
+	if not await _start_run([true, false]):
+		return
+	var name := _standing()[0].get_unit_name()
+	await _continue()
+	assert_bool(_hub_seen).override_failure_message("a step marked hub_after opened no hub").is_true()
+	assert_bool(_deploying_under_hub).override_failure_message("mission 2 began while the hub was still up") \
+		.is_false()
+	assert_object(_hub()).override_failure_message("Next did not close the hub").is_null()
+	assert_bool(mc.is_deploying()).override_failure_message("Next did not open mission 2's pre-mission screen") \
+		.is_true()
+	assert_int(mc.run.index).is_equal(1)
+	assert_object(_named(name)).override_failure_message("the roster did not carry through the hub").is_not_null()
+
+
+func test_no_flag_opens_no_hub() -> void:
+	if not await _start_run():
+		return
+	await _continue()
+	assert_bool(_hub_seen).is_false()
+	assert_bool(mc.is_deploying()).is_true()
+
+
+func test_a_flag_on_the_last_step_opens_no_hub() -> void:
+	if not await _start_run([false, true]):
+		return
+	await _continue()
+	assert_bool(mc.commit_deployment()).override_failure_message("fixture: mission 2 would not begin").is_true()
+	await await_idle_frame()
+	await _continue()
+	assert_bool(_hub_seen).override_failure_message("a hub opened after the last mission").is_false()
+	assert_object(mc.run).override_failure_message("Campaign complete did not end the run").is_null()
+	assert_bool(is_instance_valid(mc._select_screen)).override_failure_message("Mission Select is not up").is_true()
+
+
+func test_return_to_title_asks_first() -> void:
+	if not await _start_run([true, false]):
+		return
+	await _continue(false)
+	var hub := _hub()
+	assert_object(hub).is_not_null()
+
+	hub.title_button.pressed.emit()
+	await await_idle_frame()
+	assert_object(_confirm()).override_failure_message("Return to Title did not ask").is_not_null()
+	_confirm().answered.emit(false)
+	for i in 3:
+		await await_idle_frame()
+	assert_object(_hub()).override_failure_message("answering No left the hub").is_not_null()
+	assert_object(mc.run).is_not_null()
+
+	hub.title_button.pressed.emit()
+	await await_idle_frame()
+	_confirm().answered.emit(true)
+	for i in 3:
+		await await_idle_frame()
+	assert_object(_hub()).is_null()
+	assert_object(mc.run).override_failure_message("Return to Title did not end the run").is_null()
+	assert_bool(is_instance_valid(mc._select_screen)).override_failure_message("Mission Select is not up").is_true()

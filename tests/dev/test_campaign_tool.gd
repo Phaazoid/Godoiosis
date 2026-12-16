@@ -1,4 +1,5 @@
-# Project > Campaigns (#1724): authoring a campaign's ordered mission list on the dev page.
+# Project > Campaigns (#1724): authoring a campaign's ordered steps on the dev page, each a mission and
+# whether the hub opens after it (#1730).
 #
 # The cases drive the page's own rows and handlers on a real DevOverlay. Saves go to a user://
 # scratch folder through the page's one writer (_write), as test_roster_tool.gd does, so nothing
@@ -52,6 +53,13 @@ func _row_button(row: int, caption: String) -> Button:
 	return null
 
 
+func _hub_box(row: int) -> CheckBox:
+	for child in tool_page.mission_rows.get_child(row).get_children():
+		if child is CheckBox:
+			return child
+	return null
+
+
 func _row_text(row: int) -> String:
 	return (tool_page.mission_rows.get_child(row).get_child(0) as Label).text
 
@@ -67,13 +75,13 @@ func test_the_saved_order_is_the_order_on_screen() -> void:
 	await _add(0)
 	await _add(1)
 	await _add(0)   # a campaign may revisit a board
-	assert_array(tool_page.current.missions).is_equal([first, second, first])
+	assert_array(tool_page.current.mission_paths()).is_equal([first, second, first])
 
 	_row_button(1, "^").pressed.emit()   # the second row up
 	await await_idle_frame()
 	_row_button(2, "✕").pressed.emit()
 	await await_idle_frame()
-	assert_array(tool_page.current.missions).is_equal([second, first])
+	assert_array(tool_page.current.mission_paths()).is_equal([second, first])
 	assert_bool(_row_button(0, "^").disabled).override_failure_message("the first row offers ^").is_true()
 	assert_bool(_row_button(1, "v").disabled).override_failure_message("the last row offers v").is_true()
 
@@ -82,10 +90,10 @@ func test_the_saved_order_is_the_order_on_screen() -> void:
 	tool_page._write(path, "order")
 	var saved := ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE) as Campaign
 	assert_object(saved).override_failure_message("the save wrote no Campaign").is_not_null()
-	assert_array(saved.missions).override_failure_message("the file's order is not the screen's").is_equal(
+	assert_array(saved.mission_paths()).override_failure_message("the file's order is not the screen's").is_equal(
 			[second, first])
 	for row in tool_page.mission_rows.get_child_count():
-		assert_str(_row_text(row)).contains(ScenarioManager.display_name(saved.missions[row]))
+		assert_str(_row_text(row)).contains(ScenarioManager.display_name(saved.mission_paths()[row]))
 
 
 func test_update_asks_first_and_is_refused_with_nothing_loaded() -> void:
@@ -119,7 +127,7 @@ func test_a_missing_mission_is_drawn_missing_and_the_status_says_why() -> void:
 	assert_str(tool_page.status_label.text).override_failure_message(
 		"an empty campaign read as startable").is_not_empty()
 
-	tool_page.current.missions = [NOWHERE]
+	tool_page.current.steps = [CampaignStep.of(NOWHERE)]
 	tool_page._rebuild()
 	var label := tool_page.mission_rows.get_child(0).get_child(0) as Label
 	assert_str(label.text).contains("missing: ")
@@ -138,3 +146,56 @@ func test_the_unsaved_marker_never_doubles() -> void:
 		tool_page._mark_dirty()
 	assert_int(tool_page.update_button.text.count("*")).override_failure_message(
 		"the marker grew one star per edit: %s" % tool_page.update_button.text).is_equal(1)
+
+
+# --- The Hub after box (#1730) ---
+
+func _two_steps() -> bool:
+	if tool_page.mission_picker.item_count < 2:
+		push_warning("fewer than two missions are shipped, so a hub flag cannot be exercised")
+		return false
+	tool_page._on_new_pressed()
+	await await_idle_frame()
+	await _add(0)
+	await _add(1)
+	return true
+
+
+func test_the_hub_box_writes_the_flag_and_survives_a_save() -> void:
+	if not await _two_steps():
+		return
+	var box := _hub_box(0)
+	assert_object(box).override_failure_message("the row has no Hub after box").is_not_null()
+	box.button_pressed = true   # emits toggled, as a click does
+	await await_idle_frame()
+	assert_bool(tool_page.current.steps[0].hub_after).is_true()
+	assert_bool(tool_page.current.steps[1].hub_after).is_false()
+
+	DirAccess.make_dir_recursive_absolute(SCRATCH_DIR)
+	var path := SCRATCH_DIR + "hub.tres"
+	tool_page._write(path, "hub")
+	var saved := ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE) as Campaign
+	assert_object(saved).is_not_null()
+	assert_bool(saved.steps[0].hub_after).override_failure_message("the flag did not survive the save").is_true()
+	assert_bool(saved.steps[1].hub_after).is_false()
+
+
+func test_a_reorder_carries_the_flag_with_its_mission() -> void:
+	if not await _two_steps():
+		return
+	var first := _picked(0)
+	_hub_box(0).button_pressed = true
+	_row_button(0, "v").pressed.emit()
+	await await_idle_frame()
+	assert_str(tool_page.current.steps[1].mission).is_equal(first)
+	assert_bool(tool_page.current.steps[1].hub_after).override_failure_message("the flag stayed behind").is_true()
+	assert_bool(tool_page.current.steps[0].hub_after).is_false()
+	assert_bool(_hub_box(1).button_pressed).override_failure_message("the moved row's box reads unticked").is_true()
+
+
+func test_the_last_rows_hub_box_is_disabled() -> void:
+	if not await _two_steps():
+		return
+	assert_bool(_hub_box(0).disabled).is_false()
+	assert_bool(_hub_box(1).disabled).override_failure_message("the last row offers a hub").is_true()
+	assert_str(_hub_box(1).tooltip_text).is_not_empty()
