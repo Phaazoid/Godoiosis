@@ -247,3 +247,32 @@ func test_the_last_rows_interlude_picker_is_disabled() -> void:
 	assert_bool(_interlude_picker(0).disabled).is_false()
 	assert_bool(_interlude_picker(1).disabled).override_failure_message("the last row offers an interlude") \
 		.is_true()
+
+
+# A step's interlude is an ext_resource, so a timeline deleted since must not fail the campaign (#608):
+# it loads with that interlude gone. Hand-written text, because the fault lives in the LOADER.
+func test_a_campaign_that_lost_its_interlude_loads_degraded() -> void:
+	DirAccess.make_dir_recursive_absolute(SCRATCH_DIR)
+	var path := SCRATCH_DIR + "lost_interlude.tres"
+	var gone := "res://Scenarios/dialog/__no_such_timeline_1730.dtl"   # never written: a res:// path, or the foreign gate refuses the file
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	f.store_string('[gd_resource type="Resource" script_class="Campaign" format=3]\n\n'
+		+ '[ext_resource type="Script" path="res://Classes/flow/Campaign.gd" id="1_c"]\n'
+		+ '[ext_resource type="Script" path="res://Classes/flow/CampaignStep.gd" id="2_s"]\n'
+		+ '[ext_resource type="Resource" path="%s" id="3_t"]\n\n' % gone
+		+ '[sub_resource type="Resource" id="Resource_a"]\nscript = ExtResource("2_s")\n'
+		+ 'mission = "%s"\nhub_after = true\ninterlude = ExtResource("3_t")\n\n' % NOWHERE
+		+ '[resource]\nscript = ExtResource("1_c")\n'
+		+ 'steps = Array[ExtResource("2_s")]([SubResource("Resource_a")])\n')
+	f.close()
+	assert_object(ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE)).override_failure_message(
+		"fixture: Godot loaded the file whole, so nothing here is degraded").is_null()
+
+	var campaign := Campaign.from_file(path)
+	ContentRepair.forget(path)
+	assert_object(campaign).override_failure_message("a lost interlude failed the whole campaign").is_not_null()
+	assert_int(campaign.steps.size()).is_equal(1)
+	assert_object(campaign.steps[0].interlude).is_null()
+	assert_str(campaign.steps[0].mission).is_equal(NOWHERE)
+	assert_bool(campaign.steps[0].hub_after).override_failure_message("the repair lost the rest of the step") \
+		.is_true()
