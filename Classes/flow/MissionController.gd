@@ -724,6 +724,7 @@ func _open_camp() -> void:
 	if choice == HubCard.Choice.TITLE:
 		open_mission_select()
 	else:
+		run.end_interval()   # the camp's assignments do their work (#1731)
 		begin_mission(run.mission_path())
 
 

@@ -18,3 +18,6 @@ const FILE_ONLY_FIELDS: Array[StringName] = [&"carried_order"]
 @export var fallen: Array[String] = []
 @export var stash: Array[Item] = []
 @export var owns_stash := false
+@export var placements: Dictionary[String, Assignment.Kind] = {}
+@export var recovery_picks: Dictionary[String, Vector2i] = {}
+@export var regrowing: Dictionary[String, Dictionary] = {}

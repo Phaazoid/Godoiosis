@@ -71,6 +71,7 @@ class LimbFitting:
 	var state: LimbState = LimbState.NATURAL
 	var prosthetic_stat: int = 0             # meaningful only when PROSTHETIC and there's no real item (dev/test placeholder fittings)
 	var prosthetic_item: WeaponInstance = null   # the specific carried instance, not just its template
+	var aura_taken: Elemental.Element = Elemental.Element.NONE   # the pool this slot's loss taxed; regrowth returns it (#1733)
 
 var limbs: Dictionary[LimbSlot, LimbFitting] = {}
 
@@ -121,6 +122,7 @@ func copy(twins: Dictionary[WeaponInstance, WeaponInstance] = {}) -> UnitInstanc
 		var twin := LimbFitting.new()
 		twin.state = fitting.state
 		twin.prosthetic_stat = fitting.prosthetic_stat
+		twin.aura_taken = fitting.aura_taken
 		var item := fitting.prosthetic_item
 		twin.prosthetic_item = twins[item] if item != null and twins.has(item) else item
 		c.limbs[slot] = twin
@@ -246,14 +248,15 @@ func sever_next_limb() -> bool:
 	fitting.state = LimbState.EMPTY
 	fitting.prosthetic_stat = 0
 	fitting.prosthetic_item = null
-	_apply_maim_aura_tax()
+	fitting.aura_taken = _apply_maim_aura_tax()
 	return true
 
-func _apply_maim_aura_tax() -> void:
+# The pool taxed, NONE when there was none to take from.
+func _apply_maim_aura_tax() -> Elemental.Element:
 	# Audit A3: each lost limb costs -1 off the HIGHEST aura pool. Ties -> element enum
 	# order (deliberately provisional -- a more interesting deterministic tiebreak, e.g.
 	# primary affinity or a "humors" selector, is parked design work, see #77).
-	# One-way: regrowth restores it, and regrowth is between-battle territory (not built).
+	# Regrowth gives the point back to this pool (Recovery, #1733), which is why it is returned.
 	var best := Elemental.Element.NONE
 	var best_val := 0
 	for element in Elemental.SIGIL_ELEMENTS:
@@ -263,6 +266,7 @@ func _apply_maim_aura_tax() -> void:
 			best = element
 	if best != Elemental.Element.NONE:
 		aura[best] = best_val - 1
+	return best
 
 func get_element_aura(element: Elemental.Element) -> int:
 	return aura.get(element, 0)
