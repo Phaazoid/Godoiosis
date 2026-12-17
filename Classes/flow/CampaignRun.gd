@@ -2,8 +2,8 @@ extends RefCounted
 class_name CampaignRun
 
 # A campaign in progress (#1724): which mission is next, who carries, who fell, and the stash (#1727).
-# Held by MissionController and null outside a run. MEMORY ONLY: quitting ends the run (saving it is
-# #186).
+# Held by MissionController and null outside a run. Saved only at camp, as a CampaignSave (#186):
+# to_save()/from_save() are its two doors, and every field is SAVED or SESSION below.
 #
 # THE STASH: mission 1's roster seeds it, and from the first victory on the run owns it, so a later
 # mission's authored stash is ignored (new gear arrives as rewards, #1728). The fallen's gear is lost
@@ -15,7 +15,14 @@ class_name CampaignRun
 # A character is keyed by its character FILE (Unit.unit_data_source). A unit with no file never merges
 # with a roster entry; it is carried under a key of its own and still offered.
 
+# Every field, sorted by what a save at camp does with it (#186). A law test refuses one in neither.
+const SAVED_FIELDS: Array[StringName] = [&"campaign", &"campaign_name", &"index", &"carried", &"fallen",
+	&"stash", &"owns_stash"]
+const SESSION_FIELDS: Array[StringName] = [&"report", &"results", &"_began"]
+
 var campaign: Campaign
+# The campaign file's name, for the save slot's label; "" for one built in memory.
+var campaign_name := ""
 var index := 0
 # key -> the unit's snapshot entry, battle half already forgotten. Insertion order is offer order.
 var carried: Dictionary[String, ScenarioUnitEntry] = {}
@@ -32,8 +39,57 @@ var results: Dictionary = {}
 var _began: Array[Dictionary] = []
 
 
-func _init(chain: Campaign) -> void:
+func _init(chain: Campaign, chain_name := "") -> void:
 	campaign = chain
+	campaign_name = chain_name
+
+
+# The run's file form. Copies throughout, so the run and the file share nothing.
+func to_save() -> CampaignSave:
+	var save := CampaignSave.new()
+	save.campaign = campaign.duplicate(true)   # steps only: no WeaponInstance inside a Campaign
+	save.campaign_name = campaign_name
+	save.index = index
+	for key: String in carried:
+		save.carried[key] = _copy_entry(carried[key])
+		save.carried_order.append(key)
+	save.fallen = fallen.duplicate()
+	save.stash = _copy_items(stash)
+	save.owns_stash = owns_stash
+	return save
+
+
+# The run a save holds, copied out of it: load() serves the slot from the cache, so a second load of
+# the same slot must not hand this run's objects to another.
+static func from_save(save: CampaignSave) -> CampaignRun:
+	var run := CampaignRun.new(save.campaign.duplicate(true), save.campaign_name)
+	run.index = save.index
+	for key: String in save.carried_order:
+		run.carried[key] = _copy_entry(save.carried[key])
+	run.fallen = save.fallen.duplicate()
+	run.stash = _copy_items(save.stash)
+	run.owns_stash = save.owns_stash
+	return run
+
+
+# The run's entry copy (entries_for's duplicate()), with its inventory copied by copy_for_grant, index
+# for index: equipped_index and the prosthetic links point into it.
+static func _copy_entry(entry: ScenarioUnitEntry) -> ScenarioUnitEntry:
+	var copy := entry.duplicate() as ScenarioUnitEntry
+	var items: Array[Item] = []
+	for item: Item in entry.inventory:
+		items.append(item.copy_for_grant() if item != null else null)
+	copy.inventory = items
+	return copy
+
+
+static func _copy_items(items: Array[Item]) -> Array[Item]:
+	var out: Array[Item] = []
+	for item: Item in items:
+		var copy: Item = item.copy_for_grant() if item != null else null
+		if copy != null:   # copy_for_grant answers null for an unmapped family
+			out.append(copy)
+	return out
 
 
 func mission_path() -> String:
@@ -153,11 +209,7 @@ func close_mission(left_in_stash: Array[Item], events: Array[Dictionary]) -> voi
 		report.append(line)
 	if not _began.is_empty():
 		carried = next
-		stash.clear()
-		for item: Item in left_in_stash:
-			var copy: Item = item.copy_for_grant() if item != null else null
-			if copy != null:   # copy_for_grant answers null for an unmapped family (Loadout.from_roster)
-				stash.append(copy)
+		stash = _copy_items(left_in_stash)
 		owns_stash = true
 	_began.clear()
 	index += 1

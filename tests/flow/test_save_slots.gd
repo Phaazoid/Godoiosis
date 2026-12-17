@@ -112,9 +112,28 @@ func test_an_unreadable_slot_reads_as_null_not_a_crash() -> void:
 	assert_bool(DevWidgets.save_over(wrong, ScenarioManager.slot_path(3))).is_true()
 	assert_object(game.scenario_manager.load_slot(3)).is_null()
 
+	# (A SaveGame with no board AND no run: a campaign save carries a run in the board's place, #186.)
 	var boardless := SaveGame.new()
 	assert_bool(DevWidgets.save_over(boardless, ScenarioManager.slot_path(2))).is_true()
 	assert_object(game.scenario_manager.load_slot(2)).is_null()
+
+
+# #186: a campaign run saved at camp has no board, and the slot list names the camp, not a battle.
+func test_a_run_save_loads_without_a_board_and_reads_as_camp() -> void:
+	var save := SaveGame.new()
+	save.run = CampaignSave.new()
+	save.run.campaign = Campaign.new()
+	save.run.campaign_name = "Trail"
+	save.mission_path = FAKE_MISSION
+	assert_bool(DevWidgets.save_over(save, ScenarioManager.slot_path(2))).is_true()
+	var loaded: SaveGame = game.scenario_manager.load_slot(2)
+	assert_object(loaded).override_failure_message("a run save read as unreadable").is_not_null()
+	assert_object(loaded.run).is_not_null()
+	var screen := SaveLoadScreen.new()
+	var label := screen._slot_label(2, loaded, true)
+	screen.free()
+	assert_str(label).starts_with("Slot 2 — Camp: Trail, next: %s — " % ScenarioManager.display_name(
+		FAKE_MISSION).trim_prefix("missions/"))
 
 
 # #1555: a slot is a file anyone can drop into the saves folder, and the Load screen opens all three.

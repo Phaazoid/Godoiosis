@@ -1,5 +1,6 @@
-# The between-missions hub (#1730), built alone on the real scene: what its rows explain, that Esc does
-# not close it, and that a real click reaches its buttons through GameView's stretch.
+# The between-missions hub (#1730), built alone on the real scene: which rows are live (Save, #186), what
+# its greyed rows explain, that Esc does not close it, and that a real click reaches its buttons through
+# GameView's stretch. save_dir is redirected: the save screen reads the slots.
 #
 # Clicks and keys are REAL (Input.parse_input_event into the window), test_cards_outrank_live_surfaces'
 # way, so GUI picking is what is under test. The run's mission paths need not exist: the card only
@@ -9,6 +10,7 @@ extends GdUnitTestSuite
 const MAIN_SCENE := "res://Scenes/Main.tscn"
 const FIRST := "res://Scenarios/missions/__hub_1730_a.tres"
 const SECOND := "res://Scenarios/missions/__hub_1730_b.tres"
+const TEST_SAVE_DIR := "user://__test_saves_1730/"
 
 var _main: Node
 var game: Node2D
@@ -16,6 +18,7 @@ var _choices: Array[int] = []
 
 
 func before_test() -> void:
+	ScenarioManager.save_dir = TEST_SAVE_DIR
 	get_tree().root.size = Vector2i(1280, 720)
 	_main = (load(MAIN_SCENE) as PackedScene).instantiate()
 	_main.name = "Main"
@@ -40,6 +43,7 @@ func after_test() -> void:
 	get_tree().root.remove_child(_main)
 	_main.free()
 	await await_idle_frame()
+	ScenarioManager.save_dir = ScenarioManager.DEFAULT_SAVE_DIR
 
 
 func _open() -> HubCard:
@@ -97,6 +101,7 @@ func test_every_greyed_row_says_why() -> void:
 			"'%s' is greyed with no reason" % button.text).is_not_empty()
 	assert_bool(card.next_button.disabled).is_false()
 	assert_bool(card.title_button.disabled).is_false()
+	assert_bool(card.save_button.disabled).override_failure_message("the camp's Save Game is greyed (#186)").is_false()
 
 
 func test_esc_does_not_close_the_hub() -> void:
@@ -129,3 +134,19 @@ func test_the_hubs_buttons_catch_their_clicks() -> void:
 	await _click(card.next_button)
 	assert_array(_choices).override_failure_message("a real click on Next did not reach it") \
 		.is_equal([HubCard.Choice.NEXT])
+
+
+# #186: Save Game opens the save screen over the camp, and backing out leaves the camp up.
+func test_save_game_opens_the_save_screen_over_the_camp() -> void:
+	var card := await _open()
+	await _click(card.save_button)
+	var screen: SaveLoadScreen = null
+	for child: Node in game.card_layer.get_children():
+		if child is SaveLoadScreen and not child.is_queued_for_deletion():
+			screen = child
+	assert_object(screen).override_failure_message("Save Game opened no save screen").is_not_null()
+	screen.finished.emit(-1)
+	await _pump()
+	assert_bool(is_instance_valid(card) and card.is_inside_tree()).override_failure_message(
+		"backing out of the save screen closed the camp").is_true()
+	assert_array(_choices).is_empty()
