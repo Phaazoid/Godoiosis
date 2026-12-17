@@ -162,6 +162,7 @@ func _seeded_unit() -> Dictionary:
 	var fitting: UnitInstance.LimbFitting = instance.limbs[UnitInstance.LimbSlot.ARM_R]
 	fitting.state = UnitInstance.LimbState.PROSTHETIC
 	fitting.prosthetic_stat = 3
+	fitting.aura_taken = Elemental.Element.FIRE
 	fitting.prosthetic_item = prosthetic
 	return {"unit": unit, "prosthetic": prosthetic, "armor": armor}
 

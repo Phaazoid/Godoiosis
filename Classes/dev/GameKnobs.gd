@@ -512,6 +512,7 @@ const SQUAD_LINES_SCRIPT := "res://Classes/board/SquadLines2D.gd"
 const UNIT_VISUALS_SCRIPT := "res://Classes/units/UnitVisuals.gd"
 const MUSIC_DIRECTOR_SCRIPT := "res://Classes/audio/MusicDirector.gd"
 const LETHALITY_RULES_SCRIPT := "res://Classes/actions/resolution/LethalityRules.gd"
+const ASSIGNMENT_SCRIPT := "res://Classes/flow/Assignment.gd"
 const STAGING_DUST_SCRIPT := "res://Classes/presentation/StagingDust.gd"
 const ARC_LIGHTNING_SCRIPT := "res://Classes/presentation/ArcLightning.gd"
 const SHOCK_SPARKS_SCRIPT := "res://Classes/presentation/ShockSparks.gd"
@@ -1819,6 +1820,10 @@ const CLASS_KNOBS: Array[Dictionary] = [
 	{"group": "Limb loss", "label": "Limb loss damage (wounded)", "static": "LIMB_LOSS_DAMAGE_WOUNDED",
 		"script": LETHALITY_RULES_SCRIPT, "min": 1, "max": 40, "step": 1,
 		"tip": "The same threshold once the unit has gone down this battle. Lower than the fresh one, so a unit that has been down is easier to maim."},
+	# How long Recovery takes to regrow a limb (#1733), a static on Assignment read at each camp's Next.
+	{"group": "Recovery", "label": "Camps to regrow a limb", "static": "REGROW_CAMPS",
+		"script": ASSIGNMENT_SCRIPT, "min": 1, "max": 6, "step": 1,
+		"tip": "How many camps a unit spends on Recovery before a lost limb grows back, with the aura point it cost. Fitting a prosthetic always takes one camp, so this is how much slower the alchemist's way is."},
 ]
 
 
@@ -1915,6 +1920,7 @@ const GROUP_TABS: Dictionary[String, String] = {
 	"Pre-mission screen": "Mission",
 	# The first gameplay RULES on this panel (#1174) -- a tab of their own, since nothing else here is one.
 	"Limb loss": "Rules",
+	"Recovery": "Rules",
 	# Its own tab with one row in it, which is thin today and is where the lethality stings and any
 	# ducking land next -- a crossfade length has nothing to do with any other tab's subject.
 	"Music": "Audio",
@@ -2435,6 +2441,7 @@ static func read_static(name: String) -> Variant:
 		"CROSSFADE_SECONDS": return MusicDirector.CROSSFADE_SECONDS
 		"LIMB_LOSS_DAMAGE": return LethalityRules.LIMB_LOSS_DAMAGE
 		"LIMB_LOSS_DAMAGE_WOUNDED": return LethalityRules.LIMB_LOSS_DAMAGE_WOUNDED
+		"REGROW_CAMPS": return Assignment.REGROW_CAMPS
 		"URGENT_ROUNDS": return MissionStatusPanel.URGENT_ROUNDS
 		"URGENT_COLOR": return MissionStatusPanel.URGENT_COLOR
 		"CARD_SLIDE_SECONDS": return PreMissionScreen.CARD_SLIDE_SECONDS
@@ -3318,6 +3325,9 @@ static func write_static(host: Node3D, name: String, value: Variant) -> void:
 		"LIMB_LOSS_DAMAGE_WOUNDED":
 			LethalityRules.LIMB_LOSS_DAMAGE_WOUNDED = int(value)
 			Glossary.refresh()
+			return
+		"REGROW_CAMPS":
+			Assignment.REGROW_CAMPS = int(value)
 			return
 		# The mission clock (#101). These DO need a re-apply: the status panel is push-refreshed from
 		# MissionController's write points, so with nothing happening on the board -- which is exactly

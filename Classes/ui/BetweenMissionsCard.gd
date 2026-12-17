@@ -139,17 +139,7 @@ func _row(line: Dictionary) -> Control:
 	if is_instance_valid(unit) and not line["fallen"]:
 		body.add_child(AuraRing.for_portrait(unit, line["sprite"], PORTRAIT))
 	else:
-		var sprite := TextureRect.new()
-		var ink := AtlasTexture.new()   # the character, not the sheet's padding (MapSpriteInk)
-		ink.atlas = line["sprite"]
-		var side := maxi(MapSpriteInk.INK_RECT.size.x, MapSpriteInk.INK_RECT.size.y) + 4
-		ink.region = Rect2(MapSpriteInk.ink_centre(MapSpriteInk.SHEET) - Vector2(side, side) * 0.5, Vector2(side, side))
-		sprite.texture = ink
-		sprite.custom_minimum_size = Vector2(PORTRAIT, PORTRAIT)
-		sprite.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		sprite.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		body.add_child(sprite)
+		body.add_child(bare_portrait(line["sprite"], PORTRAIT))
 
 	var meta := VBoxContainer.new()
 	meta.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -195,6 +185,22 @@ func _row(line: Dictionary) -> Control:
 		var note := "Downed — back on their feet, full HP"
 		changes.add_child(_change(note, QueueStyle.ink(QueueStyle.Role.HEADER_TEXT), note))
 	return panel
+
+
+# A map sprite cropped to the character, with no aura ring: for a unit with no live node (the fallen
+# here, every carried entry on AssignmentsCard).
+static func bare_portrait(sheet: Texture2D, px: float) -> TextureRect:
+	var sprite := TextureRect.new()
+	var ink := AtlasTexture.new()   # the character, not the sheet's padding (MapSpriteInk)
+	ink.atlas = sheet
+	var side := maxi(MapSpriteInk.INK_RECT.size.x, MapSpriteInk.INK_RECT.size.y) + 4
+	ink.region = Rect2(MapSpriteInk.ink_centre(MapSpriteInk.SHEET) - Vector2(side, side) * 0.5, Vector2(side, side))
+	sprite.texture = ink
+	sprite.custom_minimum_size = Vector2(px, px)
+	sprite.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	sprite.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	return sprite
 
 
 func _change(text: String, ink: Color, tip: String) -> Label:

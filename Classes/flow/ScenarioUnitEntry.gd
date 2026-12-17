@@ -61,6 +61,7 @@ class_name ScenarioUnitEntry
 @export var limb_states: Dictionary[UnitInstance.LimbSlot, UnitInstance.LimbState] = {}
 @export var limb_prosthetic_stats: Dictionary[UnitInstance.LimbSlot, int] = {}   # placeholder fittings (no real item)
 @export var limb_prosthetic_items: Dictionary[UnitInstance.LimbSlot, int] = {}   # index into inventory; re-linked on load
+@export var limb_aura_taken: Dictionary[UnitInstance.LimbSlot, Elemental.Element] = {}   # LimbFitting.aura_taken, a taxed slot only
 
 # --- Battle-scoped state (#87): a save is a true mid-battle snapshot, captured explicitly
 # (not @export'd on Unit/WeaponInstance, so a mission boundary still resets for free). ---
@@ -151,7 +152,7 @@ const BATTLE_FIELDS: Array[StringName] = [&"current_hp", &"weapon_battle_states"
 const CARRIED_FIELDS: Array[StringName] = [&"unit_data", &"state_saved", &"jobs", &"stats",
 	&"inventory", &"equipped_index", &"worn_armor_index", &"weapon_proficiency", &"aura", &"affinity",
 	&"is_alkahest_affine", &"affinity_saved", &"limb_states", &"limb_prosthetic_stats",
-	&"limb_prosthetic_items", &"attunement"]
+	&"limb_prosthetic_items", &"limb_aura_taken", &"attunement"]
 
 # What a mission boundary drops (#1724): the ONE statement of it. Every BATTLE field back to its default.
 func forget_battle() -> void:
@@ -178,6 +179,66 @@ func spawns_as_body() -> bool:
 # a saved job (Water Walker) is part of the body and does not exist at spawn time. "" = it stands.
 func stand_block_reason(unit: Unit, board: BoardContext) -> String:
 	return RulesService.stand_block_reason(board, cell, unit.state, spawns_as_body())
+
+# --- Recovery (#1733): a carried snapshot healed at camp, where no Unit exists ---
+# These write this entry's own limb fields in capture_unit_state's shape, judged by UnitInstance's one
+# install rule. Every collection is replaced, never edited in place: a shallow duplicate() shares them.
+
+func lost_limbs() -> Array[UnitInstance.LimbSlot]:
+	var lost: Array[UnitInstance.LimbSlot] = []
+	for slot: UnitInstance.LimbSlot in UnitInstance.LIMB_SHORT:
+		if limb_states.get(slot, UnitInstance.LimbState.NATURAL) == UnitInstance.LimbState.EMPTY:
+			lost.append(slot)
+	return lost
+
+
+# "" = `item` can be fitted to `slot`.
+func fit_block_reason(slot: UnitInstance.LimbSlot, item: WeaponInstance) -> String:
+	var limb: String = UnitInstance.LIMB_FULL[slot].to_lower()
+	if not lost_limbs().has(slot):
+		return "The %s is not lost." % limb
+	if not UnitInstance.can_install_as_prosthetic(slot, item):
+		return "That does not fit a %s." % limb
+	if inventory.filter(func(i: Item) -> bool: return i != null).size() >= Unit.MAX_INVENTORY_SIZE:
+		return "Carrying %d of %d: no room for the prosthetic." % [Unit.MAX_INVENTORY_SIZE, Unit.MAX_INVENTORY_SIZE]
+	return ""
+
+
+# The prosthetic joins the inventory and the slot links to it by index, as a capture would write it.
+func fit_prosthetic(slot: UnitInstance.LimbSlot, item: WeaponInstance) -> bool:
+	if fit_block_reason(slot, item) != "":
+		return false
+	var items := inventory.duplicate()
+	items.append(item)
+	inventory = items
+	var states := limb_states.duplicate()
+	states[slot] = UnitInstance.LimbState.PROSTHETIC
+	limb_states = states
+	var links := limb_prosthetic_items.duplicate()
+	links[slot] = items.size() - 1
+	limb_prosthetic_items = links
+	var stats_by_slot := limb_prosthetic_stats.duplicate()
+	stats_by_slot.erase(slot)
+	limb_prosthetic_stats = stats_by_slot
+	return true
+
+
+# The limb is the unit's own again, and the aura point its loss took goes back to that pool.
+func regrow_limb(slot: UnitInstance.LimbSlot) -> bool:
+	if not lost_limbs().has(slot):
+		return false
+	var states := limb_states.duplicate()
+	states[slot] = UnitInstance.LimbState.NATURAL
+	limb_states = states
+	var taken: Elemental.Element = limb_aura_taken.get(slot, Elemental.Element.NONE)
+	var records := limb_aura_taken.duplicate()
+	records.erase(slot)
+	limb_aura_taken = records
+	if taken != Elemental.Element.NONE:
+		var pools := aura.duplicate()
+		pools[taken] = pools.get(taken, 0) + 1
+		aura = pools
+	return true
 
 # Snapshot the unit's persistent side of the seam. Inventory copies via copy_for_grant()
 # — never duplicate(true), which would fork a WeaponInstance off its shared template. An
@@ -219,9 +280,12 @@ func capture_unit_state(unit: Unit) -> void:
 	limb_states = {}
 	limb_prosthetic_stats = {}
 	limb_prosthetic_items = {}
+	limb_aura_taken = {}
 	for slot in UnitInstance.LimbSlot.values():
 		var fitting: UnitInstance.LimbFitting = inst.limbs[slot]
 		limb_states[slot] = fitting.state
+		if fitting.aura_taken != Elemental.Element.NONE:
+			limb_aura_taken[slot] = fitting.aura_taken
 		if fitting.state != UnitInstance.LimbState.PROSTHETIC:
 			continue
 		if fitting.prosthetic_item == null:
@@ -352,6 +416,7 @@ func apply_unit_state(unit: Unit) -> void:
 		var fitting: UnitInstance.LimbFitting = inst.limbs[slot]
 		fitting.state = limb_states[slot]
 		fitting.prosthetic_stat = limb_prosthetic_stats.get(slot, 0)
+		fitting.aura_taken = limb_aura_taken.get(slot, Elemental.Element.NONE)
 		fitting.prosthetic_item = null
 		var idx: int = limb_prosthetic_items.get(slot, -1)
 		if idx >= 0 and idx < unit.inventory.size():
