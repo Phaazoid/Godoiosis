@@ -110,6 +110,14 @@ func hub_follows() -> bool:
 	return cleared != null and cleared.hub_after
 
 
+# The cleared step's interlude (#1730), asked like hub_follows: null for none, and after the last mission.
+func interlude() -> DialogicTimeline:
+	if index <= 0 or is_complete():
+		return null
+	var cleared := campaign.steps[index - 1]
+	return cleared.interlude if cleared != null else null
+
+
 # The stash a mission's loadout starts from: the run's once it owns one, else the roster's.
 func stash_for(authored: Array[Item]) -> Array[Item]:
 	return stash if owns_stash else authored

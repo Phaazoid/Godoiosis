@@ -1,5 +1,5 @@
-# Project > Campaigns (#1724): authoring a campaign's ordered steps on the dev page, each a mission and
-# whether the hub opens after it (#1730).
+# Project > Campaigns (#1724): authoring a campaign's ordered steps on the dev page, each a mission, its
+# interlude and whether the hub opens after it (#1730).
 #
 # The cases drive the page's own rows and handlers on a real DevOverlay. Saves go to a user://
 # scratch folder through the page's one writer (_write), as test_roster_tool.gd does, so nothing
@@ -199,3 +199,51 @@ func test_the_last_rows_hub_box_is_disabled() -> void:
 	assert_bool(_hub_box(0).disabled).is_false()
 	assert_bool(_hub_box(1).disabled).override_failure_message("the last row offers a hub").is_true()
 	assert_str(_hub_box(1).tooltip_text).is_not_empty()
+
+
+# --- The interlude picker (#1730 slice 3) ---
+
+func _interlude_picker(row: int) -> OptionButton:
+	for child in tool_page.mission_rows.get_child(row).get_children():
+		if child is OptionButton:
+			return child
+	return null
+
+
+func test_the_interlude_picker_writes_the_step_and_survives_a_save() -> void:
+	if not await _two_steps():
+		return
+	var picker := _interlude_picker(0)
+	assert_object(picker).override_failure_message("the row has no interlude picker").is_not_null()
+	if picker.item_count < 2:
+		push_warning("no Dialogic timeline is registered, so an interlude cannot be picked")
+		return
+	var name := picker.get_item_text(1)
+	var path := String(DialogicSource.directory("dtl")[name])
+	picker.select(1)
+	picker.item_selected.emit(1)   # as a pick does
+	await await_idle_frame()
+	assert_object(tool_page.current.steps[0].interlude).is_not_null()
+	assert_str(tool_page.current.steps[0].interlude.resource_path).is_equal(path)
+
+	DirAccess.make_dir_recursive_absolute(SCRATCH_DIR)
+	var file := SCRATCH_DIR + "interlude.tres"
+	tool_page._write(file, "interlude")
+	var saved := ResourceLoader.load(file, "", ResourceLoader.CACHE_MODE_IGNORE) as Campaign
+	assert_object(saved.steps[0].interlude).override_failure_message("the interlude did not survive the save") \
+		.is_not_null()
+	assert_str(saved.steps[0].interlude.resource_path).is_equal(path)
+	assert_object(saved.steps[1].interlude).is_null()
+
+	picker.select(0)
+	picker.item_selected.emit(0)
+	assert_object(tool_page.current.steps[0].interlude).override_failure_message("(no interlude) left one set") \
+		.is_null()
+
+
+func test_the_last_rows_interlude_picker_is_disabled() -> void:
+	if not await _two_steps():
+		return
+	assert_bool(_interlude_picker(0).disabled).is_false()
+	assert_bool(_interlude_picker(1).disabled).override_failure_message("the last row offers an interlude") \
+		.is_true()
