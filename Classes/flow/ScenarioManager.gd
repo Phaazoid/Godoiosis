@@ -27,8 +27,8 @@ static func scenario_path(scenario_name: String) -> String:
 # anything under Scenarios/ is picked up by Mission Select's scan and #9's integrity suite.
 const SLOT_COUNT := 3
 const DEFAULT_SAVE_DIR := "user://saves/"
-# Why save_to_slot refuses during a campaign run (#1724); the pause menu greys its row with it.
-const SAVE_REFUSED_CAMPAIGN := "A campaign can't be saved yet."
+# Why save_to_slot refuses in a campaign run away from camp (#186); the pause menu greys its row with it.
+const SAVE_REFUSED_CAMPAIGN := "In a campaign, save at camp."
 # Injectable for TESTS ONLY -- suites redirect it so falsification runs never touch real slots.
 static var save_dir := DEFAULT_SAVE_DIR
 
@@ -217,6 +217,10 @@ func save_scenario(scenario_name: String, status_label: Label = null, authored :
 # Refuses on a board with no loaded mission (Save is only offered there, but the handler is the
 # real gate -- the disabled row is only its surface).
 func save_to_slot(slot: int) -> bool:
+	# A campaign run saves only at camp, and as the run (#186): a board slot would drop the run.
+	# First, since the camp stands on a finished board, or on none after a resume.
+	if game.mission_controller.in_campaign():
+		return _save_run_to_slot(slot)
 	if last_loaded_path == "":
 		push_warning("No mission loaded -- nothing to save")
 		return false
@@ -234,14 +238,21 @@ func save_to_slot(slot: int) -> bool:
 	if game.mission_controller.is_over():
 		push_warning("Cannot save once the mission is over -- restart it to play again")
 		return false
-	# Refused during a campaign run (#1724): a slot holds only the board, so loading it would drop the
-	# run without a word. Saving a run is #186.
-	if game.mission_controller.in_campaign():
-		push_warning(SAVE_REFUSED_CAMPAIGN)
-		return false
 	var save := SaveGame.new()
 	save.scenario = capture_scenario(display_name(last_loaded_path), false)
 	save.mission_path = last_loaded_path
+	save.saved_at = int(Time.get_unix_time_from_system())
+	save.version = Build.version()
+	return DevWidgets.save_over(save, slot_path(slot))
+
+func _save_run_to_slot(slot: int) -> bool:
+	var mc: MissionController = game.mission_controller
+	if not mc.at_camp():
+		push_warning(SAVE_REFUSED_CAMPAIGN)
+		return false
+	var save := SaveGame.new()
+	save.run = mc.run.to_save()
+	save.mission_path = mc.run.mission_path()
 	save.saved_at = int(Time.get_unix_time_from_system())
 	save.version = Build.version()
 	return DevWidgets.save_over(save, slot_path(slot))
@@ -256,7 +267,7 @@ func load_slot(slot: int) -> SaveGame:
 		push_error("Save slot %d was refused at %s -- %s" % [slot, path, refused])
 		return null
 	var save := load(path) as SaveGame
-	if save == null or save.scenario == null:
+	if save == null or (save.scenario == null and save.run == null):
 		push_error("Save slot %d is unreadable at %s" % [slot, path])
 		return null
 	return save

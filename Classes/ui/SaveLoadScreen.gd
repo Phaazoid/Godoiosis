@@ -31,7 +31,8 @@ func _build(mode: Mode, confirm_load: bool, game_node: Node) -> void:
 	var content := _build_chrome(game_node)
 	_build_title(content, "SAVE GAME" if mode == Mode.SAVE else "LOAD GAME")
 
-	if mode == Mode.SAVE:
+	# At camp there is no plan to lose (#186).
+	if mode == Mode.SAVE and not game_node.mission_controller.at_camp():
 		# #87 deliberately excludes the queued plan, and a save screen is where a player would
 		# otherwise learn that the hard way.
 		var note := _build_body(content, "Queued orders are not saved — re-issue them after loading.")
@@ -63,6 +64,9 @@ func _slot_label(slot: int, save: SaveGame, on_disk: bool) -> String:
 	if save == null:
 		return "Slot %d — %s" % [slot, "unreadable save" if on_disk else "Empty"]
 	var mission := ScenarioManager.display_name(save.mission_path).trim_prefix("missions/")
+	if save.run != null:   # a run saved at camp (#186); mission_path is its next mission
+		var campaign := save.run.campaign_name if save.run.campaign_name != "" else "Campaign"
+		return "Slot %d — Camp: %s, next: %s — %s" % [slot, campaign, mission, _timestamp(save.saved_at)]
 	return "Slot %d — %s — %s" % [slot, mission, _timestamp(save.saved_at)]
 
 # Unix seconds -> local wall-clock, via the system timezone bias (the string helper is UTC-only).
