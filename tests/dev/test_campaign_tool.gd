@@ -1,5 +1,5 @@
-# Project > Campaigns (#1724): authoring a campaign's ordered steps on the dev page, each a mission and
-# whether the hub opens after it (#1730).
+# Project > Campaigns (#1724): authoring a campaign's ordered steps on the dev page, each a mission, its
+# interlude and whether the hub opens after it (#1730).
 #
 # The cases drive the page's own rows and handlers on a real DevOverlay. Saves go to a user://
 # scratch folder through the page's one writer (_write), as test_roster_tool.gd does, so nothing
@@ -199,3 +199,80 @@ func test_the_last_rows_hub_box_is_disabled() -> void:
 	assert_bool(_hub_box(0).disabled).is_false()
 	assert_bool(_hub_box(1).disabled).override_failure_message("the last row offers a hub").is_true()
 	assert_str(_hub_box(1).tooltip_text).is_not_empty()
+
+
+# --- The interlude picker (#1730 slice 3) ---
+
+func _interlude_picker(row: int) -> OptionButton:
+	for child in tool_page.mission_rows.get_child(row).get_children():
+		if child is OptionButton:
+			return child
+	return null
+
+
+func test_the_interlude_picker_writes_the_step_and_survives_a_save() -> void:
+	if not await _two_steps():
+		return
+	var picker := _interlude_picker(0)
+	assert_object(picker).override_failure_message("the row has no interlude picker").is_not_null()
+	if picker.item_count < 2:
+		push_warning("no Dialogic timeline is registered, so an interlude cannot be picked")
+		return
+	var name := picker.get_item_text(1)
+	var path := String(DialogicSource.directory("dtl")[name])
+	picker.select(1)
+	picker.item_selected.emit(1)   # as a pick does
+	await await_idle_frame()
+	assert_object(tool_page.current.steps[0].interlude).is_not_null()
+	assert_str(tool_page.current.steps[0].interlude.resource_path).is_equal(path)
+
+	DirAccess.make_dir_recursive_absolute(SCRATCH_DIR)
+	var file := SCRATCH_DIR + "interlude.tres"
+	tool_page._write(file, "interlude")
+	var saved := ResourceLoader.load(file, "", ResourceLoader.CACHE_MODE_IGNORE) as Campaign
+	assert_object(saved.steps[0].interlude).override_failure_message("the interlude did not survive the save") \
+		.is_not_null()
+	assert_str(saved.steps[0].interlude.resource_path).is_equal(path)
+	assert_object(saved.steps[1].interlude).is_null()
+
+	picker.select(0)
+	picker.item_selected.emit(0)
+	assert_object(tool_page.current.steps[0].interlude).override_failure_message("(no interlude) left one set") \
+		.is_null()
+
+
+func test_the_last_rows_interlude_picker_is_disabled() -> void:
+	if not await _two_steps():
+		return
+	assert_bool(_interlude_picker(0).disabled).is_false()
+	assert_bool(_interlude_picker(1).disabled).override_failure_message("the last row offers an interlude") \
+		.is_true()
+
+
+# A step's interlude is an ext_resource, so a timeline deleted since must not fail the campaign (#608):
+# it loads with that interlude gone. Hand-written text, because the fault lives in the LOADER.
+func test_a_campaign_that_lost_its_interlude_loads_degraded() -> void:
+	DirAccess.make_dir_recursive_absolute(SCRATCH_DIR)
+	var path := SCRATCH_DIR + "lost_interlude.tres"
+	var gone := "res://Scenarios/dialog/__no_such_timeline_1730.dtl"   # never written: a res:// path, or the foreign gate refuses the file
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	f.store_string('[gd_resource type="Resource" script_class="Campaign" format=3]\n\n'
+		+ '[ext_resource type="Script" path="res://Classes/flow/Campaign.gd" id="1_c"]\n'
+		+ '[ext_resource type="Script" path="res://Classes/flow/CampaignStep.gd" id="2_s"]\n'
+		+ '[ext_resource type="Resource" path="%s" id="3_t"]\n\n' % gone
+		+ '[sub_resource type="Resource" id="Resource_a"]\nscript = ExtResource("2_s")\n'
+		+ 'mission = "%s"\nhub_after = true\ninterlude = ExtResource("3_t")\n\n' % NOWHERE
+		+ '[resource]\nscript = ExtResource("1_c")\n'
+		+ 'steps = Array[ExtResource("2_s")]([SubResource("Resource_a")])\n')
+	f.close()
+	assert_object(ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE)).override_failure_message(
+		"fixture: Godot loaded the file whole, so nothing here is degraded").is_null()
+
+	var campaign := Campaign.from_file(path)
+	ContentRepair.forget(path)
+	assert_object(campaign).override_failure_message("a lost interlude failed the whole campaign").is_not_null()
+	assert_int(campaign.steps.size()).is_equal(1)
+	assert_object(campaign.steps[0].interlude).is_null()
+	assert_str(campaign.steps[0].mission).is_equal(NOWHERE)
+	assert_bool(campaign.steps[0].hub_after).override_failure_message("the repair lost the rest of the step") \
+		.is_true()

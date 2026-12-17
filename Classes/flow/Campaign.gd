@@ -4,8 +4,9 @@ class_name Campaign
 # An authored chain of missions (#1724): play them in order and the roster carries from one to the
 # next. CampaignRun is the run in progress; this is only the list.
 #
-# Each step (CampaignStep, #1730) names a mission and whether the hub opens after it. Missions are
-# scenario PATHS, never references, so a renamed board cannot hard-fail the file (#596);
+# Each step (CampaignStep, #1730) names a mission, its interlude and whether the hub opens after it.
+# Missions are scenario PATHS, never references, so a renamed board cannot hard-fail the file (#596);
+# an interlude IS a reference, which is why the load is ContentRepair's;
 # missing_missions() names any path that no longer resolves, and the Mission Select row greys on it.
 #
 # No display_name: a campaign's identity is its FILENAME, a Roster's rule (RosterCatalog).
@@ -31,10 +32,16 @@ static func resolve(name: String) -> Campaign:
 	if name == "" or not ResourceLoader.exists(path):
 		push_error("Campaign '%s' does not exist (%s)." % [name, path])
 		return null
-	var campaign := load(path) as Campaign
+	var campaign := from_file(path)
 	if campaign == null:
 		push_error("Campaign '%s' did not load as a Campaign (%s)." % [name, path])
 	return campaign
+
+
+# The one load. Tolerant (#608): a step's interlude is a reference, and a timeline renamed or deleted
+# since loads as no interlude rather than failing the campaign.
+static func from_file(path: String) -> Campaign:
+	return ContentRepair.load_tolerant(path) as Campaign
 
 
 # The missions in order, for a reader that wants only the paths.
