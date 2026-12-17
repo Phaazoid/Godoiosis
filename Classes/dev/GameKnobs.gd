@@ -2441,6 +2441,7 @@ static func read_static(name: String) -> Variant:
 		"CROSSFADE_SECONDS": return MusicDirector.CROSSFADE_SECONDS
 		"LIMB_LOSS_DAMAGE": return LethalityRules.LIMB_LOSS_DAMAGE
 		"LIMB_LOSS_DAMAGE_WOUNDED": return LethalityRules.LIMB_LOSS_DAMAGE_WOUNDED
+		"REGROW_CAMPS": return Assignment.REGROW_CAMPS
 		"URGENT_ROUNDS": return MissionStatusPanel.URGENT_ROUNDS
 		"URGENT_COLOR": return MissionStatusPanel.URGENT_COLOR
 		"CARD_SLIDE_SECONDS": return PreMissionScreen.CARD_SLIDE_SECONDS
@@ -3324,6 +3325,9 @@ static func write_static(host: Node3D, name: String, value: Variant) -> void:
 		"LIMB_LOSS_DAMAGE_WOUNDED":
 			LethalityRules.LIMB_LOSS_DAMAGE_WOUNDED = int(value)
 			Glossary.refresh()
+			return
+		"REGROW_CAMPS":
+			Assignment.REGROW_CAMPS = int(value)
 			return
 		# The mission clock (#101). These DO need a re-apply: the status panel is push-refreshed from
 		# MissionController's write points, so with nothing happening on the board -- which is exactly

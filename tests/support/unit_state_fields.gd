@@ -45,6 +45,7 @@ const UNIT_INSTANCE := {
 const LIMB_FITTING := {
 	"state": Kind.EQUAL,
 	"prosthetic_stat": Kind.EQUAL,
+	"aura_taken": Kind.EQUAL,
 	"prosthetic_item": Kind.TWIN,
 }
 
