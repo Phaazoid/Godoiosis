@@ -30,6 +30,7 @@ func _ready() -> void:
 	reactions = AlchemyReactions.new()
 	reactions.name = "Reactions"
 	_tabs.add_child(reactions)
+	DevWidgets.sort_tabs(_tabs)   # opens on Sources, the first added
 	_tabs.tab_changed.connect(func(_tab: int) -> void: refresh_on_show())
 
 
