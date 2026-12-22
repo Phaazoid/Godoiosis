@@ -103,6 +103,7 @@ var unit: Unit
 # The card wires them into every row it draws rather than judging anything itself.
 var judge_move: Callable = Callable()
 var perform_move: Callable = Callable()
+var may_lift: Callable = Callable()
 # What the screen currently has in hand, so a picked-up row reads as picked up on this side too.
 # Told rather than asked: the card has no business knowing the screen exists.
 var selected_item: Item
@@ -135,12 +136,13 @@ var _deploy_required := false
 # draws the item rows, so a card built first and wired second renders its whole inventory with dead
 # Callables and only recovers on the next refresh.
 static func build(target: Unit, controller: MissionController,
-		judge := Callable(), perform := Callable()) -> PreMissionCard:
+		judge := Callable(), perform := Callable(), lift := Callable()) -> PreMissionCard:
 	var card := PreMissionCard.new()
 	card.unit = target
 	card._controller = controller
 	card.judge_move = judge
 	card.perform_move = perform
+	card.may_lift = lift
 	card._build()
 	return card
 
@@ -788,6 +790,7 @@ func _item_row(item: Item) -> Control:
 	var row := GearRow.new()
 	row.custom_minimum_size.y = 20
 	row.wire(unit, judge_move, perform_move)
+	row.may_lift = may_lift
 	# The zone's holder is Object-typed since #732; on a card row it is always this unit, and the cast
 	# is what keeps that promise readable at the one place it is made.
 	row.clicked.connect(func(gear: Item, holder: Object) -> void:
