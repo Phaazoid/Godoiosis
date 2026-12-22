@@ -103,6 +103,28 @@ static func add_knob_scroll(parent: Node, page_name := "") -> VBoxContainer:
 	return rows
 
 
+# Every tab strip in the dev window reads alphabetically, by tab title. Call it once the tabs are
+# added: whatever was showing stays showing, so a strip still OPENS on the tab its page added first.
+# tests/dev/test_dev_tree.gd walks the built window for a strip that skipped this.
+static func sort_tabs(tabs: TabContainer) -> void:
+	var showing := tabs.get_current_tab_control()
+	var pages: Array[Control] = []
+	for i in tabs.get_tab_count():
+		pages.append(tabs.get_tab_control(i))
+	pages.sort_custom(func(a: Control, b: Control) -> bool:
+		return reads_before(tabs.get_tab_title(tabs.get_tab_idx_from_control(a)),
+			tabs.get_tab_title(tabs.get_tab_idx_from_control(b))))
+	for i in pages.size():
+		tabs.move_child(pages[i], i)
+	if showing != null:
+		tabs.current_tab = tabs.get_tab_idx_from_control(showing)
+
+
+# The one alphabetical order: the tab strips' and the tool tree's.
+static func reads_before(a: String, b: String) -> bool:
+	return a.naturalnocasecmp_to(b) < 0
+
+
 static func add_label(container: Node, text: String) -> void:
 	var label := Label.new()
 	label.text = text

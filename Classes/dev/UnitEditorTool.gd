@@ -35,7 +35,7 @@ var _armor_index := -1
 
 var _save_button: Button = null
 var _revert_button: Button = null
-var _active_subtab := 0   # survives the full-panel repaint every staged toggle triggers
+var _active_subtab := ""  # by title; survives the full-panel repaint every staged toggle triggers
 var _page_scroll := 0     # ditto for the active page's scroll -- a rebuild resets it to the top
 
 var _header: ScenarioHeader
@@ -230,9 +230,9 @@ func _add_save_row() -> void:
 func populate_unit_editor(unit):
 	var old_tabs: TabContainer = unit_editor_container.get_node_or_null("SubTabs")
 	if old_tabs != null:
-		_active_subtab = old_tabs.current_tab
-		var old_page := old_tabs.get_tab_control(_active_subtab) as ScrollContainer
+		var old_page := old_tabs.get_current_tab_control() as ScrollContainer
 		if old_page != null:
+			_active_subtab = old_page.name
 			_page_scroll = old_page.scroll_vertical
 	for child in unit_editor_container.get_children():
 		unit_editor_container.remove_child(child)
@@ -267,8 +267,10 @@ func populate_unit_editor(unit):
 	_add_affinity_section(body_page)
 	_add_element_state_section(body_page, unit)
 
-	tabs.current_tab = clampi(_active_subtab, 0, tabs.get_tab_count() - 1)
-	var page := tabs.get_tab_control(tabs.current_tab) as ScrollContainer
+	DevWidgets.sort_tabs(tabs)   # opens on Stats, the first added
+	if _active_subtab != "":
+		tabs.current_tab = tabs.get_tab_idx_from_control(tabs.get_node(_active_subtab) as Control)
+	var page := tabs.get_current_tab_control() as ScrollContainer
 	if page != null:
 		# Deferred: a freshly built ScrollContainer has no range until layout settles, and an
 		# immediate write clamps to 0 -- the reported "scrollbar jumps away" (2026-08-11).

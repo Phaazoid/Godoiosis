@@ -99,6 +99,7 @@ func _ready() -> void:
 	add_child(_tabs)
 	for tab_title: String in tab_titles():
 		_tab_rows[tab_title] = DevWidgets.add_knob_scroll(_tabs, tab_title)
+	DevWidgets.sort_tabs(_tabs)
 	# Before any host arrives, and not only on attach: a CLASS knob is readable with no host at all
 	# (a static needs nothing but the class), so a panel that had not captured its baseline yet
 	# reported all three statics as moved the moment it was built.
@@ -118,7 +119,8 @@ func has_host() -> bool:
 	return _host != null
 
 
-# Tab titles in GROUP_TABS declaration order, de-duplicated -- the order the sub-tabs appear in.
+# Tab titles in GROUP_TABS declaration order, de-duplicated. The strip itself is alphabetical
+# (DevWidgets.sort_tabs); the FIRST title here is the tab the page opens on.
 static func tab_titles() -> Array[String]:
 	var titles: Array[String] = []
 	for group: String in GameKnobs.GROUP_TABS:
@@ -232,8 +234,8 @@ func _rebuild() -> void:
 	_tabs.current_tab = clampi(showing, 0, maxi(0, _tabs.get_tab_count() - 1))
 
 
-# The order the sections are drawn in: GROUP_TABS' own declaration order, which is therefore both the
-# tab order and the order inside each tab. Only groups that HAVE a row are listed, and a group no tab
+# The order the sections are drawn in: GROUP_TABS' own declaration order, which is therefore the order
+# inside each tab. Only groups that HAVE a row are listed, and a group no tab
 # names is appended at the end rather than dropped -- _rows_for_group then says so, loudly.
 static func section_order() -> Array[String]:
 	var used := {}
