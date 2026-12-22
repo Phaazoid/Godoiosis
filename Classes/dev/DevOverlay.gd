@@ -53,7 +53,8 @@ class_name DevOverlay
 # to a real page, every page has exactly one leaf (an orphan page is a tool that silently vanished,
 # which is how the Game tab shipped without a tooltip under the index-based scheme this replaced),
 # and every leaf explains itself. Label is what current_tab_title() reports ("Scope / Leaf"), i.e.
-# what a bug report's "Dev tools:" line says (#328).
+# what a bug report's "Dev tools:" line says (#328). The order here is not the order drawn: the tree
+# reads leaves_in_order(), so a new leaf may be declared anywhere in its scope.
 const LEAVES: Array[Dictionary] = [
 	{"scope": "Scenario", "label": "Properties", "page": "%Scenario",
 		"tip": "What this mission DECLARES — objectives, the look preset it wears, where its camera opens. The header above saves all of it."},
@@ -185,6 +186,20 @@ func attach_3d_host(host: Node3D) -> void:
 
 # --- The tree ---------------------------------------------------------------------------------
 
+# LEAVES as the tree draws them: scopes in the order declared, leaves alphabetical within each.
+static func leaves_in_order() -> Array[Dictionary]:
+	var scopes: Array[String] = []
+	for leaf: Dictionary in LEAVES:
+		if not scopes.has(leaf["scope"]):
+			scopes.append(leaf["scope"])
+	var ordered: Array[Dictionary] = LEAVES.duplicate()
+	ordered.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		if a["scope"] != b["scope"]:
+			return scopes.find(a["scope"]) < scopes.find(b["scope"])
+		return DevWidgets.reads_before(a["label"], b["label"]))
+	return ordered
+
+
 # Built once from LEAVES. Scope rows are headers, not destinations — unselectable, always expanded.
 # Each leaf's TreeItem carries its page control as metadata, so selection resolves by identity and
 # never by index (the fragility the tooltip-by-index scheme died of).
@@ -192,7 +207,7 @@ func _build_tree() -> void:
 	tool_tree.clear()
 	var root := tool_tree.create_item()
 	var scopes: Dictionary[String, TreeItem] = {}
-	for leaf: Dictionary in LEAVES:
+	for leaf: Dictionary in leaves_in_order():
 		var scope_name: String = leaf["scope"]
 		if not scopes.has(scope_name):
 			var scope_item := tool_tree.create_item(root)
