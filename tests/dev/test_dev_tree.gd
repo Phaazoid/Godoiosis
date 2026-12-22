@@ -17,6 +17,7 @@ extends GdUnitTestSuite
 
 const MAIN_SCENE := "res://Scenes/Main.tscn"
 const PROLOG := "missions/Prolog"
+const Fixtures := preload("res://tests/support/squad_fixtures.gd")
 
 var _main: Node
 var game: Node2D
@@ -104,6 +105,78 @@ func test_every_leaf_has_a_tooltip() -> void:
 
 func test_boot_selection_is_spawn() -> void:
 	assert_str(overlay.current_tab_title()).is_equal("Scenario / Spawn")
+
+
+# --- Alphabetical ---------------------------------------------------------------------------
+
+# Neighbours that read out of order, as "B before A".
+func _out_of_order(titles: Array[String]) -> Array[String]:
+	var wrong: Array[String] = []
+	for i in range(1, titles.size()):
+		if titles[i - 1].naturalnocasecmp_to(titles[i]) > 0:
+			wrong.append("'%s' before '%s'" % [titles[i - 1], titles[i]])
+	return wrong
+
+
+func test_every_scope_reads_alphabetically() -> void:
+	var wrong: Array[String] = []
+	var drawn := 0
+	var scope_item := overlay.tool_tree.get_root().get_first_child()
+	while scope_item != null:
+		var labels: Array[String] = []
+		for item: TreeItem in scope_item.get_children():
+			labels.append(item.get_text(0))
+		drawn += labels.size()
+		wrong.append_array(_out_of_order(labels))
+		scope_item = scope_item.get_next()
+	assert_int(drawn).override_failure_message("the tree does not draw every leaf") \
+		.is_equal(DevOverlay.LEAVES.size())
+	assert_array(wrong).override_failure_message(
+		"the tool tree is out of order: %s" % ", ".join(wrong)).is_empty()
+
+
+# Walks the BUILT window, so a new page's strip is covered with no entry here. The Unit Editor's
+# strip exists only once a unit is open in it. DevTabs and AuthoringTabs draw no bar.
+func test_every_tab_strip_reads_alphabetically() -> void:
+	_open_a_unit()
+	var wrong: Array[String] = []
+	var strips: Array[TabContainer] = []
+	for node: Node in overlay.find_children("*", "TabContainer", true, false):
+		var tabs := node as TabContainer
+		if not tabs.tabs_visible:
+			continue
+		strips.append(tabs)
+		var titles: Array[String] = []
+		for i in tabs.get_tab_count():
+			titles.append(tabs.get_tab_title(i))
+		for pair: String in _out_of_order(titles):
+			wrong.append("%s: %s" % [overlay.get_path_to(tabs), pair])
+	for known: TabContainer in [overlay.game_tool._tabs, overlay.moods_tool._tabs,
+			overlay.alchemy_tool._tabs, overlay.unit_editor.unit_editor_container.get_node("SubTabs")]:
+		assert_bool(strips.has(known)).override_failure_message(
+			"the walk missed a strip it should have found; the case is part vacuous").is_true()
+	assert_array(wrong).override_failure_message(
+		"tab strips out of order (DevWidgets.sort_tabs):\n  %s" % "\n  ".join(wrong)).is_empty()
+
+
+# Sorting moves the tabs, never the selection: each strip opens on the tab its page adds first.
+func test_a_sorted_strip_still_opens_on_its_first_declared_tab() -> void:
+	_open_a_unit()
+	assert_str(_showing_in(overlay.game_tool._tabs)).is_equal(GameTool.tab_titles()[0])
+	assert_str(_showing_in(overlay.moods_tool._tabs)).is_equal(overlay.moods_tool._tab_titles()[0])
+	assert_str(_showing_in(overlay.alchemy_tool._tabs)).is_equal("Sources")
+	assert_str(_showing_in(overlay.unit_editor.unit_editor_container.get_node("SubTabs"))).is_equal("Stats")
+
+
+func _showing_in(tabs: TabContainer) -> String:
+	return tabs.get_tab_title(tabs.current_tab)
+
+
+func _open_a_unit() -> void:
+	game.grid.set_cell(Vector2i.ZERO, 0, Vector2i(5, 0))   # grass
+	var unit: Unit = game.spawn_unit(Fixtures.make_unit_data({}, Team.Faction.PLAYER), Vector2i.ZERO)
+	assert_object(unit).is_not_null()
+	overlay.unit_editor.edit_unit(unit)
 
 
 # --- The wires ------------------------------------------------------------------------------

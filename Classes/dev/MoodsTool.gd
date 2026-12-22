@@ -31,7 +31,7 @@ class_name MoodsTool
 # 900x360 window, so split to about a windowful each). A map rather than a key on every knob, so
 # adding a knob stays one line and adding a GROUP is one line here -- and a group with no tab is a
 # group that silently vanishes from the panel, which is why a law test pins the mapping complete.
-# Declaration order below is the tab order.
+# The strip is alphabetical; the first tab declared below is the one the page opens on.
 const GROUP_TABS: Dictionary[String, String] = {
 	"Lighting": "Lighting",
 	"Sky": "Lighting",
@@ -92,6 +92,7 @@ func _ready() -> void:
 	add_child(_tabs)
 	for tab_title: String in _tab_titles():
 		_tab_rows[tab_title] = DevWidgets.add_knob_scroll(_tabs, tab_title)
+	DevWidgets.sort_tabs(_tabs)
 	refresh_preset_dropdown()   # after _status exists: a refusal has somewhere to print
 	_refresh_save_marks()   # Reset starts greyed, host or no host
 	_rebuild()
@@ -164,7 +165,8 @@ func saved_path() -> String:
 
 # --- Building the rows ------------------------------------------------------------------
 
-# Tab titles in GROUP_TABS declaration order, de-duplicated -- the order the sub-tabs appear in.
+# Tab titles in GROUP_TABS declaration order, de-duplicated. The strip itself is alphabetical
+# (DevWidgets.sort_tabs); the FIRST title here is the tab the page opens on.
 func _tab_titles() -> Array[String]:
 	var titles: Array[String] = []
 	for group: String in GROUP_TABS:

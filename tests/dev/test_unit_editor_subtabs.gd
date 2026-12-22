@@ -3,7 +3,7 @@
 # The load-bearing claims: the action buttons stay DIRECT children of unit_editor_container
 # (the lifecycle suite's flat finder is the other pin), the stats grid is the inspect panel's
 # two-column (columns = 4) shape, and the active sub-tab survives the full-panel repaint that
-# every staged toggle triggers -- without that, each affinity click yanks the dev back to tab 0.
+# every staged toggle triggers -- without that, each affinity click yanks the dev back to Stats.
 extends GdUnitTestSuite
 
 const MAIN_SCENE := "res://Scenes/Main.tscn"
@@ -41,6 +41,12 @@ func _spawn(cell: Vector2i) -> Unit:
 func _subtabs() -> TabContainer:
 	return _editor.unit_editor_container.get_node_or_null("SubTabs") as TabContainer
 
+func _tab(title: String) -> ScrollContainer:
+	return _subtabs().get_node_or_null(title) as ScrollContainer
+
+func _show(title: String) -> void:
+	_subtabs().current_tab = _subtabs().get_tab_idx_from_control(_tab(title))
+
 func test_three_subtabs_with_a_two_column_stats_grid() -> void:
 	var unit := _spawn(Vector2i(1, 0))
 	_editor.edit_unit(unit)
@@ -48,7 +54,7 @@ func test_three_subtabs_with_a_two_column_stats_grid() -> void:
 	var tabs := _subtabs()
 	assert_object(tabs).is_not_null()
 	assert_int(tabs.get_tab_count()).is_equal(3)
-	var grids: Array[Node] = tabs.get_tab_control(0).find_children("*", "GridContainer", true, false)
+	var grids: Array[Node] = _tab("Stats").find_children("*", "GridContainer", true, false)
 	assert_int(grids.size()).is_equal(1)
 	assert_int((grids[0] as GridContainer).columns).is_equal(4)
 
@@ -69,11 +75,10 @@ func test_scroll_position_survives_a_repaint() -> void:
 	# scrollbar to the top mid-edit. The restore is deferred, so the assert waits a frame.
 	var unit := _spawn(Vector2i(1, 0))
 	_editor.edit_unit(unit)
-	var tabs := _subtabs()
-	tabs.current_tab = 2
+	_show("Body & Affinity")
 	await await_idle_frame()
 
-	var page := tabs.get_tab_control(2) as ScrollContainer
+	var page := _tab("Body & Affinity")
 	assert_object(page).is_not_null()
 	var range_max: int = int(page.get_v_scroll_bar().max_value - page.size.y)
 	assert_int(range_max).override_failure_message(
@@ -92,16 +97,15 @@ func test_scroll_position_survives_a_repaint() -> void:
 	await await_idle_frame()
 	await await_idle_frame()
 
-	var new_page := _subtabs().get_tab_control(2) as ScrollContainer
+	var new_page := _tab("Body & Affinity")
 	assert_int(new_page.scroll_vertical).is_equal(target)
 
 func test_the_active_subtab_survives_a_repaint() -> void:
 	var unit := _spawn(Vector2i(1, 0))
 	_editor.edit_unit(unit)
-	var tabs := _subtabs()
-	tabs.current_tab = 2
+	_show("Gear & Jobs")   # neither the first tab nor the one a fresh editor opens on
 
-	# An affinity toggle repaints the whole panel -- the classic yank-back-to-tab-0 trigger.
+	# An affinity toggle repaints the whole panel -- the classic yank-back-to-Stats trigger.
 	var fire_box: CheckBox = null
 	for child in _editor.unit_editor_container.find_children("*", "CheckBox", true, false):
 		if (child as CheckBox).text == "FIRE":
@@ -109,4 +113,4 @@ func test_the_active_subtab_survives_a_repaint() -> void:
 	assert_object(fire_box).is_not_null()
 	fire_box.button_pressed = true
 
-	assert_int(_subtabs().current_tab).is_equal(2)
+	assert_object(_subtabs().get_current_tab_control()).is_same(_tab("Gear & Jobs"))
