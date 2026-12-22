@@ -441,7 +441,7 @@ func _refresh_cards() -> void:
 		for unit: Unit in roster:
 			if not is_instance_valid(unit):
 				continue
-			var card := PreMissionCard.build(unit, _controller, _judge_move, _perform_move)
+			var card := PreMissionCard.build(unit, _controller, _judge_move, _perform_move, _may_lift)
 			card.deploy_toggled.connect(_on_deploy_toggled)
 			card.gear_clicked.connect(_on_gear_clicked)
 			card.gear_hovered.connect(_on_gear_hovered)
@@ -684,6 +684,7 @@ func _refresh_stash() -> void:
 		row.custom_minimum_size.y = 22
 		row.carry(item)
 		row.wire(null, _judge_move, _perform_move)
+		row.may_lift = _may_lift
 		row.clicked.connect(_on_gear_clicked)
 		# NO BLOCK REASON HERE, and that is the design: can_equip_reason takes a wielder and the stash
 		# has nobody to validate against, so the marking lives on the unit card (dev, 2026-09-05). What
@@ -968,6 +969,19 @@ func _judge_move(item: Item, from: Object, to: Object) -> String:
 	return _controller.loadout().move_block_reason(item, from as Unit, to as Unit)
 
 
+# Whether a piece can be picked up, asked by a click and a drag alike. A refusal goes on the hint line
+# at once: gear that cannot move must not be offered to the other cards first. It redraws nothing, and it
+# drops the hover's note, which would otherwise speak over it.
+func _may_lift(item: Item, from: Object) -> bool:
+	var refusal := _controller.loadout().lift_block_reason(item, from as Unit)
+	if refusal == "":
+		return true
+	_last_refusal = refusal
+	_hover_note = ""
+	_refresh_hint()
+	return false
+
+
 # A REDRAW NEVER RUNS INSIDE THE CLICK THAT CAUSED IT. Every handler below is reached from a row's
 # own signal -- clicked, or _drop_data -- and refresh() frees every row in both lists to rebuild
 # them, the emitting one included. Godot refuses that outright ("Attempted to free a locked object"),
@@ -1000,6 +1014,8 @@ func _on_gear_clicked(item: Item, holder: Object) -> void:
 		return
 	if item == null:
 		return   # an empty slot with nothing in hand is not a selection
+	if not _may_lift(item, owner_unit):
+		return
 	_last_refusal = ""
 	_selected_item = item
 	_selected_owner = owner_unit

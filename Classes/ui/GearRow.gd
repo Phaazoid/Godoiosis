@@ -9,6 +9,9 @@ extends GearDropZone
 # take, which is what makes the card's six slots the drop target a player aims at.
 
 var item: Item = null
+# (item, from) -> bool: may this be picked up at all. The surface that answers also says why not. Unset
+# means anything here may be lifted.
+var may_lift: Callable = Callable()
 
 
 func carry(gear: Item) -> void:
@@ -25,14 +28,14 @@ const PREVIEW_ALPHA := 0.92
 
 
 func _get_drag_data(at: Vector2) -> Variant:
-	if item == null:
+	if item == null or (may_lift.is_valid() and not may_lift.call(item, holder)):
 		return null
 	set_drag_preview(build_drag_preview(at))
 	return {PAYLOAD_ITEM: item, PAYLOAD_FROM: holder}
 
 
-# What the cursor carries. SPLIT OUT because set_drag_preview refuses outside a live drag, which no
-# headless suite can start -- so the preview itself is the only half a test can hold and measure.
+# What the cursor carries. SPLIT OUT because set_drag_preview refuses outside a live drag, so a test
+# can hold and measure the preview without having to start one.
 #
 # TWO things here are the whole of why it drew NOTHING before (#798), and neither is about the plate:
 #

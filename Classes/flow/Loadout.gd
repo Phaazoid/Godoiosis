@@ -86,18 +86,23 @@ func move_block_reason(item: Item, from: Unit, to: Unit) -> String:
 		return "There is nothing to move."
 	if from == to:
 		return ""   # a drop back where it started is a no-op, not a refusal
-	if from != null:
-		var index := from.inventory.find(item)
-		if index == -1:
-			return "%s is not carrying that." % from.get_unit_name()
-		var refusal := from.remove_block_reason(index)
-		if refusal != "":
-			return refusal
-	elif not stash.has(item):
-		return "That is no longer in the stash."
+	var refusal := lift_block_reason(item, from)
+	if refusal != "":
+		return refusal
 	if to != null:
 		return to.add_block_reason(item)
 	return ""
+
+
+# WHY this item cannot leave its owner at all, wherever it would go -- "" means it can. The source half
+# of the question above, asked alone at a pick-up, before there is a destination to judge.
+func lift_block_reason(item: Item, from: Unit) -> String:
+	if from == null:
+		return "" if stash.has(item) else "That is no longer in the stash."
+	var index := from.inventory.find(item)
+	if index == -1:
+		return "%s is not carrying that." % from.get_unit_name()
+	return from.remove_block_reason(index)
 
 
 # Performs it, or says why not -- "" on success. The reason is asked FIRST and the act is the same

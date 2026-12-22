@@ -112,6 +112,13 @@ func _select_slot(index: int):
 func _offers_anything(item: Item) -> bool:
 	return can_act or ItemDetail.has_card(item)
 
+# One row of the popup. It WRAPS: the popup is laid out inside this section, so a row on one line sets
+# the whole dock's width, and a long refusal pushed the dock off the left of the screen.
+static func _row_button() -> Button:
+	var button := Button.new()
+	button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	return button
+
 func _show_action_popup(index: int):
 	_close_action_popup()
 	if unit == null:
@@ -127,7 +134,7 @@ func _show_action_popup(index: int):
 	popup.add_child(vbox)
 
 	if ItemDetail.has_card(item):
-		var inspect_btn := Button.new()
+		var inspect_btn := _row_button()
 		inspect_btn.text = "Inspect"
 		inspect_btn.pressed.connect(_do_inspect.bind(index))
 		vbox.add_child(inspect_btn)
@@ -135,7 +142,7 @@ func _show_action_popup(index: int):
 	if can_act:
 		_add_loadout_rows(vbox, item, index)
 
-	var cancel_btn := Button.new()
+	var cancel_btn := _row_button()
 	cancel_btn.text = "Cancel"
 	cancel_btn.pressed.connect(_do_cancel)
 	vbox.add_child(cancel_btn)
@@ -151,7 +158,7 @@ func _show_action_popup(index: int):
 func _add_loadout_rows(vbox: VBoxContainer, item, index: int) -> void:
 	var slot: Item.EquipSlot = (item as Item).equip_slot()
 	if slot == Item.EquipSlot.ARMOR:
-		var wear_btn := Button.new()
+		var wear_btn := _row_button()
 		if item == unit.worn_armor:
 			wear_btn.text = "Remove"
 			wear_btn.pressed.connect(_do_remove_armor)
@@ -168,7 +175,7 @@ func _add_loadout_rows(vbox: VBoxContainer, item, index: int) -> void:
 		vbox.add_child(wear_btn)
 	# The hand: weapons AND runes (Item.equip_slot) -- armor is caught above and fills its own slot.
 	elif slot == Item.EquipSlot.WEAPON:
-		var equip_btn := Button.new()
+		var equip_btn := _row_button()
 		if item == unit.get_equipped_weapon():
 			equip_btn.text = "Unequip"
 			equip_btn.pressed.connect(_do_unequip.bind(index))
@@ -189,7 +196,7 @@ func _add_loadout_rows(vbox: VBoxContainer, item, index: int) -> void:
 	# says so on the button — the trade has to be readable before the item is spent, not after.
 	if item is VialData:
 		var vial := item as VialData
-		var use_btn := Button.new()
+		var use_btn := _row_button()
 		var refusal := GearVerbs.block_reason(unit, GearVerbs.Verb.USE, index)
 		if refusal != "":
 			use_btn.text = "Use — %s" % refusal
@@ -204,7 +211,7 @@ func _add_loadout_rows(vbox: VBoxContainer, item, index: int) -> void:
 	# re-ask is the shape #744 collapsed in the three branches above. Disabled wearing the sentence
 	# rather than hidden, for their reason: a row the player cannot use still has to say why (#166).
 	var toss_block := GearVerbs.block_reason(unit, GearVerbs.Verb.TOSS, index)
-	var toss_btn := Button.new()
+	var toss_btn := _row_button()
 	if toss_block != "":
 		toss_btn.text = "Toss — %s" % toss_block
 		toss_btn.disabled = true

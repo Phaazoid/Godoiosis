@@ -334,3 +334,75 @@ func test_items_without_a_card_offer_no_Inspect() -> void:
 		"fixture: the vial popup was never built").is_not_null()
 	assert_object(_button_starting(panel, "Inspect")).override_failure_message(
 		"a vial offered Inspect, and a vial has no card").is_null()
+
+
+# --- a long refusal wraps; it never widens the dock -------------------------------------------------
+
+# Through the window, so the slot is opened the way a player opens it.
+func _click_slot(index: int) -> void:
+	var slot := game.unit_info_panel.inventory_panel.slots_container.get_child(index) as Control
+	var view := slot.get_viewport()
+	var at: Vector2 = (_main.get_node("GameContainer") as Control).get_global_rect().position \
+			+ (view.get_final_transform() * slot.get_global_transform_with_canvas()) * (slot.size * 0.5)
+	for pressed: bool in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.position = at
+		event.global_position = at
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.pressed = pressed
+		event.button_mask = MOUSE_BUTTON_MASK_LEFT if pressed else 0
+		Input.parse_input_event(event)
+	for i in range(3):
+		await await_idle_frame()
+
+
+# The dock's root is ANCHORED by its scene and its frame is what grows with content, so the root is the
+# budget. The row must be over that width on one line, or the case proves nothing about wrapping.
+func _assert_the_dock_holds(row_prefix: String, reason: String) -> void:
+	var dock := game.unit_info_panel as Control
+	var frame := dock.get_node("UnitInfoPanel") as Control
+	var row := _button_starting(dock.inventory_panel, row_prefix)
+	assert_object(row).override_failure_message("no %s row was opened" % row_prefix).is_not_null()
+	if row == null:
+		return
+	assert_str(row.text).contains(reason)
+	var ink: float = row.get_theme_font("font").get_string_size(row.text, HORIZONTAL_ALIGNMENT_LEFT, -1,
+			row.get_theme_font_size("font_size")).x
+	assert_float(ink).override_failure_message(
+		"fixture: '%s' fits on one line" % row.text).is_greater(dock.size.x)
+	assert_that(frame.get_global_rect()).override_failure_message(
+		"the open menu moved the panel to %s, and its scene puts it at %s" % [
+			frame.get_global_rect(), dock.get_global_rect()]).is_equal(dock.get_global_rect())
+	assert_bool(row.clip_text).is_false()
+	assert_int(row.text_overrun_behavior).override_failure_message(
+		"the reason is trimmed, so part of it cannot be read").is_equal(TextServer.OVERRUN_NO_TRIMMING)
+	assert_bool(frame.get_global_rect().encloses(row.get_global_rect())).override_failure_message(
+		"the refused row runs outside the panel").is_true()
+
+
+func test_a_refused_Toss_does_not_widen_the_dock() -> void:
+	var unit: Unit = game.spawn_unit(H.make_unit_data({}, Team.Faction.PLAYER), Vector2i(1, 0))
+	var arm := _prosthetic_arm()
+	arm.display_name = "Prosthetic"
+	assert_bool(unit.add_item(arm)).is_true()
+	assert_bool(unit.unit_instance.install_prosthetic(UnitInstance.LimbSlot.ARM_R, arm)).is_true()
+	game.unit_info_panel.set_unit(unit, true, game._board())
+	await await_idle_frame()
+	var index := unit.inventory.find(arm)
+
+	await _click_slot(index)
+	_assert_the_dock_holds("Toss", unit.remove_block_reason(index))
+
+
+func test_a_refused_Wear_does_not_widen_the_dock() -> void:
+	var unit: Unit = game.spawn_unit(H.make_unit_data({}, Team.Faction.PLAYER), Vector2i(1, 0))
+	var plate := ArmorData.new()
+	plate.display_name = "Test Plate"
+	for stat: Stats.Stat in [Stats.Stat.STR, Stats.Stat.DEX, Stats.Stat.CON, Stats.Stat.PER]:
+		plate.stat_minimums[stat] = 99
+	assert_bool(unit.add_item(plate)).is_true()
+	game.unit_info_panel.set_unit(unit, true, game._board())
+	await await_idle_frame()
+
+	await _click_slot(unit.inventory.find(plate))
+	_assert_the_dock_holds("Wear", plate.can_equip_reason(unit.state))

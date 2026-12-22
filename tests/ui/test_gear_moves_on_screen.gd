@@ -2,11 +2,10 @@
 # move -- a drag that decided for itself would be a second answer to "may this move", the shape #744
 # collapsed one layer down -- so what these cases pin is that each path reaches that one rule.
 #
-# WHAT A HEADLESS SUITE CANNOT SEE, said out loud: this is the project's first drag-and-drop outside
-# vendored addons, and nothing here proves Godot DECIDES to call _get_drag_data/_can_drop_data/
-# _drop_data from a real mouse gesture. The three callbacks are driven directly. The closest honest
-# proxy for the wire is that every source and target is mouse-reachable at all, which is the last
-# assertion below and catches the likeliest way it breaks (a row left MOUSE_FILTER_IGNORE).
+# ONLY THE LIFT is driven by a real gesture (_drag_through_window): a press through the window that
+# travels past Godot's drag threshold does reach _get_drag_data in a headless run. The DROP half is still
+# driven directly, so nothing here proves Godot calls _can_drop_data/_drop_data on a release. The proxy
+# for that wire is that every source and target is mouse-reachable at all.
 extends GdUnitTestSuite
 
 const SCRATCH := "user://__gear_moves_741.tres"
@@ -449,3 +448,136 @@ func test_a_piece_the_unit_cannot_use_shows_its_reason_instead_of_numbers() -> v
 	assert_str(screen._stash_hint.text).override_failure_message(
 		"the hover said nothing at all: %s" % screen._stash_hint.text
 		).contains(blocked.can_equip_reason(card.unit.state))
+
+
+# --- gear that cannot leave its owner ---------------------------------------------------------------
+
+# Through the WINDOW, so the viewport's own hit test and drag threshold decide what happens.
+func _screen_point(control: Control) -> Vector2:
+	var view := control.get_viewport()
+	var in_view: Vector2 = (view.get_final_transform() * control.get_global_transform_with_canvas()) \
+			* (control.size * 0.5)
+	return (_main.get_node("GameContainer") as Control).get_global_rect().position + in_view
+
+
+# Godot adds up `relative` to decide when a held press becomes a drag.
+func _point(at: Vector2, travelled := Vector2.ZERO) -> void:
+	var motion := InputEventMouseMotion.new()
+	motion.position = at
+	motion.global_position = at
+	motion.relative = travelled
+	motion.button_mask = MOUSE_BUTTON_MASK_LEFT if travelled != Vector2.ZERO else 0
+	Input.parse_input_event(motion)
+	await await_idle_frame()
+
+
+func _button(at: Vector2, pressed: bool) -> void:
+	var event := InputEventMouseButton.new()
+	event.position = at
+	event.global_position = at
+	event.button_index = MOUSE_BUTTON_LEFT
+	event.pressed = pressed
+	event.button_mask = MOUSE_BUTTON_MASK_LEFT if pressed else 0
+	Input.parse_input_event(event)
+	await await_idle_frame()
+
+
+func _click_through_window(control: Control) -> void:
+	var at := _screen_point(control)
+	await _point(at)
+	await _button(at, true)
+	await _button(at, false)
+	await await_idle_frame()
+
+
+# Press on a row and travel past Godot's own drag threshold; answers whether a drag is under way.
+func _drag_through_window(control: Control) -> bool:
+	var at := _screen_point(control)
+	await _point(at)
+	await _button(at, true)
+	for step in range(1, 4):
+		await _point(at + Vector2(8 * step, 0), Vector2(8, 0))
+	var dragging := _screen().get_viewport().gui_is_dragging()
+	_screen().get_viewport().gui_cancel_drag()
+	await _button(at + Vector2(24, 0), false)
+	return dragging
+
+
+func _row_of(item: Item) -> GearRow:
+	for node: Node in _walk(_screen()):
+		var row := node as GearRow
+		if row != null and row.item == item:
+			return row
+	return null
+
+
+# The first card's unit, emptied of what it can part with and fitted with an arm through the real door.
+func _fit_an_arm() -> WeaponInstance:
+	var unit := _card().unit
+	for i in range(Unit.MAX_INVENTORY_SIZE):
+		unit.remove_item(i)
+	var template := WeaponData.new()
+	template.display_name = "Test Arm"
+	template.weapon_type = WeaponData.WeaponType.PROSTHETIC
+	template.main_attack = WeaponAttackData.new()
+	template.built_in_stat = 7
+	var arm := WeaponInstance.make(template)
+	assert_bool(unit.add_item(arm)).override_failure_message("fixture: no room for the arm").is_true()
+	assert_bool(unit.unit_instance.install_prosthetic(UnitInstance.LimbSlot.ARM_L, arm)) \
+			.override_failure_message("fixture: the arm did not install").is_true()
+	_screen().refresh()
+	await await_idle_frame()
+	return arm
+
+
+func test_clicking_a_fitted_limb_picks_nothing_up_and_says_why() -> void:
+	if not await _enter_phase():
+		return
+	var screen := _screen()
+	var arm := await _fit_an_arm()
+	var unit := _card().unit
+	var reason := unit.remove_block_reason(unit.inventory.find(arm))
+	assert_str(reason).override_failure_message("fixture: the arm can leave its unit").is_not_empty()
+
+	await _click_through_window(_row_of(arm))
+
+	assert_object(screen._selected_item).override_failure_message(
+		"a fitted limb was picked up").is_null()
+	for node: Node in _walk(screen):
+		var card := node as PreMissionCard
+		if card != null:
+			assert_object(card.in_hand).override_failure_message(
+				"%s's card ghosts a limb that cannot move" % card.unit.get_unit_name()).is_null()
+	assert_str(screen._stash_hint.text).is_equal(reason)
+
+
+# The loose piece is the control: the same gesture must start a drag, or the arm's refusal proves nothing.
+func test_dragging_a_fitted_limb_lifts_nothing_and_says_why() -> void:
+	if not await _enter_phase():
+		return
+	assert_bool(await _drag_through_window(_stash_rows()[0])).override_failure_message(
+		"control: this gesture does not start a drag on loose gear either").is_true()
+
+	var arm := await _fit_an_arm()
+	var unit := _card().unit
+	assert_bool(await _drag_through_window(_row_of(arm))).override_failure_message(
+		"a fitted limb was lifted by a drag").is_false()
+	assert_str(_screen()._stash_hint.text).is_equal(
+		unit.remove_block_reason(unit.inventory.find(arm)))
+
+
+# With something in hand the click is a PUT-DOWN, and a limb's row is as good a place as any on its card.
+func test_a_fitted_limbs_row_still_takes_what_is_in_hand() -> void:
+	if not await _enter_phase():
+		return
+	var arm := await _fit_an_arm()
+	var unit := _card().unit
+	var loose := _stash_rows()[0].item
+	await _click_through_window(_stash_rows()[0])
+	assert_object(_screen()._selected_item).override_failure_message(
+		"fixture: the stash piece was not picked up").is_same(loose)
+
+	await _click_through_window(_row_of(arm))
+	assert_bool(unit.inventory.has(loose)).override_failure_message(
+		"the held piece was not placed").is_true()
+	assert_bool(unit.inventory.has(arm)).is_true()
