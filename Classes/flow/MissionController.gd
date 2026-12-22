@@ -350,6 +350,7 @@ func continue_campaign() -> void:
 	else:
 		button = "Next mission: %s" % ScenarioManager.display_name(run.mission_path()).trim_prefix("missions/")
 	await BetweenMissionsCard.show_card(game, run.report, run.results, title, subtitle, button)
+	await _play_interlude(run.interlude())   # before the camp, so a camp save never replays it
 	# The hub (#1730) opens over the same finished board; Next is what begins the next mission.
 	if hub:
 		await _open_camp()
@@ -704,6 +705,16 @@ func _battle_begins() -> void:
 	TurnBoundary.battle_begins(game._all_units(), game._board())
 	if run != null:
 		run.note_battle_begins(_phase.units)   # the between-missions card's baseline (#1724)
+
+# The cleared step's cutscene (#1730), over the finished board. MISSION_OVER for its length, so a click on
+# the board behind it selects nothing.
+func _play_interlude(timeline: DialogicTimeline) -> void:
+	if timeline == null:
+		return
+	game.game_state = game.GameState.MISSION_OVER
+	if game.scenario_director.interlude(timeline):
+		await game.scenario_director.went_quiet
+
 
 # The camp and what its answer does: the one tail continue_campaign and a run save's resume share.
 func _open_camp() -> void:

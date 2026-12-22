@@ -1,9 +1,9 @@
 extends VBoxContainer
 class_name CampaignTool
 
-# Project > Campaigns (#1724): authors a `Campaign`, the ordered steps a run plays (each a mission and
-# whether the hub opens after it, #1730), on the pool chrome every Project-scope editor wears
-# (Load / Update / Delete / New / name / Save As).
+# Project > Campaigns (#1724): authors a `Campaign`, the ordered steps a run plays (each a mission, its
+# interlude and whether the hub opens after it, #1730), on the pool chrome every Project-scope editor
+# wears (Load / Update / Delete / New / name / Save As).
 # RosterTool's file half, and like it the page edits a COPY. Mission Select reads the saved files by
 # name (Campaign.saved_campaigns), so nothing here has to tell it a campaign changed.
 
@@ -196,6 +196,31 @@ func _rebuild() -> void:
 	_refresh_buttons()
 
 
+# The step's interlude (#1730), from Dialogic's registry through DialogicSource, the one reader the beat
+# editor uses too. Item 0 is none.
+func _interlude_picker(index: int) -> OptionButton:
+	var step := current.steps[index]
+	var picker := OptionButton.new()
+	picker.add_item("(no interlude)", 0)
+	var directory := DialogicSource.directory("dtl")
+	var names: Array = directory.keys()
+	names.sort()
+	var selected := 0
+	for i in names.size():
+		picker.add_item(names[i], i + 1)
+		if step.interlude != null and step.interlude.resource_path == String(directory[names[i]]):
+			selected = i + 1
+	picker.select(selected)
+	picker.disabled = index == current.steps.size() - 1
+	DevWidgets.apply_tooltip(picker, "No interlude after the last mission" if picker.disabled
+		else "A cutscene played once this mission is cleared, before the camp or the next mission")
+	picker.item_selected.connect(func(item_index: int) -> void:
+		step.interlude = null if item_index == 0 \
+				else load(String(directory[picker.get_item_text(item_index)])) as DialogicTimeline
+		_mark_dirty())
+	return picker
+
+
 func _mission_row(index: int, missing: bool) -> HBoxContainer:
 	var row := HBoxContainer.new()
 	var label := Label.new()
@@ -217,6 +242,7 @@ func _mission_row(index: int, missing: bool) -> HBoxContainer:
 		current.steps[index].hub_after = on
 		_mark_dirty())
 	row.add_child(hub)
+	row.add_child(_interlude_picker(index))
 
 	var up := Button.new()
 	up.text = "^"

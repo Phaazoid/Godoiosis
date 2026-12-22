@@ -123,6 +123,21 @@ func preview(timeline: DialogicTimeline) -> bool:
 	return true
 
 
+# A campaign's interlude (#1730), between a cleared mission and the next: a FOURTH door, preview's
+# sibling, that plays one timeline and arms nothing. Unlike preview it is the PLAYER's, so it honours
+# the SHOW_DIALOG switch: false means nothing plays, and the caller must not wait for went_quiet.
+# Queues behind anything still talking rather than refusing, since a cutscene skipped is lost.
+func interlude(timeline: DialogicTimeline) -> bool:
+	if timeline == null or not PlayerSettings.is_on(PlayerSettings.Setting.SHOW_DIALOG):
+		return false
+	if is_talking():
+		_pending.append(timeline)
+	else:
+		_dialog_active = true
+		_start(timeline)
+	return true
+
+
 # A resume (or watch-only boot) is not a fresh start. Silences EXECUTION only: the content stays
 # on ScenarioManager, so a later capture_scenario still saves the lesson (#397).
 func disarm() -> void:
