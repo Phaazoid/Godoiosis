@@ -1824,8 +1824,7 @@ const CLASS_KNOBS: Array[Dictionary] = [
 
 # Which SUB-TAB each group lands on. A map rather than a key on every row, so adding a knob stays
 # one line and adding a GROUP is one line here -- and a group with no tab is a group that silently
-# vanishes from the panel, which is why a law test pins the mapping complete. Declaration order
-# below is the tab order.
+# vanishes from the panel, which is why a law test pins the mapping complete.
 # Which tab carries the battle-zoom toggle and the profile columns, and which group carries the
 # action picker (#520 2b slice 2). Named here rather than spelled in GameTool, so the panel has no
 # opinion about what a section is called -- the table stays the one declaration.
@@ -1872,8 +1871,9 @@ static func action_for_label(label: String) -> BaseAction.ActionType:
 	return BaseAction.ActionType.ATTACK
 
 
-# DECLARATION ORDER IS BOTH ORDERS since #1074: a tab appears where its first group does, and the
-# sections inside a tab run in the order their groups are listed here. GameTool builds GROUP-major --
+# DECLARATION ORDER IS THE SECTION ORDER (#1074): the sections inside a tab run in the order their
+# groups are listed here. The tabs themselves read alphabetically (DevWidgets.sort_tabs), and the page
+# opens on the first one named here. GameTool builds GROUP-major --
 # each section's KNOBS rows then its CLASS_KNOBS rows -- so a section is a SUBJECT and may hold rows
 # from either table. Before that the builder was table-major, which is why the Markup and Colours
 # tabs were split by how a value is STORED (a node property vs a class value) and the reach mark's

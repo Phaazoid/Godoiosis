@@ -594,8 +594,8 @@ func test_the_window_hosts_three_tabs_and_sources_rereads_on_show() -> void:
 	overlay.show_leaf(page)
 	var tabs := page._tabs
 	assert_int(tabs.get_tab_count()).is_equal(3)
-	assert_array([tabs.get_tab_title(0), tabs.get_tab_title(1), tabs.get_tab_title(2)]).is_equal(
-		["Sources", "Substances", "Reactions"])
+	assert_array([tabs.get_tab_title(0), tabs.get_tab_title(1), tabs.get_tab_title(2)]) \
+		.contains_exactly_in_any_order(["Sources", "Substances", "Reactions"])
 	# A Sources row whose readout names a part some compound in it lends, found by what the code reports.
 	var catalog := SubstanceCatalog.get_all()
 	var table: StringName
