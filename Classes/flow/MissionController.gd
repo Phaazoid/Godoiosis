@@ -71,8 +71,11 @@ var weather_rng := RandomNumberGenerator.new()
 # is advice about a choice already made. Cleared in _close_deployment_menu rather than in reset(),
 # which is the only door every exit takes -- abandon_mission never reaches reset() at all.
 var _briefing := false
-# The campaign in progress (#1724), or null. Memory only; the title screen ends it (_open_mission_select).
+# The campaign in progress (#1724), or null. Saved only at camp (#186); the title screen ends it
+# (_open_mission_select).
 var run: CampaignRun = null
+# True while the camp (HubCard) is up; read by at_camp() (#186).
+var _at_camp := false
 # Has a turn actually STARTED on this board (#736)? Battle-scoped like `mission`, and set from
 # _begin_turn -- the one door every arrival takes (mission select, restart, resume, sandbox), and
 # NOT from begin_mission, which #737's pre-mission phase will run inside. False therefore means
@@ -315,12 +318,17 @@ func start_run(campaign: Campaign, campaign_name := "") -> void:
 	if refusal != "":
 		push_error("Campaign '%s': %s" % [campaign_name, refusal])
 		return
-	run = CampaignRun.new(campaign)
+	run = CampaignRun.new(campaign, campaign_name)
 	begin_mission(run.mission_path())
 
 
 func in_campaign() -> bool:
 	return run != null
+
+
+# The camp is up (#1730): the one place a run may be saved (#186).
+func at_camp() -> bool:
+	return _at_camp
 
 
 # The victory's Continue (#1724): the boundary, the between-missions card, then the next mission or
@@ -343,8 +351,8 @@ func continue_campaign() -> void:
 		button = "Next mission: %s" % ScenarioManager.display_name(run.mission_path()).trim_prefix("missions/")
 	await BetweenMissionsCard.show_card(game, run.report, run.results, title, subtitle, button)
 	# The hub (#1730) opens over the same finished board; Next is what begins the next mission.
-	if hub and await HubCard.show_card(game, run) == HubCard.Choice.TITLE:
-		open_mission_select()
+	if hub:
+		await _open_camp()
 	elif done:
 		open_mission_select()
 	else:
@@ -697,6 +705,17 @@ func _battle_begins() -> void:
 	if run != null:
 		run.note_battle_begins(_phase.units)   # the between-missions card's baseline (#1724)
 
+# The camp and what its answer does: the one tail continue_campaign and a run save's resume share.
+func _open_camp() -> void:
+	_at_camp = true
+	var choice := await HubCard.show_card(game, run)
+	_at_camp = false
+	if choice == HubCard.Choice.TITLE:
+		open_mission_select()
+	else:
+		begin_mission(run.mission_path())
+
+
 # Player-facing resume (#144): the same two-step arrival begin_mission makes, except the
 # board comes from a save slot and last_loaded_path is aimed at the ORIGIN mission -- so Restart
 # and F2 reload the mission start, and no dev tool can ever aim Update at a slot. _begin_turn no
@@ -706,7 +725,13 @@ func resume_from_slot(slot: int) -> void:
 	var save: SaveGame = game.scenario_manager.load_slot(slot)
 	if save == null:
 		return
-	run = null   # a slot holds a board, never a run (#186)
+	# A run saved at camp (#186) comes back AT camp, on a cleared board: no battle was saved.
+	if save.run != null:
+		run = CampaignRun.from_save(save.run)
+		game.scenario_manager.clear_board()
+		_open_camp()   # not awaited: the camp's answer is its own door
+		return
+	run = null   # a board save ends any run
 	game.scenario_manager.apply_scenario(save.scenario, save.mission_path)
 	_begin_turn(true, true)
 	game.scenario_director.disarm()   # a resume is not a fresh start; dialog beats are fresh-start content (#182)

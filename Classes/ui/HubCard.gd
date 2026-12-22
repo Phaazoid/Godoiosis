@@ -3,11 +3,12 @@ class_name HubCard
 
 # The between-missions hub (#1730): the card a campaign opens after a step marked hub_after, between
 # the results card and the next mission. MissionController.continue_campaign is its one opener and acts
-# on the choice. Slice 1: Next and Return to Title are live; every other row is greyed with its reason.
+# on the choice. Next, Save Game (#186) and Return to Title are live; every other row is greyed with its
+# reason.
 
 enum Choice { NEXT, TITLE }
 
-const RETURN_QUESTION := "Return to the title? A campaign can't be saved yet, so this run ends."
+const RETURN_QUESTION := "Return to the title? The run ends here; anything since your last save is lost."
 const WAITING := {
 	"Assignments": "Not built yet: placing your company between missions comes with Assignments.",
 	"Roster": "Not built yet: for now, change who goes and what they carry in the next mission's deployment.",
@@ -18,6 +19,7 @@ const WAITING := {
 signal chosen(choice: Choice)
 
 var next_button: Button
+var save_button: Button
 var title_button: Button
 # Every greyed row, for the test that each explains itself.
 var waiting_rows: Array[Button] = []
@@ -51,7 +53,8 @@ func _build(game_node: Node, run: CampaignRun) -> void:
 	next_button = _add_button(row, "Next mission: %s" % next, func(): chosen.emit(Choice.NEXT))
 	for label: String in WAITING:
 		waiting_rows.append(_greyed(row, label, WAITING[label]))
-	waiting_rows.append(_greyed(row, "Save Game", ScenarioManager.SAVE_REFUSED_CAMPAIGN))
+	# The camp stays up under the save screen and after it.
+	save_button = _add_button(row, "Save Game", func(): SaveLoadScreen.show_screen(_game, SaveLoadScreen.Mode.SAVE))
 	title_button = _add_button(row, "Return to Title", _ask_title, Color(0.85, 0.6, 0.6))
 
 
