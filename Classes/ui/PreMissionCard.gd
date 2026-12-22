@@ -478,14 +478,22 @@ func _refresh_limbs() -> void:
 # The limb chips, one per limb that is not natural, or "whole". Static: the between-missions card
 # draws the same row (#1724).
 static func limb_chips(inst: UnitInstance) -> Array[Label]:
+	var states: Dictionary[UnitInstance.LimbSlot, UnitInstance.LimbState] = {}
+	for slot: UnitInstance.LimbSlot in inst.limbs:
+		states[slot] = inst.limbs[slot].state
+	return limb_chips_of(states)
+
+
+# The same chips from a slot -> state map, for a surface drawn from saved entries (AssignmentsCard, #1731).
+static func limb_chips_of(states: Dictionary[UnitInstance.LimbSlot, UnitInstance.LimbState]) -> Array[Label]:
 	var chips: Array[Label] = []
 	var hurt := false
 	for slot: UnitInstance.LimbSlot in UnitInstance.LIMB_SHORT:
-		var fitting: UnitInstance.LimbFitting = inst.limbs.get(slot)
-		if fitting == null or fitting.state == UnitInstance.LimbState.NATURAL:
+		var state: UnitInstance.LimbState = states.get(slot, UnitInstance.LimbState.NATURAL)
+		if state == UnitInstance.LimbState.NATURAL:
 			continue
 		hurt = true
-		var maimed := fitting.state == UnitInstance.LimbState.EMPTY
+		var maimed := state == UnitInstance.LimbState.EMPTY
 		# The prosthetic blue is adapted rather than authored twice: pale enough to GLOW on slate is
 		# pale enough to vanish on paper, and only its weight may move (#814).
 		chips.append(_chip(UnitInstance.LIMB_SHORT[slot],

@@ -46,17 +46,23 @@ func after_test() -> void:
 	ScenarioManager.save_dir = ScenarioManager.DEFAULT_SAVE_DIR
 
 
-func _open() -> HubCard:
-	var campaign := Campaign.new()
-	campaign.steps = [CampaignStep.of(FIRST, true), CampaignStep.of(SECOND)]
-	var run := CampaignRun.new(campaign)
-	run.index = 1   # as close_mission leaves it after the first step
+func _open(run: CampaignRun = null) -> HubCard:
+	if run == null:
+		run = _bare_run()
 	var card := HubCard.new()
 	game.card_layer.add_child(card)
 	card._build(game, run)
 	card.chosen.connect(func(choice: HubCard.Choice) -> void: _choices.append(choice))
 	await _pump()
 	return card
+
+
+func _bare_run() -> CampaignRun:
+	var campaign := Campaign.new()
+	campaign.steps = [CampaignStep.of(FIRST, true), CampaignStep.of(SECOND)]
+	var run := CampaignRun.new(campaign)
+	run.index = 1   # as close_mission leaves it after the first step
+	return run
 
 
 func _pump() -> void:
@@ -150,3 +156,30 @@ func test_save_game_opens_the_save_screen_over_the_camp() -> void:
 	assert_bool(is_instance_valid(card) and card.is_inside_tree()).override_failure_message(
 		"backing out of the save screen closed the camp").is_true()
 	assert_array(_choices).is_empty()
+
+
+# The Assignments row is live (#1731): it opens the card over the camp, and once Done it counts the placed.
+func test_the_assignments_row_opens_the_card_and_counts_the_placed() -> void:
+	var run := _bare_run()
+	var entry := ScenarioUnitEntry.new()
+	entry.unit_data = UnitData.new()
+	entry.unit_data.display_name = "Aster"
+	entry.limb_states[UnitInstance.LimbSlot.ARM_R] = UnitInstance.LimbState.EMPTY
+	run.carried["Aster"] = entry
+	var hub := await _open(run)
+	assert_bool(hub.waiting_rows.has(hub.assignments_button)).is_false()
+	assert_str(hub.assignments_button.text).is_equal("Assignments")
+	await _click(hub.assignments_button)
+	var card: AssignmentsCard = null
+	for child: Node in game.card_layer.get_children():
+		if child is AssignmentsCard:
+			card = child
+	assert_object(card).override_failure_message("the Assignments row opened no card").is_not_null()
+	await _click(card.free_chips["Aster"])
+	var recovery: Array = card.empty_slots[Assignment.Kind.RECOVERY]
+	await _click(recovery[0])
+	await _click(card.done_button)
+	await _pump()
+	assert_bool(is_instance_valid(hub) and hub.is_inside_tree()).override_failure_message("Done closed the camp too") \
+		.is_true()
+	assert_str(hub.assignments_button.text).is_equal("Assignments (1 placed)")

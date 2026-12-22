@@ -35,6 +35,7 @@ var _deploying_under_hub := false
 
 
 func before_test() -> void:
+	PlayerSettings.reset_for_test()   # the interlude honours SHOW_DIALOG, which reads disk otherwise
 	ScenarioManager.save_dir = TEST_SAVE_DIR   # the save-refusal case must never reach the dev's own slots
 	_main = (load(MAIN_SCENE) as PackedScene).instantiate()
 	_main.name = "Main"
@@ -85,8 +86,8 @@ func _author(roster: String, path: String) -> void:
 
 # Into mission 1's phase of a two-mission run, committed. False when the shipped roster cannot carry the
 # case (fewer than three units, or repeated names -- identity here is by name across board teardowns).
-func _start_run(hubs: Array[bool] = [false, false]) -> bool:
-	if not await _open_run(hubs):
+func _start_run(hubs: Array[bool] = [false, false], interlude: DialogicTimeline = null) -> bool:
+	if not await _open_run(hubs, interlude):
 		return false
 	assert_bool(mc.commit_deployment()).is_true()
 	await await_idle_frame()
@@ -94,7 +95,7 @@ func _start_run(hubs: Array[bool] = [false, false]) -> bool:
 
 
 # _start_run short of the commit: mission 1's pre-mission phase, open.
-func _open_run(hubs: Array[bool] = [false, false]) -> bool:
+func _open_run(hubs: Array[bool] = [false, false], interlude: DialogicTimeline = null) -> bool:
 	var roster := _a_roster()
 	if roster == "":
 		push_warning("no rosters are shipped, so a run cannot be exercised")
@@ -103,6 +104,7 @@ func _open_run(hubs: Array[bool] = [false, false]) -> bool:
 	_author(roster, SECOND)
 	var campaign := Campaign.new()
 	campaign.steps = [CampaignStep.of(FIRST, hubs[0]), CampaignStep.of(SECOND, hubs[1])]
+	campaign.steps[0].interlude = interlude
 	mc.start_run(campaign)
 	await await_idle_frame()
 	game.scenario_director.disarm()
@@ -502,3 +504,124 @@ func test_return_to_title_asks_first() -> void:
 	assert_object(_hub()).is_null()
 	assert_object(mc.run).override_failure_message("Return to Title did not end the run").is_null()
 	assert_bool(is_instance_valid(mc._select_screen)).override_failure_message("Mission Select is not up").is_true()
+
+
+# --- The interlude (#1730 slice 3) ---
+
+static func _line() -> DialogicTimeline:
+	var timeline := DialogicTimeline.new()
+	timeline.from_text("torv: The road north is longer than it looks.")
+	return timeline
+
+
+# Continue and close the results card, leaving whatever follows it (the interlude, the camp) running.
+func _close_results() -> void:
+	mc.continue_campaign()
+	await await_idle_frame()
+	var card: BetweenMissionsCard = null
+	for child: Node in game.card_layer.get_children():
+		if child is BetweenMissionsCard:
+			card = child
+	assert_object(card).override_failure_message("Continue opened no between-missions card").is_not_null()
+	card.done.emit()
+	for i in 4:
+		await await_idle_frame()
+
+
+# End the interlude the way Dialogic ends a timeline, so went_quiet fires through the real signal.
+func _end_interlude() -> void:
+	Dialogic.end_timeline(true)
+	await Dialogic.timeline_ended
+	for i in 4:
+		await await_idle_frame()
+
+
+func test_an_interlude_plays_before_the_camp() -> void:
+	if not await _start_run([true, false], _line()):
+		return
+	await _close_results()
+	assert_bool(game.scenario_director.is_talking()).override_failure_message("the interlude did not play") \
+		.is_true()
+	assert_object(_hub()).override_failure_message("the camp opened while the interlude was talking").is_null()
+	await _end_interlude()
+	assert_object(_hub()).override_failure_message("the camp did not open once the interlude ended").is_not_null()
+
+
+func test_an_interlude_before_the_next_mission_without_a_camp() -> void:
+	if not await _start_run([false, false], _line()):
+		return
+	await _close_results()
+	assert_bool(game.scenario_director.is_talking()).is_true()
+	assert_bool(mc.is_deploying()).override_failure_message("mission 2 began while the interlude was talking") \
+		.is_false()
+	await _end_interlude()
+	assert_bool(mc.is_deploying()).override_failure_message("mission 2 did not begin after the interlude").is_true()
+
+
+func test_dialog_off_skips_the_interlude() -> void:
+	PlayerSettings.set_on(PlayerSettings.Setting.SHOW_DIALOG, false)
+	if not await _start_run([true, false], _line()):
+		return
+	await _close_results()
+	assert_bool(game.scenario_director.is_talking()).override_failure_message("dialog off, and it talked") \
+		.is_false()
+	assert_object(_hub()).override_failure_message("the camp waited on an interlude that never played") \
+		.is_not_null()
+
+
+func test_no_interlude_talks_nothing() -> void:
+	if not await _start_run([true, false]):
+		return
+	await _close_results()
+	assert_bool(game.scenario_director.is_talking()).is_false()
+	assert_object(_hub()).is_not_null()
+
+
+# Where a board cell sits in the WINDOW: through GameView's stretch and out through GameContainer.
+func _window_point(cell: Vector2i) -> Vector2:
+	var view := game.get_viewport()
+	var world: Vector2 = game.grid.to_global(game.grid.map_to_local(cell))
+	var container := _main.get_node("GameContainer") as Control
+	return container.get_global_rect().position + view.get_final_transform() * (view.get_canvas_transform() * world)
+
+
+func _click_cell(cell: Vector2i) -> void:
+	var at := _window_point(cell)
+	var motion := InputEventMouseMotion.new()
+	motion.position = at
+	motion.global_position = at
+	Input.parse_input_event(motion)
+	for pressed: bool in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.position = at
+		event.global_position = at
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.pressed = pressed
+		event.button_mask = MOUSE_BUTTON_MASK_LEFT if pressed else 0
+		Input.parse_input_event(event)
+		Input.flush_buffered_events()
+		await await_idle_frame()
+	await await_idle_frame()
+
+
+func test_a_board_click_during_the_interlude_selects_nothing() -> void:
+	get_tree().root.size = Vector2i(1280, 720)
+	get_tree().root.notification(Node.NOTIFICATION_VP_MOUSE_ENTER)
+	if not await _start_run([true, false], _line()):
+		return
+	var unit: Unit = _standing()[0]
+	var cell: Vector2i = unit.movement.cell
+	await _click_cell(cell)   # the click reaches the board at all: without this the case proves nothing
+	if game.selected_unit != unit:
+		push_warning("a real click on %s's cell did not select it, so the interlude's lock cannot be seen" % cell)
+		return
+	game.exit_current_mode()
+	await _close_results()
+	assert_bool(game.scenario_director.is_talking()).is_true()
+	# The lock itself: in a suite Dialogic's layout sits on the root viewport and catches the click first,
+	# so the real click below cannot tell a locked board from an open one. This line can.
+	assert_bool(game._board_locked_for_player()).override_failure_message(
+		"the board is open to the player while the interlude plays").is_true()
+	await _click_cell(cell)
+	assert_object(game.selected_unit).override_failure_message("a board click during the interlude selected a unit") \
+		.is_null()

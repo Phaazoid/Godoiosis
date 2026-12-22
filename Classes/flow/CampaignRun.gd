@@ -17,7 +17,7 @@ class_name CampaignRun
 
 # Every field, sorted by what a save at camp does with it (#186). A law test refuses one in neither.
 const SAVED_FIELDS: Array[StringName] = [&"campaign", &"campaign_name", &"index", &"carried", &"fallen",
-	&"stash", &"owns_stash"]
+	&"stash", &"owns_stash", &"placements", &"recovery_picks", &"regrowing"]
 const SESSION_FIELDS: Array[StringName] = [&"report", &"results", &"_began"]
 
 var campaign: Campaign
@@ -30,6 +30,12 @@ var fallen: Array[String] = []
 # What the pre-mission stash held when the last victory closed; copies, so no loadout shares them.
 var stash: Array[Item] = []
 var owns_stash := false
+# The camp's assignments (#1731): key -> where that unit is placed, until the camp's Next resolves them.
+var placements: Dictionary[String, Assignment.Kind] = {}
+# A Recovery placement's pick: key -> (limb slot, stash index of the prosthetic to fit; -1 = regrow).
+var recovery_picks: Dictionary[String, Vector2i] = {}
+# key -> {limb slot: camps spent regrowing it}. Kept between camps, cleared when the limb comes back.
+var regrowing: Dictionary[String, Dictionary] = {}
 # What the last close_mission saw, one row per roster unit, for the between-missions card.
 var report: Array[Dictionary] = []
 # MissionSummary.results over the last cleared mission's log (#1729), for the card's mission line.
@@ -56,6 +62,9 @@ func to_save() -> CampaignSave:
 	save.fallen = fallen.duplicate()
 	save.stash = _copy_items(stash)
 	save.owns_stash = owns_stash
+	save.placements = placements.duplicate()
+	save.recovery_picks = recovery_picks.duplicate()
+	save.regrowing = regrowing.duplicate(true)
 	return save
 
 
@@ -69,6 +78,9 @@ static func from_save(save: CampaignSave) -> CampaignRun:
 	run.fallen = save.fallen.duplicate()
 	run.stash = _copy_items(save.stash)
 	run.owns_stash = save.owns_stash
+	run.placements = save.placements.duplicate()
+	run.recovery_picks = save.recovery_picks.duplicate()
+	run.regrowing = save.regrowing.duplicate(true)
 	return run
 
 
@@ -108,6 +120,14 @@ func hub_follows() -> bool:
 		return false
 	var cleared := campaign.steps[index - 1]
 	return cleared != null and cleared.hub_after
+
+
+# The cleared step's interlude (#1730), asked like hub_follows: null for none, and after the last mission.
+func interlude() -> DialogicTimeline:
+	if index <= 0 or is_complete():
+		return null
+	var cleared := campaign.steps[index - 1]
+	return cleared.interlude if cleared != null else null
 
 
 # The stash a mission's loadout starts from: the run's once it owns one, else the roster's.
@@ -213,6 +233,120 @@ func close_mission(left_in_stash: Array[Item], events: Array[Dictionary]) -> voi
 		owns_stash = true
 	_began.clear()
 	index += 1
+
+
+# --- Assignments (#1731) ---
+# A placement does not bench a unit: it still deploys in the next mission.
+
+# Who can be placed: the carried, minus the fallen, in offer order.
+func workers() -> Array[String]:
+	var keys: Array[String] = []
+	for key: String in carried:
+		if not fallen.has(key):
+			keys.append(key)
+	return keys
+
+
+func placed_in(kind: Assignment.Kind) -> Array[String]:
+	var keys: Array[String] = []
+	for key: String in placements:
+		if placements[key] == kind:
+			keys.append(key)
+	return keys
+
+
+# "" = `key` may be placed on `kind`. Placing a unit again moves it, so its own seat never counts.
+func place_block_reason(key: String, kind: Assignment.Kind) -> String:
+	if not workers().has(key):
+		return "Only the company's living members take assignments."
+	var refused := Assignment.unit_block_reason(kind, carried[key])
+	if refused != "":
+		return refused
+	var taken := placed_in(kind).filter(func(other: String) -> bool: return other != key).size()
+	if taken >= Assignment.SLOTS[kind]:
+		return "%s is full." % Assignment.NAMES[kind]
+	return ""
+
+
+func place(key: String, kind: Assignment.Kind) -> String:
+	var refused := place_block_reason(key, kind)
+	if refused != "":
+		return refused
+	unplace(key)
+	placements[key] = kind
+	if kind == Assignment.Kind.RECOVERY:
+		recovery_picks[key] = recovery_options(key)[0]
+	return ""
+
+
+func unplace(key: String) -> void:
+	placements.erase(key)
+	recovery_picks.erase(key)
+
+
+# What a Recovery placement can do, in cycling order: per lost limb, regrow it, then fit each stash
+# prosthetic of its kind that no other placement has picked.
+func recovery_options(key: String) -> Array[Vector2i]:
+	var options: Array[Vector2i] = []
+	if not carried.has(key):
+		return options
+	var entry: ScenarioUnitEntry = carried[key]
+	for slot: UnitInstance.LimbSlot in entry.lost_limbs():
+		options.append(Vector2i(slot, -1))
+		for i in stash.size():
+			var item := stash[i] as WeaponInstance
+			if item != null and entry.fit_block_reason(slot, item) == "" and not _picked_by_another(key, i):
+				options.append(Vector2i(slot, i))
+	return options
+
+
+func cycle_recovery(key: String) -> void:
+	var options := recovery_options(key)
+	if options.is_empty():
+		return
+	var at := options.find(recovery_picks.get(key, Vector2i(-1, -1)))
+	recovery_picks[key] = options[(at + 1) % options.size()]
+
+
+func _picked_by_another(key: String, stash_index: int) -> bool:
+	for other: String in recovery_picks:
+		if other != key and recovery_picks[other].y == stash_index:
+			return true
+	return false
+
+
+func regrowth(key: String, slot: UnitInstance.LimbSlot) -> int:
+	var progress: Dictionary = regrowing.get(key, {})
+	return progress.get(slot, 0)
+
+
+func set_regrowth(key: String, slot: UnitInstance.LimbSlot, camps: int) -> void:
+	var progress: Dictionary = regrowing.get(key, {}).duplicate()
+	if camps > 0:
+		progress[slot] = camps
+	else:
+		progress.erase(slot)
+	if progress.is_empty():
+		regrowing.erase(key)
+	else:
+		regrowing[key] = progress
+
+
+# The camp's Next (MissionController._open_camp): every placement does its work, the stash gives up what
+# was fitted, and the placements clear. Items are removed after every placement has read its index.
+func end_interval() -> void:
+	var used: Array[Item] = []
+	for key: String in placements:
+		var item := Assignment.resolve(placements[key], self, key)
+		if item != null:
+			used.append(item)
+	var kept: Array[Item] = []
+	for item: Item in stash:
+		if not used.has(item):
+			kept.append(item)
+	stash = kept
+	placements.clear()
+	recovery_picks.clear()
 
 
 static func _entry_key(entry: ScenarioUnitEntry) -> String:
