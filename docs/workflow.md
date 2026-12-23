@@ -164,11 +164,15 @@ Open work lives in [GitHub Issues](https://github.com/Phaazoid/Godoiosis/issues)
 
 ## Delete a branch when its PR merges
 
-**DELETE A BRANCH WHEN ITS PR MERGES — remote AND local (dev rule, 2026-08-14).** GitHub auto-deletes the head branch on merge here, so the copy that actually rots is the **local** one: `git switch main && git pull && git branch -d <branch>` is the last step of landing work, not a chore for later. Left alone it compounds — the first sweep deleted **101** stale branches (93 local, 96 remote, overlapping), leaving exactly `main` on both sides.
+**DELETE A BRANCH WHEN ITS PR MERGES — remote AND local (dev rule, 2026-08-14).** GitHub auto-deletes the head branch on merge here, so the copy that actually rots is the **local** one: `git switch main && git pull`, then deleting the branch (the check is in the next section), is the last step of landing work, not a chore for later. Left alone it compounds — the first sweep deleted **101** stale branches (93 local, 96 remote, overlapping), leaving exactly `main` on both sides.
 
 ## Branch sweep discipline
 
-**Sweep discipline, because a branch cleanup is the one tidy-up that can destroy work.** Delete with `git branch -d` / `git push origin --delete` only what is **merged into main**; `-d`'s refusal to drop an unmerged branch IS the safety net, so never reach for `-D` just to get past it. For anything git calls unmerged, check the CONTENT before deciding: `git diff main...<branch> --name-only` coming back **empty** means the branch introduces nothing main lacks. **Unmerged by SHA is not unlanded by content** — all five survivors of the first sweep were either content-identical to main or strictly *behind* it, including one that looked exactly like lost design canon (*"Record three dev rulings"*) whose every line had already landed via a different commit. Check, then delete; do not bulk-force and do not leave them forever out of caution.
+**Sweep discipline, because a branch cleanup is the one tidy-up that can destroy work.** Delete with `git branch -d` / `git push origin --delete` only what is **merged into main**; `-d`'s refusal to drop an unmerged branch is the safety net, so never reach for `-D` just to get past it.
+
+**The one exception is a branch whose PR has MERGED (dev, 2026-12-23).** PRs here are squash-merged: main gets one new commit holding the same changes, never the branch's own commits, so `-d` refuses every time and its refusal says nothing. He was asked per branch until he gave a standing OK for `git branch -D`, on one check: `gh pr view <n> --json state,headRefOid` says MERGED, and the local tip IS that head commit, so nothing was committed after the merge or left unpushed. Report each branch deleted. A tip that differs is not covered: find out what it holds, and ask.
+
+For anything else git calls unmerged, check the CONTENT, and ask before `-D`. `git diff main...<branch> --name-only` coming back **empty** means the branch introduces nothing main lacks, but a list proves nothing: it compares against where the branch left main, so a squash-merged branch still lists every file it changed. **Unmerged by SHA is not unlanded by content** — all five survivors of the first sweep were either content-identical to main or strictly *behind* it, including one that looked exactly like lost design canon (*"Record three dev rulings"*) whose every line had already landed via a different commit. Check, then delete; do not bulk-force and do not leave them forever out of caution.
 
 ## Canon-sweep discipline
 
