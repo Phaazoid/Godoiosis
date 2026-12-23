@@ -2,9 +2,9 @@
 
 Moved verbatim out of [`CLAUDE.md`](../CLAUDE.md) on 2026-10-20, when that file had grown to 461 KB (about 115k tokens) and loaded into every session before any code was read. It is the same move [`build-log.md`](build-log.md) made on 2026-07-24. `CLAUDE.md` keeps the rule and a pointer here; this file keeps the reasons, the dev's rulings in full, and the stories behind the collaboration contract, the GitHub workflow, branches and versions, and the content and docs disciplines.
 
-**How to read it.** Each section is the whole of one `CLAUDE.md` entry as it stood on 2026-10-20, so it restates its rule as well as telling its story. Treat a claim here as true as of the date it gives: `CLAUDE.md` and the code are authoritative for current state. A claim the move found false was first flagged in place with a dated correction note; [#1458](https://github.com/Phaazoid/Godoiosis/issues/1458) (2026-10-24) folded those notes into the text, so a corrected claim states what is true and keeps its history only where the history is the point. The move's only other edits were paragraph breaks inside the longest entries, and relative links re-pointed to work from this folder.
+**How to read it.** Each section is the whole of one `CLAUDE.md` entry as it stood on 2026-10-20, so it restates its rule as well as telling its story. Treat a claim here as true as of the date it gives: `CLAUDE.md`, `.claude/rules/` and the code are authoritative for current state. A claim the move found false was first flagged in place with a dated correction note; [#1458](https://github.com/Phaazoid/Godoiosis/issues/1458) (2026-10-24) folded those notes into the text, so a corrected claim states what is true and keeps its history only where the history is the point. The move's only other edits were paragraph breaks inside the longest entries, and relative links re-pointed to work from this folder.
 
-**Adding to it.** A new story, measurement or ruling history about this area goes here. Its rule goes into `CLAUDE.md`, in three lines or fewer, with a pointer to the section.
+**Adding to it.** A new story, measurement or ruling history about this area goes here. Its rule goes into `CLAUDE.md` if every session needs it, in three lines or fewer and within the size check, or else into the `.claude/rules/` file it belongs to, with a pointer to the section.
 
 ---
 
@@ -168,7 +168,7 @@ Open work lives in [GitHub Issues](https://github.com/Phaazoid/Godoiosis/issues)
 
 **PRs are squash-merged:** `gh pr merge <n> --squash`, once he says so and CI is green. Main gets one commit per PR, which is also one version bump per PR. GitHub allows all three merge methods here, so nothing stops a wrong one.
 
-- **CI:** a docs-only PR reports no checks at all; that is the path filter in `tests.yml`, not a failure.
+- **CI:** a docs-only PR runs one check, `CLAUDE.md size`; `tests.yml` skips it by its path filter. Everything else runs both.
 - **The title:** a PR with ONE commit takes that commit's subject as main's, and a PR with several takes the PR's title. Word both as you want main to read.
 - **Pass `--match-head-commit <full sha>`**, so a push that lands after you checked CI refuses the merge instead of riding along untested.
 

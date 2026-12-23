@@ -1,0 +1,23 @@
+name: CLAUDE.md size
+
+# Its own workflow because tests.yml skips a docs-only PR, which is exactly the kind that grows
+# CLAUDE.md. No path filter: a renamed Classes/ folder can break a rule file's paths too.
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  size:
+    name: CLAUDE.md size
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the size and the rule files' paths
+        run: bash tools/claude-md/check.sh
+      - name: Check that the check still catches things
+        if: always()
+        run: bash tools/claude-md/check-test.sh

@@ -1,6 +1,6 @@
 # Architecture — long versions
 
-The long version of every entry in `CLAUDE.md`'s *Architecture map* and *Code layout*, moved there verbatim on 2026-10-20. `CLAUDE.md` holds each entry's rule and points at its section here. **Before editing code in an area, read its file.**
+The long version of the area rules in [`.claude/rules/`](../../.claude/rules/), written on 2026-10-20 out of `CLAUDE.md`'s *Architecture map* and *Code layout*. The rules themselves moved to `.claude/rules/` on 2026-12-23, word for word; each points at its section here. **Before editing code in an area, read its file.**
 
 | File | Sections |
 |---|---|

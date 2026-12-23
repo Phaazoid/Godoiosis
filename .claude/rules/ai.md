@@ -1,0 +1,15 @@
+---
+paths:
+  - "**/Classes/ai/**"
+  - "**/tests/ai/**"
+---
+# AI and the threat field
+
+Long version: [`docs/architecture/ai.md`](../../docs/architecture/ai.md). Read the section an entry points at before editing that code.
+
+- **Archetype AI (`ai/`, #29; canon [`docs/design/ai-tactics.md`](../../docs/design/ai-tactics.md), read it before touching the AI).** **Orders go through `SquadManager.queue_action`/`queue_group_move` ONLY (Law #3), so content reaches the AI with zero AI-side wiring;** if the AI can't see a feature, the feature bypassed the player surface. **An AI squad's turn must ALWAYS terminate (#103):** an invalid plan routes through `_end_squad_turn` (keyed on `is_ai_faction`), and a group move gives up the ADVANCE, not the turn (`queue_group_move`'s rollback, #443). `AIController.take_faction_turn` re-derives the board PER SQUAD (#714); never build one for the whole turn. AI is ENABLED per faction as board content (`ScenarioData.ai_factions`, REPLACED on load). An AI-less board is legal and lints only as DEGRADES (dev: *"controlling both sides is important to testing"*). **Attack choice is JOINT and MARGINAL** (`AITactics._queue_attacks_jointly`, #117), ranked by `AIScore`. **The score ORDERS, it never gates (#711)**, except that a candidate never fells its own side. The pass builds every candidate list against the base plan, and restores the real plan BEFORE it queues (#709). `AIWeaponRoutine` (one per family) only ever says NO. Any new AI aim kind must also enter `ThreatField`, which stays a superset of what the AI can aim. Crisis is an equipped ability entered inside `Unit.take_damage`; the rung ladder is `LethalityRules.predict()`, shared by preview and execution. → `docs/architecture/ai.md` → *Archetype AI*
+- `ai/` — the AI classes and `ThreatField`/`ThreatIntent` (#710). `V` shows the enemy ranges; the intent prediction stays live and uncalled (dev: *"don't get rid of the intent logic"*). `game.threat_field()` builds on the PROJECTED board. **Your move layer sorts above the enemy's threat, and that order IS the intersect colour** (#1066). A repaint on `drop_threat_field` is SYNCHRONOUS; deferring it is a trap. **The field stamps the store versions it was built on, so terrain needs no drop; a door that moves, adds, removes or re-arms a UNIT does** (#1360). **Its walk shares answers WITHIN one build only (`TraceMemo`, #1344)**: a cache carried between builds would outlive an attack or tile edited in the dev tools. → `docs/architecture/ai.md` → *The ai/ folder*
+
+## Known debt
+
+- **The AI is permanently behind the feature set.** [#117](https://github.com/Phaazoid/Godoiosis/issues/117) is the evergreen home for AI gaps; file new ones there. Still open: CAPTURE has nothing to win, reload-vs-poke waits on a family carrying a dry main beside a fireable extra, and crossing-order smarts. **The Carbine (#84) is the model:** a signature that rides an existing declared verb needs zero AI work, and one that needs new AI wiring invented its own surface.
