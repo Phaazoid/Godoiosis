@@ -13,9 +13,9 @@ Every prompt embeds these, but they bear stating once:
 1. **Docs are canon.** If code and a design doc disagree, the doc wins. If the doc is *silent*, STOP and ask the user — never invent design. Parked topics (between-battle recovery, temperament, LDR budget numbers, content/naming passes) are **off-limits**: leave a `TODO` pointing at [grill-queue.md](../design/grill-queue.md) and move on.
 2. **The collaboration contract is absolute — and it lives in CLAUDE.md, not here.** Read that section; this file no longer restates it. **It changed on 2026-08-05**: Claude writes gameplay code directly, plans first for a new feature or an invasive core-gameplay change, and posts a writeup for small bugfixes. The hand-typed-walkthrough rules these prompts were written under are retired. **The `(user types)` marker in each prompt's header is therefore stale** — read it as a size/scope signal only.
 3. **All doc numbers are placeholders.** Implement each as a named constant with a terse `# playtest-tunable` comment. Terse comments generally — no walkthrough prose in source.
-4. **Laws:** #1 no randomness · #2 the queue never lies (every new outcome must be previewed) · #3 AI uses the player's API. Read the sharp-edges section of CLAUDE.md before touching enums or `.tres` (append-only, data-migration trap).
+4. **Laws:** #1 no randomness · #2 the queue never lies (every new outcome must be previewed) · #3 AI uses the player's API. Read `.claude/rules/gdscript.md` and `content.md` before touching enums or `.tres` (append-only, data-migration trap).
 5. **Tests:** every session adds gdUnit4 coverage under `tests/`. Read `tests/README.md` first — explicit types (no `:=` on `auto_free`/spawn helpers), never instantiate full UI scenes headless. If Godot isn't on PATH in the session's environment, hand the run back to the user.
-6. **Wrap-up:** update the CLAUDE.md architecture map if the session added a subsystem, note follow-ups as GitHub issues (existing label scheme), commit.
+6. **Wrap-up:** update the area's file in `.claude/rules/` if the session added a subsystem, note follow-ups as GitHub issues (existing label scheme), commit.
 
 ## The dependency spine
 
