@@ -104,7 +104,7 @@ Open work lives in [GitHub Issues](https://github.com/Phaazoid/Godoiosis/issues)
 
 → `docs/workflow.md` → *Leave the working tree…*, *Only switch his tree when it is on main*
 
-**DELETE A BRANCH WHEN ITS PR MERGES — remote AND local (dev rule, 2026-08-14).** GitHub auto-deletes the head branch, so the copy that rots is the **local** one: `git switch main && git pull && git branch -d <branch>` is the last step of landing work. **Sweep discipline:** delete with `git branch -d` / `git push origin --delete` only what is **merged into main**; never reach for `-D` past `-d`'s refusal. For anything unmerged, check the CONTENT: `git diff main...<branch> --name-only` coming back empty means nothing main lacks. **Unmerged by SHA is not unlanded by content.** → `docs/workflow.md` → *Branch sweep discipline*
+**DELETE A BRANCH WHEN ITS PR MERGES — remote AND local (dev rule, 2026-08-14).** GitHub auto-deletes the head branch, so the copy that rots is the **local** one: deleting it is the last step of landing work. **Sweep discipline:** delete only what is **merged into main**. A squash merge makes `-d` refuse, so **`git branch -D` is allowed once the PR is MERGED and the local tip is its head commit** (`gh pr view <n> --json state,headRefOid`; dev, 2026-12-23); report each one. Anything else `-d` refuses: check the CONTENT, and ask before `-D`. **Unmerged by SHA is not unlanded by content.** → `docs/workflow.md` → *Branch sweep discipline*
 
 ## Content and docs discipline
 
