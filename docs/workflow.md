@@ -154,17 +154,48 @@ Open work lives in [GitHub Issues](https://github.com/Phaazoid/Godoiosis/issues)
 
 **ONLY switch his tree when it is on `main` — HARD RULE (dev, 2026-08-25).** His words: *"you're only allowed to switch my work tree if I'm on main. Otherwise, it means I'm looking at another agent's session, and don't want to be moved."* `main` is the idle state and the only one that is safe to take. **Any other branch means someone else's work is checked out and being looked at**, and the rest of this section does not authorize moving it — check `git branch --show-current` BEFORE `git switch`, and if it is not `main`, leave it and say which branch your work is on so he can check it out himself. This bit on 2026-08-25: #497 followed the leave-him-on-the-branch rule below and moved him off `fix/427-corner-cap-zfight`, which he had switched to mid-session. Nothing was lost — the switch was clean and his work was pushed — but he was looking at it.
 
-**ONE CARVE-OUT (dev, 2026-08-28): a branch YOU put him on, that you are about to work on, may be taken back to `main` first — his proposal, on being shown the bind.** The hard rule's reason is *another agent's session is checked out*, and that does not apply to a branch this session owns and handed him. It exists because **git refuses a second worktree on a branch already checked out**, so him sitting on your branch is exactly what forces you into his tree — which the worktree convention forbids; #418's settings-lock fix was done in his tree for want of this. **THE TELL IS OWNERSHIP, NOT THE BRANCH NAME**: if you did not put him there this session, nothing changes — leave it and say which branch your work is on. Two preconditions, both required: `git status --short` must be **CLEAN** (dirt may be his own content edits, so stop and ask rather than carry it across), and the move is **announced**, never silent. Put him back on the branch at hand-off as usual. Practical companion: keep ONE long-lived agent worktree and `git switch` inside it, so Godot's cold import (~1 min, `.godot/` being gitignored) is paid once rather than per ticket.
+**ONE CARVE-OUT (dev, 2026-08-28): a branch YOU put him on, that you are about to work on, may be taken back to `main` first — his proposal, on being shown the bind.** The hard rule's reason is *another agent's session is checked out*, and that does not apply to a branch this session owns and handed him. It exists because **git refuses a second worktree on a branch already checked out**, so him sitting on your branch is exactly what forces you into his tree — which the worktree convention forbids; #418's settings-lock fix was done in his tree for want of this. **THE TELL IS OWNERSHIP, NOT THE BRANCH NAME**: if you did not put him there this session, nothing changes — leave it and say which branch your work is on. Two preconditions, both required: `git status --short` must be **CLEAN** (dirt may be his own content edits, so stop and ask rather than carry it across), and the move is **announced**, never silent. Put him back on the branch at hand-off as usual. Practical companion: keep ONE long-lived agent worktree (or the one the desktop app gave the session) and `git switch` inside it, so Godot's cold import (~1 min, `.godot/` being gitignored) is paid once rather than per ticket.
 
 ## Never leave him on main or an unrelated branch; one open PR at a time
 
 - **Never leave him on `main` or an unrelated branch after doing work.** That is the state that forces a merge-to-test — *subject to the hard rule above, which outranks it: an occupied tree stays put.*
 - **Prefer ONE open PR at a time** when the work needs feel-checks, so "the branch you're on" is unambiguous. Four concurrent PRs is also what produced the `project.godot` collisions.
-- Getting back: `git switch main && git pull`. Testing a different open PR: `gh pr checkout <n>`.
+- Getting back: `git switch main`, then `git pull`. Testing a different open PR: `gh pr checkout <n>`. **A command for him goes one per block**: his shell is Windows PowerShell 5.1, which refuses `&&` outright (*"not a valid statement separator"*). These docs gave him that chain until 2026-12-23.
+
+## Merging a PR
+
+*This section, and git mechanics anywhere in these docs, are Claude's to improve (dev, 2026-12-23: it is "not an area I have expertise in"). Anything marked a dev rule or ruling is his.*
+
+**PRs are squash-merged:** `gh pr merge <n> --squash`, once he says so and CI is green. Main gets one commit per PR, which is also one version bump per PR. GitHub allows all three merge methods here, so nothing stops a wrong one.
+
+- **CI:** a docs-only PR reports no checks at all; that is the path filter in `tests.yml`, not a failure.
+- **The title:** a PR with ONE commit takes that commit's subject as main's, and a PR with several takes the PR's title. Word both as you want main to read.
+- **Pass `--match-head-commit <full sha>`**, so a push that lands after you checked CI refuses the merge instead of riding along untested.
+
+**Bringing a branch up to date: merge main into it** (`git merge origin/main`), then push normally. Never rebase and force-push a branch that has been pushed: he may have it checked out, and his next pull would then see two diverged histories. The extra merge commits cost nothing, because the squash drops them.
+
+**A stack (PR B built on PR A's branch).** Prefer not to, but when it happens:
+
+1. **`tests.yml` and `version-bump.yml` only act on PRs whose base is `main`.** B gets no CI while its base is A, and merged into A it bumps nothing. Change B's base to `main` early (`gh pr edit <B> --base main`); until A merges, its page also shows A's changes.
+2. **After A is squashed, B usually shows conflicts that are not real:** main holds A's changes under a commit B has never seen. If B already contains A's final tip, join the two histories first, then merge the join into B:
+   - Confirm that A's squash changed nothing else: `git diff <A's tip> <A's squash commit>` is empty. If main had moved under A, compare with `git merge-tree --write-tree <main before the squash> <A's tip>` instead.
+   - `git commit-tree 'origin/main^{tree}' -p <A's tip> -p origin/main -m "Join main after #A's squash"` prints a commit. Merge that commit into B.
+   - `git diff <B before> <B after>` should show only what main gained besides A, often just the version line. If it is only the version line, B's green CI still stands.
+
+First used on #1744 to #1746 (2026-12-22), with no force-push.
+
+## Working on a branch he has checked out
+
+Git refuses to check one branch out in two worktrees, and that bites both ways.
+
+- **He is on the branch and you need to change it.** Leave him there. In the agent worktree: `git switch --detach origin/<branch>`, commit, `git push origin HEAD:<branch>`. He gets it with `git pull`. The carve-out above, taking his tree back to `main`, is only for when that will not do.
+- **You are on the branch and he needs to try it.** His `git switch` and `gh pr checkout` both fail until you let go: run `git switch --detach` in the agent worktree BEFORE telling him it is ready.
+
+**Never use a bare `git stash`.** Every worktree shares one stash list, so a `pop` can take another session's work. Make a temporary commit on your own branch instead.
 
 ## Delete a branch when its PR merges
 
-**DELETE A BRANCH WHEN ITS PR MERGES — remote AND local (dev rule, 2026-08-14).** GitHub auto-deletes the head branch on merge here, so the copy that actually rots is the **local** one: `git switch main && git pull`, then deleting the branch (the check is in the next section), is the last step of landing work, not a chore for later. Left alone it compounds — the first sweep deleted **101** stale branches (93 local, 96 remote, overlapping), leaving exactly `main` on both sides.
+**DELETE A BRANCH WHEN ITS PR MERGES — remote AND local (dev rule, 2026-08-14).** GitHub auto-deletes the head branch on merge here, so the copy that actually rots is the **local** one: updating main, then deleting the branch (the check is in the next section), is the last step of landing work, not a chore for later. Left alone it compounds — the first sweep deleted **101** stale branches (93 local, 96 remote, overlapping), leaving exactly `main` on both sides.
 
 ## Branch sweep discipline
 
