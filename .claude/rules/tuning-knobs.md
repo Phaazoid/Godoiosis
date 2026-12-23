@@ -11,6 +11,8 @@ paths:
 
 Long version: [`docs/workflow.md`](../../docs/workflow.md). Read the section an entry points at before editing that code.
 
+The rule itself (a value that is a matter of taste gets a knob, not a guess) is in `CLAUDE.md`. Which knob depends on **who may disagree about the value**:
+
   - **one board vs another:** a **Look** knob (`LookKnobs`). Every Look knob joins presets.
   - **nobody, ever:** a **`GameKnobs`** row, written back into the declaration that authors it. `GameKnobs` is dev-only: shipping code never reads it.
   - **one tile vs another:** an **`ObjectKnobs.FIELDS`** row (a TileSet custom-data column); the Tiles page also draws the globals those rows fall back to (#902).
