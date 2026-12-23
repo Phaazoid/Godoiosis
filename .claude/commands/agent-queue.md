@@ -67,7 +67,7 @@ gh issue comment N --repo Phaazoid/Godoiosis --body-file <file>
 
 NEVER pass non-ASCII via an inline `-b "..."` / PowerShell here-string — PS 5.1 mojibakes it before upload (see the encoding memo / `powershell-gh-nonascii-encoding` memory). Every comment:
 - **leads with** `🤖 Claude says:`
-- **ends with** `— Claude (Opus 4.8) · <today's date>`
+- **ends with** `— Claude (<the model actually running>) · <today's date>`
 
 ## 4. Hand back — and leave the claim alone
 
