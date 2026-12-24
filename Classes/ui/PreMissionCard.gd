@@ -1,9 +1,12 @@
 extends PanelContainer
 class_name PreMissionCard
 
-# One roster member, on the pre-mission screen's card grid (#740). Self-contained by design -- there
-# is no drill-down, so everything the player weighs when choosing a force is on the face of it: who
-# they are, what shape they are in, what they carry, and whether they are going.
+# One roster member, on a RosterScreen's card grid: the pre-mission screen's (#740) and the camp's (#1730).
+# A NULL CONTROLLER MEANS NO MISSION, the camp's case: no Deploy toggle, no VIP marks, no air lines.
+#
+# Self-contained by design -- there is no drill-down, so everything the player weighs when choosing a
+# force is on the face of it: who they are, what shape they are in, what they carry, and whether they
+# are going.
 #
 # EVERY NUMBER IS READ, NEVER RE-DERIVED. Effective stats come off Unit.get_effective_stat (the full
 # base -> limb -> jobs -> effects -> gear chain), DEF off get_effective_def, weight off get_weight,
@@ -111,7 +114,8 @@ var selected_item: Item
 # ghosted into the slot a click here would fill, with what it would do in this unit's hands.
 var in_hand: Item
 
-var _deploy_button: Button
+var _deploy_button: Button   # null with no mission
+var _loadout: Loadout
 var _controller: MissionController
 var _aura_ring: AuraRing
 var _limbs_row: HFlowContainer
@@ -135,10 +139,11 @@ var _deploy_required := false
 # The move callables are arguments rather than fields set afterwards, and that is not style: _build
 # draws the item rows, so a card built first and wired second renders its whole inventory with dead
 # Callables and only recovers on the next refresh.
-static func build(target: Unit, controller: MissionController,
+static func build(target: Unit, loadout: Loadout, controller: MissionController = null,
 		judge := Callable(), perform := Callable(), lift := Callable()) -> PreMissionCard:
 	var card := PreMissionCard.new()
 	card.unit = target
+	card._loadout = loadout
 	card._controller = controller
 	card.judge_move = judge
 	card.perform_move = perform
@@ -286,7 +291,7 @@ func _build_unit_half() -> Control:
 #
 # What it lists is Loadout.offered_jobs_for: the mission's offer plus what this unit holds (#964).
 func _build_job_picker() -> Control:
-	var ids := _controller.loadout().offered_jobs_for(unit)
+	var ids := _loadout.offered_jobs_for(unit)
 	if ids.is_empty():
 		return null
 
@@ -438,6 +443,8 @@ func _build_foot() -> Control:
 	_derived_label.mouse_filter = Control.MOUSE_FILTER_STOP
 	_derived_label.add_theme_color_override("font_color", QueueStyle.ink(QueueStyle.Role.BODY_TEXT))
 	foot.add_child(_derived_label)
+	if _controller == null:
+		return foot
 
 	_deploy_button = Button.new()
 	_deploy_button.add_theme_font_size_override("font_size", 11)
@@ -615,6 +622,8 @@ func _refresh_foot() -> void:
 		"MOV is how many tiles the unit can move, after its weight. "
 		+ "WT is a total of a unit's BLD and the weight of what they are carrying. "
 		+ "DEF is the effective value, armour included.")
+	if _controller == null:
+		return
 
 	var deployed: bool = _controller.game.is_deployed(unit)   # game is untyped: no inference
 	# A deployed roster VIP is REQUIRED (#1456): the phase refuses to send them back, in the words
@@ -677,7 +686,7 @@ func _refresh_deploy_chrome(deployed: bool, blocked: bool) -> void:
 # A roster VIP's card is framed in gold instead (#1456), deployed or not: what it says is that this
 # unit is not the player's to leave behind, which outranks whether it is placed yet.
 func _refresh_frame() -> void:
-	var deployed: bool = _controller.game.is_deployed(unit)
+	var deployed: bool = _controller != null and _controller.game.is_deployed(unit)
 	add_theme_stylebox_override("panel", QueueStyle.vip_section_box() if _is_vip()
 			else QueueStyle.section_box(deployed))
 	queue_redraw()
@@ -692,7 +701,7 @@ func _draw() -> void:
 
 # The VIP marks' one question (#1456), the phase's own: the grid order and the toggle ask it too.
 func _is_vip() -> bool:
-	return _controller.is_forced(unit)
+	return _controller != null and _controller.is_forced(unit)
 
 
 func _refresh_vip() -> void:
