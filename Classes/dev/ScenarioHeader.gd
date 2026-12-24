@@ -16,6 +16,9 @@ class_name ScenarioHeader
 # (units, turns, the mission's latches), zones (zones_changed), and mark_modified() from the
 # panels that edit scenario fields. This reverses the earlier rule that play never marks.
 #
+# Win mission / Lose mission sit at the right end of the Save As row (#1753), so every page reaches them.
+# MissionController owns the act and the words for why it cannot; the buttons only show them.
+#
 # A file op that changes the board emits file_changed; DevOverlay routes it to the panels that
 # draw board state. The header never reaches into a panel itself.
 
@@ -31,6 +34,10 @@ signal capturing
 @onready var delete_button: Button = %DeleteScenarioButton
 @onready var scenario_name_input: LineEdit = %ScenarioNameInput
 @onready var status_label: Label = %ScenarioStatusLabel
+
+var win_button: Button
+var lose_button: Button
+var _verdict_tips: Dictionary[Button, String] = {}   # what each says while it can act
 
 var scenario_manager: ScenarioManager
 var game
@@ -72,6 +79,12 @@ func init(p_scenario_manager: ScenarioManager, p_game) -> void:
 		+ "the save replays this precise moment forever and stops following character-file edits.\n"
 		+ "Use for save-and-resume of a fight in progress.\n\n"
 		+ "Bug reports (F3, and the instant Shift+F3) ignore this and always snapshot.")
+	var gap := Control.new()
+	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(gap)
+	win_button = _add_verdict_button(row, "Win mission", MissionRules.Outcome.VICTORY, "victory")
+	lose_button = _add_verdict_button(row, "Lose mission", MissionRules.Outcome.DEFEAT, "defeat")
+	refresh_verdict_buttons()
 	game.zone_manager.zones_changed.connect(mark_modified)
 	# A board can arrive from OUTSIDE the header's own Load -- Mission Select, F2, the boot screen.
 	# A load's restore_board bumps every store's counter, so without re-stamping here every external
@@ -79,6 +92,33 @@ func init(p_scenario_manager: ScenarioManager, p_game) -> void:
 	scenario_manager.board_loaded.connect(_on_board_loaded)
 	_stamp_clean()
 	refresh_loaded_label()
+
+
+# --- Win / Lose (#1753) ----------------------------------------------------------------------
+
+const VERDICT_TIP := "End this mission now, as a %s. The real ending plays: the banner, and in a campaign the results, the cutscene and the camp. Nobody is killed and nothing is captured. From the loadout screen, whoever is placed is sent in first."
+
+func _add_verdict_button(row: HBoxContainer, text: String, verdict: MissionRules.Outcome,
+		noun: String) -> Button:
+	var button := Button.new()
+	button.text = text
+	button.pressed.connect(_on_verdict_pressed.bind(verdict))
+	_verdict_tips[button] = DevWidgets.wrap_tooltip(VERDICT_TIP % noun)
+	row.add_child(button)
+	return button
+
+
+# Polled beside the dirty marker: what blocks a verdict (a turn playing, a card) announces nothing.
+func refresh_verdict_buttons() -> void:
+	var reason: String = game.mission_controller.verdict_block_reason()
+	for button: Button in _verdict_tips:
+		button.disabled = reason != ""
+		button.tooltip_text = reason if reason != "" else _verdict_tips[button]
+
+
+func _on_verdict_pressed(verdict: MissionRules.Outcome) -> void:
+	status_label.text = game.mission_controller.declare(verdict)   # "" once it acted
+	refresh_verdict_buttons()
 
 
 func _on_board_loaded() -> void:
@@ -137,6 +177,7 @@ func _process(_delta: float) -> void:
 		return
 	if is_modified() != _shown_dirty:
 		refresh_loaded_label()
+	refresh_verdict_buttons()
 
 
 func refresh_loaded_label() -> void:

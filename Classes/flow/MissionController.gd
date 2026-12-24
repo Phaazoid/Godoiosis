@@ -81,9 +81,9 @@ var _at_camp := false
 # NOT from begin_mission, which #737's pre-mission phase will run inside. False therefore means
 # "nobody is playing yet": an authoring session loaded through the dev tools, or that phase.
 #
-# Its one reader is hidden_zone_names below. It is deliberately not a "is the battle running" flag
-# for general use -- it answers exactly one question, and a second caller wanting a different
-# shade of it should ask its own.
+# Two readers, one question: hidden_zone_names, and verdict_block_reason (#1753), for which a board
+# nobody has begun is no mission to end. It is deliberately not a "is the battle running" flag -- it
+# stays true once the mission is over -- and a caller wanting that shade should ask its own.
 var _battle_begun := false
 # Is the pre-mission phase OPEN (#739) -- the board loaded and standing, the roster drawn, and
 # nobody's turn started? This is the INTENT behind GameState.PRE_MISSION, and it has to be a flag of
@@ -98,8 +98,8 @@ var _battle_begun := false
 #   * SET by _open_deployment, from begin_mission and restart_mission -- the two fresh-start doors.
 #     That one entry also RESTS the board on the new _base_state; setting the flag alone leaves
 #     game_state wherever the arrival left it, and every click would reach the battle ring.
-#   * CLEARED in commit_deployment BEFORE _begin_turn, because start_faction_turn rests the board on
-#     _base_state() and turn 1 would otherwise rest inside the phase.
+#   * CLEARED in _leave_phase, so BEFORE commit_deployment's _begin_turn, because start_faction_turn
+#     rests the board on _base_state() and turn 1 would otherwise rest inside the phase.
 #   * CLEARED in reset(), which clear_board calls BEFORE its own exit_current_mode -- and that
 #     ordering is what makes F2, a board swap, Load Game and the next mission all leave the phase
 #     correctly, for free. Do not reorder those two.
@@ -465,8 +465,9 @@ func toggle_deployment_menu() -> void:
 		_premission_bar.set_shown(not shown)
 
 
-# The phase's one exit (#739). Refused with nothing on the board -- a mission cannot start with no
-# force -- and that refusal has a VOICE, because a silent one reads as a dead key.
+# The PLAYER's one exit from the phase (#739); the dev window's is declare (#1753). Refused with
+# nothing on the board -- a mission cannot start with no force -- and that refusal has a VOICE,
+# because a silent one reads as a dead key.
 #
 # It clears the flag BEFORE arming and beginning the turn: start_faction_turn rests the board on
 # _base_state(), so turn 1 would otherwise rest inside the phase it just left.
@@ -477,17 +478,23 @@ func commit_deployment() -> bool:
 	if refusal != "":
 		game.turn_banner.show_label(refusal)
 		return false
-	# BEFORE anything tears the phase down (#763). This is the instant the player's choices are
-	# final and the board has not begun to move, which is also what keeps the battle-scoped half of
-	# a captured entry inert -- nothing is downed, in crisis or on watch until _begin_turn below.
-	_staged = _phase.capture(game.scenario_manager.last_loaded_path)
-	_deploying = false
-	_close_deployment_menu()
-	game.exit_current_mode()   # the phase's own ring/pick is over; rests on the new _base_state
+	_leave_phase()
 	game.scenario_director.mission_started()   # a commit is a fresh start (#182), same as the door above
 	_battle_begins()
 	_begin_turn()
 	return true
+
+
+# What leaving the phase does whichever way the mission goes on: into its first turn (commit_deployment)
+# or straight to its ending (declare, #1753).
+func _leave_phase() -> void:
+	# BEFORE anything tears the phase down (#763). This is the instant the player's choices are
+	# final and the board has not begun to move, which is also what keeps the battle-scoped half of
+	# a captured entry inert -- nothing is downed, in crisis or on watch until a turn begins.
+	_staged = _phase.capture(game.scenario_manager.last_loaded_path)
+	_deploying = false
+	_close_deployment_menu()
+	game.exit_current_mode()   # the phase's own ring/pick is over; rests on the new _base_state
 
 
 # The same act with a question in front of it (dev, 2026-09-05: an accidental press must not start a
@@ -878,6 +885,51 @@ func rounds_remaining() -> int:
 
 func failure_for(board: BoardContext) -> MissionRules.LoseCondition:
 	return mission.failure_for(board)
+
+# ==============================================================================
+#  A verdict from the dev tools (#1753)
+# ==============================================================================
+
+# Why the dev window's Win and Lose cannot act right now, or "". The one answer for the greyed button's
+# tooltip and for declare.
+func verdict_block_reason() -> String:
+	if mission_select_is_up() or at_camp():
+		return "No mission is running."
+	if mission.is_over():
+		return "The mission is already over."
+	if not _deploying and not _battle_begun:
+		return "No mission is running. Start one from Mission Select."
+	if game.playback_owns_board() or game.game_state == game.GameState.BETWEEN_TURNS:
+		return "Wait for the turn to finish playing."
+	# MENU too: the pause menu locks the board a frame before its card is up.
+	if ModalLock.any_open(get_tree()) or game.game_state == game.GameState.MENU:
+		return "Close the open card first."
+	return commit_block_reason() if _deploying else ""
+
+
+# End the mission with this verdict, through the real ending. Nobody is killed and nothing captured, so
+# every unit stands as it stood. Returns why it refused, or "".
+func declare(verdict: MissionRules.Outcome) -> String:
+	var refusal := verdict_block_reason()
+	if refusal != "":
+		return refusal
+	if _deploying:
+		_leave_phase()
+		_battle_begins()
+		# Never _begin_turn: its hand-off beat would end behind the banner and unlock the board. Only the
+		# log opens, or the results card would read the mission before this one.
+		game.mission_log.begin()
+	else:
+		game.main_action_menu.close_ring()
+		game.exit_current_mode()   # an open aim or pick, which no real final blow leaves behind
+	# AFTER _leave_phase, which drops _briefing: a cut-short briefing would bring its screen back.
+	if game.scenario_director.is_talking():
+		game.scenario_director.reset()
+	game.mission_log.note_dev_intervention()   # AFTER begin(), which clears it
+	mission.outcome = verdict
+	_end_mission()   # un-awaited, as check() does it
+	return ""
+
 
 func _end_mission() -> void:
 	_ending = true
