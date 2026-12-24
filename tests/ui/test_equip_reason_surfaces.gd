@@ -84,7 +84,7 @@ func test_both_explaining_surfaces_carry_the_gates_own_words() -> void:
 		).contains(reason)
 
 	# --- the pre-mission door: the unit card's item row ---
-	var card := PreMissionCard.build(unit, game.mission_controller)
+	var card := PreMissionCard.build(unit, game.mission_controller.loadout(), game.mission_controller)
 	add_child(card)
 	await await_idle_frame()
 

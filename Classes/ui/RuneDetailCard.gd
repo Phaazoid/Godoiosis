@@ -364,7 +364,7 @@ func _build_list(parent: Container) -> void:
 	back.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	column.add_child(back)
 
-	# PreMissionScreen._scroller's rule, and its reason: a ScrollContainer lays its child out at
+	# RosterScreen._scroller's rule, and its reason: a ScrollContainer lays its child out at
 	# COMBINED MINIMUM unless that child's horizontal flags carry SIZE_EXPAND, and every label here is
 	# clip_text, so forgetting it renders as rows a pixel or two wide (#788).
 	var scroll := ScrollContainer.new()

@@ -291,14 +291,18 @@ func limb_stat(slot: LimbSlot) -> int:
 
 func is_installed_prosthetic(item: WeaponInstance) -> bool:
 	# An installed prosthetic weapon can't be swapped out (Unit.gd guards) — it's a limb,
-	# not held gear. "Uninstalling" is a between-mission action, not built yet.
+	# not held gear. Taking one off is a between-mission act (uninstall_prosthetic, #1733).
+	return prosthetic_slot(item) != -1
+
+# The LimbSlot this item is fitted to, or -1.
+func prosthetic_slot(item: WeaponInstance) -> int:
 	if item == null:
-		return false
+		return -1
 	for slot in limbs:
 		var fitting: LimbFitting = limbs[slot]
 		if fitting.state == LimbState.PROSTHETIC and fitting.prosthetic_item == item:
-			return true
-	return false
+			return slot
+	return -1
 
 func next_maim_slot() -> int:
 	# The deterministic "next at risk" (Law #1 — previewable). -1 = fully maimed.
@@ -375,4 +379,16 @@ func install_prosthetic(slot: LimbSlot, item: WeaponInstance) -> bool:
 	var fitting: LimbFitting = limbs[slot]
 	fitting.state = LimbState.PROSTHETIC
 	fitting.prosthetic_item = item
+	return true
+
+# install_prosthetic's opposite (#1733): the slot is a lost limb again. No aura is taxed, since canon
+# counts a missing limb and a prosthetic the same, and aura_taken stays, so regrowing still pays it back.
+func uninstall_prosthetic(item: WeaponInstance) -> bool:
+	var slot := prosthetic_slot(item)
+	if slot == -1:
+		return false
+	var fitting: LimbFitting = limbs[slot]
+	fitting.state = LimbState.EMPTY
+	fitting.prosthetic_item = null
+	fitting.prosthetic_stat = 0
 	return true

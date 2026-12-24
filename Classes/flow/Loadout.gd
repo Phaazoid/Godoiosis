@@ -1,8 +1,8 @@
 class_name Loadout
 extends RefCounted
 
-# The pre-mission phase's LIVE gear (#741) -- the stash, and the one place any move between the
-# stash and a unit, or between two units, is judged.
+# A gear phase's LIVE gear (#741): the stash, and the one place any move between the stash and a unit, or
+# between two units, is judged. The pre-mission phase owns one, and so does the camp (CampRoster, #1730).
 #
 # WHY THIS EXISTS AT ALL: before it, PreMissionScreen read `roster.stash` straight off the resource
 # RosterCatalog.resolve() handed back, and that is Godot's resource CACHE. The first item moved out
@@ -41,18 +41,26 @@ var available_mods: Array[WeaponModData] = []
 # Ids, matching the roster field it is copied from.
 var available_jobs: Array[String] = []
 
+# May a FITTED prosthetic be lifted (#1733)? Only the camp says yes: will-and-death.md makes taking one off
+# a between-mission act. The deployment and the battle keep Unit.remove_block_reason's refusal.
+var limbs_come_off := false
+# The camp's Recovery picks: stash prosthetic -> the unit waiting for it. Assignment.resolve does nothing,
+# silently, when the item or the free slot it needs has gone, so both are held here.
+var set_aside: Dictionary[Item, Unit] = {}
+
 
 # Copies, never the authored array -- see the header. A null entry is authoring noise and is dropped
 # rather than carried as a hole, since the stash is a list the player reads, not a slot grid.
 #
 # Every list comes off the ROSTER'S accessors rather than its fields, so "or everything" is resolved
 # once, where it is declared, instead of by every reader asking about a flag (#812).
-# A campaign `run` (#1727) supplies the stash once it owns one; copying stays here either way.
+# A campaign `run` (#1727) supplies the stash once it owns one; copying stays here either way. With no
+# roster it still does, so a camp before a mission that names none keeps its stash (#1730).
 static func from_roster(roster: Roster, run: CampaignRun = null) -> Loadout:
 	var made := Loadout.new()
-	if roster == null:
-		return made
-	var offered: Array[Item] = roster.offered_stash()
+	var offered: Array[Item] = []
+	if roster != null:
+		offered = roster.offered_stash()
 	if run != null:
 		offered = run.stash_for(offered)
 	for item: Item in offered:
@@ -66,6 +74,8 @@ static func from_roster(roster: Roster, run: CampaignRun = null) -> Loadout:
 			push_warning("stash item '%s' could not be granted -- unmapped weapon family?" % item.display_name)
 			continue
 		made.stash.append(granted)
+	if roster == null:
+		return made
 	for mod: WeaponModData in roster.offered_mods():
 		if mod != null:
 			made.available_mods.append(mod)
@@ -89,8 +99,13 @@ func move_block_reason(item: Item, from: Unit, to: Unit) -> String:
 	var refusal := lift_block_reason(item, from)
 	if refusal != "":
 		return refusal
-	if to != null:
-		return to.add_block_reason(item)
+	if to == null:
+		return ""
+	var full := to.add_block_reason(item)
+	if full != "":
+		return full
+	if to.inventory.count(null) == 1 and set_aside.values().has(to):
+		return "%s needs a free slot for the prosthetic Recovery is fitting." % to.get_unit_name()
 	return ""
 
 
@@ -98,11 +113,21 @@ func move_block_reason(item: Item, from: Unit, to: Unit) -> String:
 # of the question above, asked alone at a pick-up, before there is a destination to judge.
 func lift_block_reason(item: Item, from: Unit) -> String:
 	if from == null:
+		if set_aside.has(item):
+			return "Set aside for %s's Recovery. Change it in Assignments first." % set_aside[item].get_unit_name()
 		return "" if stash.has(item) else "That is no longer in the stash."
 	var index := from.inventory.find(item)
 	if index == -1:
 		return "%s is not carrying that." % from.get_unit_name()
+	if limbs_come_off and is_fitted_limb(item, from):
+		return ""
 	return from.remove_block_reason(index)
+
+
+# Is this the prosthetic `from` is wearing, rather than gear in the pack? The camp's screen asks before it
+# takes one off (#1733).
+func is_fitted_limb(item: Item, from: Unit) -> bool:
+	return from != null and from.unit_instance.is_installed_prosthetic(item as WeaponInstance)
 
 
 # Performs it, or says why not -- "" on success. The reason is asked FIRST and the act is the same
@@ -115,6 +140,8 @@ func move(item: Item, from: Unit, to: Unit) -> String:
 	# Taken from the source before it is given, so a mid-move failure cannot leave two owners
 	# holding one object. Nothing between these can fail: both ends were judged above.
 	if from != null:
+		if is_fitted_limb(item, from):
+			from.take_off_prosthetic(item as WeaponInstance)   # first: remove_item refuses a fitted limb
 		from.remove_item(from.inventory.find(item))
 	else:
 		stash.erase(item)

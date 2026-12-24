@@ -276,7 +276,7 @@ func test_the_picker_is_refreshed_in_place_and_never_rebuilt_by_its_own_pick() -
 # keeps these cases off whichever jobs the shipped rosters happen to tick (tests/README.md rule 4).
 func _card_offering(ids: Array[String]) -> PreMissionCard:
 	mc.loadout().available_jobs = ids
-	return auto_free(PreMissionCard.build(mc.roster_units()[0], mc)) as PreMissionCard
+	return auto_free(PreMissionCard.build(mc.roster_units()[0], mc.loadout(), mc)) as PreMissionCard
 
 
 func _offered_ids(card: PreMissionCard) -> Array[String]:
@@ -310,7 +310,7 @@ func test_a_job_the_unit_already_holds_is_listed_even_when_the_mission_does_not_
 
 	var only_scout: Array[String] = ["scout"]
 	mc.loadout().available_jobs = only_scout
-	var card := auto_free(PreMissionCard.build(carrier, mc)) as PreMissionCard
+	var card := auto_free(PreMissionCard.build(carrier, mc.loadout(), mc)) as PreMissionCard
 
 	assert_array(_offered_ids(card)).override_failure_message(
 		"the held job is missing from its own picker -- it draws as a raw id and cannot be re-picked"

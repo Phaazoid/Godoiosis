@@ -251,7 +251,7 @@ func _column(parent: Container, title: String, stretch: int) -> VBoxContainer:
 	return column
 
 
-# PreMissionScreen._scroller's rule, and its reason: a ScrollContainer lays its child out at COMBINED
+# RosterScreen._scroller's rule, and its reason: a ScrollContainer lays its child out at COMBINED
 # MINIMUM unless that child's horizontal flags carry SIZE_EXPAND, and every label here is clip_text,
 # so forgetting it renders as rows a pixel or two wide (#788).
 func _scroller(parent: Container, content: Control) -> ScrollContainer:
