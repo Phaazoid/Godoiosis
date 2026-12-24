@@ -9,7 +9,8 @@ class_name CampaignRun
 # mission's authored stash is ignored (new gear arrives as rewards, #1728). The fallen's gear is lost
 # with them (#1736).
 #
-# WRITTEN ONLY AT A VICTORY (close_mission). A defeat, a Retry or a restart touches nothing, so a retry
+# WRITTEN ONLY AT A VICTORY (close_mission) and at the camp after one: Assignments, and the Roster screen
+# (CampRoster.close). A defeat, a Retry or a restart touches nothing, so a retry
 # replays the mission from the run's start-of-mission state.
 #
 # A character is keyed by its character FILE (Unit.unit_data_source). A unit with no file never merges
@@ -313,6 +314,14 @@ func _picked_by_another(key: String, stash_index: int) -> bool:
 		if other != key and recovery_picks[other].y == stash_index:
 			return true
 	return false
+
+
+# The camp roster's write-back of the stash (CampRoster.close, #1730). A pick is a POSITION in the stash and
+# moving gear shifts those, so each is re-found from the item it chose: `chosen` is key -> that item.
+func restock(items: Array[Item], chosen: Dictionary[String, Item]) -> void:
+	stash = items
+	for key: String in chosen:
+		recovery_picks[key] = Vector2i(recovery_picks[key].x, stash.find(chosen[key]))
 
 
 func regrowth(key: String, slot: UnitInstance.LimbSlot) -> int:

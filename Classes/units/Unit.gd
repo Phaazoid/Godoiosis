@@ -394,6 +394,14 @@ func remove_block_reason(index: int) -> String:
 		return "%s is a fitted limb, not carried gear." % weapon.shown_name()
 	return ""
 
+# Takes a fitted prosthetic off, leaving it in the pack and the limb lost (#1733). Loadout.move is the one
+# caller, at camp. False = nothing was wearing it. It settles, since an empty slot moves STR or DEX.
+func take_off_prosthetic(item: WeaponInstance) -> bool:
+	if not unit_instance.uninstall_prosthetic(item):
+		return false
+	_settle_stat_change()
+	return true
+
 func remove_item(index: int):
 	# An installed prosthetic is load-bearing gear, not loose inventory — it can't be dropped.
 	if remove_block_reason(index) != "":

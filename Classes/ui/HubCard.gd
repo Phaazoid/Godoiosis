@@ -3,14 +3,14 @@ class_name HubCard
 
 # The between-missions hub (#1730): the card a campaign opens after a step marked hub_after, between
 # the results card and the next mission. MissionController.continue_campaign is its one opener and acts
-# on the choice. Next, Assignments (#1731), Save Game (#186) and Return to Title are live; every other
-# row is greyed with its reason.
+# on the choice. Next, Assignments (#1731), Roster (CampRosterScreen), Save Game (#186) and Return to Title
+# are live; every other row is greyed with its reason.
 
 enum Choice { NEXT, TITLE }
 
 const RETURN_QUESTION := "Return to the title? The run ends here; anything since your last save is lost."
+const NOBODY_YET := "No one has been carried over yet: the company gathers once a mission's roster has fought."
 const WAITING := {
-	"Roster": "Not built yet: for now, change who goes and what they carry in the next mission's deployment.",
 	"Shop": "Not built yet: the shop opens once the company has money to spend.",
 	"Rune Workshop": "Not built yet: carving runes between missions comes after the shop.",
 }
@@ -19,6 +19,7 @@ signal chosen(choice: Choice)
 
 var next_button: Button
 var assignments_button: Button
+var roster_button: Button
 var save_button: Button
 var title_button: Button
 # Every greyed row, for the test that each explains itself.
@@ -55,6 +56,11 @@ func _build(game_node: Node, run: CampaignRun) -> void:
 	next_button = _add_button(row, "Next mission: %s" % next, func(): chosen.emit(Choice.NEXT))
 	assignments_button = _add_button(row, "", _open_assignments)
 	_label_assignments()
+	if run.workers().is_empty():
+		roster_button = _greyed(row, "Roster", NOBODY_YET)
+		waiting_rows.append(roster_button)
+	else:
+		roster_button = _add_button(row, "Roster", func(): CampRosterScreen.show_screen(_game, _run))
 	for label: String in WAITING:
 		waiting_rows.append(_greyed(row, label, WAITING[label]))
 	# The camp stays up under the save screen and after it.

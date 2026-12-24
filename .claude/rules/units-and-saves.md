@@ -19,4 +19,4 @@ Long version: [`docs/architecture/units-and-saves.md`](../../docs/architecture/u
 ## Known debt
 
 - **The which-limb maim rotation is VERY subject to change** (dev, 2026-07-15) — a story-layer "main humor" selector is on the table. Any replacement must stay deterministic + previewable (Law #1). Tracked with the aura-tax tiebreak as [#77](https://github.com/Phaazoid/Godoiosis/issues/77).
-- **Between-battle recovery** — designed in `docs/design/will-and-death.md`, its own pass, not started.
+- **Between-battle recovery** — regrowing, fitting and taking off a limb are built at the camp (#1733); the task-assignment metagame around them is not (`docs/design/will-and-death.md`).
