@@ -7,7 +7,7 @@ its child [#49 Action Queue UX](https://github.com/Phaazoid/Godoiosis/issues/49)
 This is a *guidelines* doc, not a spec — it captures the principles we're holding the work to,
 plus the running order of the queue-UX checklist. Update it as items land.
 
-**Canon checked through #1649 (2026-11-09); only an entry trips a watch (#1654) folded in 2026-11-11; #1660 slice 2 (the wind leans on a shove) folded in 2026-11-12; #1657 (drowning becomes its own state) folded in 2026-11-12; #1319 slice 10 (two key hints in the top-right strip) folded in 2026-11-30; #1710 (an aim's squad lines take each squad's own side) folded in 2026-12-06.**
+**Canon checked through #1649 (2026-11-09); only an entry trips a watch (#1654) folded in 2026-11-11; #1660 slice 2 (the wind leans on a shove) folded in 2026-11-12; #1657 (drowning becomes its own state) folded in 2026-11-12; #1319 slice 10 (two key hints in the top-right strip) folded in 2026-11-30; #1710 (an aim's squad lines take each squad's own side) folded in 2026-12-06; #965 (a Wounded unit bleeds) folded in 2026-12-25.**
 
 ## Principles
 
@@ -1277,6 +1277,13 @@ gained a `DOWNED` const — deliberately **not** an `ICONS` entry, since that di
 `Elemental.State` and a lifecycle is not one. `AttackAction`'s DOWN/KILL/MAIM triple stays put: a
 predicted lethality **rung** is a different question, and it needs kill and maim art no status row
 has any use for.
+
+**A STANDING WOUNDED UNIT WEARS THE BANDAGE THERE TOO ([#965](https://github.com/Phaazoid/Godoiosis/issues/965),
+2026-12-25), on the same licence:** the sprite itself bleeds, whatever the bars are set to, so the
+glyph names a fact already carried rather than being the only mark of it. Same row, same place in the
+order (after the element states, where a body's DOWN glyph would be), and never both: a downed body
+is Wounded, and DOWN says it. Both come off `Unit.wears_wounded()`, as the hover card's does.
+→ `presentation-effects.md`, *A Wounded unit BLEEDS*.
 
 **THE HP DIGITS ARE THE FLOOR FOR ANY NUMBER IN THIS VOLUME (dev, in play, 2026-08-21):** *"any
 number needs to be at least as big as the numbers in the healthbar to be readable. Smaller than
@@ -3036,7 +3043,7 @@ Flash-not-glow unit highlights; counter-hover -> show countering enemy's attack 
 enemy attack-range on hover during player turn; real Will bars on panels (HP over a unit's head
 landed as #229 above; the PANEL half is still open *(no issue tracks it: it survives as one line
 in #44's list comment)*, and Will is moot since #1174 retired it --
-#965 now asks for Wounded on the board instead); squad-target
+#965 put Wounded on the board instead, 2026-12-25); squad-target
 cursor color-coding; simultaneous-movement legibility (needs design first — the umbrella's core
 problem).
 

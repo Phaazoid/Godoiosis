@@ -74,6 +74,8 @@ Moved verbatim out of [`CLAUDE.md`](../../CLAUDE.md) on 2026-10-20, when that fi
 
 **A decal's texture must be REASSIGNED to change, never `ImageTexture.update()`d** -- the renderer's decal atlas copies it once, on assignment (measured, 4.7.1). Canon: `presentation-effects.md` → *A unit WEARS its element state*.
 
+**A Wounded unit bleeds through the same doors ([#965](https://github.com/Phaazoid/Godoiosis/issues/965), 2026-12-25).** `Unit.wears_wounded()` (Wounded and on its feet) is the one answer every READOUT shares: the sprite, the bar row, the hover card, the inspect badge, the Play API. A rule still reads `wounded`. A body CONDITION's levels live in `UnitMirror._condition`, a `Vector4` per unit beside the element levels, and reach the sprite through `show_status` and the world through `StatusWorld.wear`. Its ground spatter is a second decal at the same point as the damp patch, so `sorting_offset` fixes their order: without it the engine orders overlapping decals by camera distance, and they would swap as the camera turned. Canon: `presentation-effects.md` → *A Wounded unit BLEEDS*.
+
 ## A body frozen in the ice
 
 **A body the ice holds (downed, or drowning since #1657) is drawn frozen INTO it ([#1506](https://github.com/Phaazoid/Godoiosis/issues/1506), 2026-11-07).**

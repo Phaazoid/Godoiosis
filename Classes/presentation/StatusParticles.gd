@@ -2,7 +2,8 @@ class_name StatusParticles
 extends GPUParticles3D
 
 # One kind of particle a worn element state throws into the world (#358 slice 2): a Wet unit's
-# drip and the splash it makes, a Chilled unit's cold mist and its frost breath. One resident
+# drip and the splash it makes, a Chilled unit's cold mist and its frost breath, and a Wounded unit's
+# falling blood (#965). One resident
 # emitter per KIND for the whole board, handed a world point and a velocity per particle -- #656's
 # rules, ShockSparks' shape. WHEN and FROM WHERE is StatusWorld's; this node only draws.
 #
@@ -14,7 +15,7 @@ extends GPUParticles3D
 # Unshaded, so a drip or a puff holds its brightness on a night board -- the grill's "bright marks
 # glow". On WORLD_RENDER_LAYER, which is what keeps a ground decal from painting it.
 
-enum Kind { DRIP, SPLASH, MIST, BREATH }
+enum Kind { DRIP, SPLASH, MIST, BREATH, BLOOD }
 
 # How many units may wear a state at once, for sizing the emission buffer. Generous on purpose: a
 # particle slot is a few bytes, and a buffer that fills drops the next drip without a word. A
@@ -95,6 +96,8 @@ static func lifetime_of(of: Kind) -> float:
 			return StatusLook.wet_splash_time
 		Kind.MIST:
 			return StatusLook.chill_mist_life
+		Kind.BLOOD:
+			return StatusLook.blood_drop_fall_time
 	return StatusLook.chill_breath_life
 
 
@@ -108,13 +111,18 @@ static func per_wearer(of: Kind) -> float:
 					* (StatusLook.wet_drip_rate * StatusLook.wet_splash_time + 1.0)
 		Kind.MIST:
 			return StatusLook.chill_mist_rate * StatusLook.chill_mist_life + 1.0
+		Kind.BLOOD:
+			return StatusLook.blood_drop_rate * StatusLook.blood_drop_fall_time + 1.0
 	return float(StatusLook.chill_breath_count) \
 			* (StatusLook.chill_breath_life / maxf(StatusLook.chill_breath_period, 0.05) + 1.0)
 
 
 # The state's own hue, lifted toward white: the hue says which state, the lift says water or frost
-# rather than paint. ElementPalette is the one answer to what colour a state is.
+# rather than paint. ElementPalette is the one answer to what colour a state is. Blood is no state's, and
+# solid.
 static func colour_of(of: Kind) -> Color:
+	if of == Kind.BLOOD:
+		return StatusLook.blood_hue
 	var wet := of == Kind.DRIP or of == Kind.SPLASH
 	var hue := ElementPalette.color_for_state(Elemental.State.WET if wet else Elemental.State.CHILLED)
 	var tint := hue.lerp(Color.WHITE, StatusLook.wet_drip_whiten if wet else StatusLook.chill_whiten)
@@ -138,6 +146,8 @@ static func size_of(of: Kind) -> Vector2:
 			return Vector2(texel, texel)
 		Kind.MIST:
 			return Vector2.ONE * texel * StatusLook.chill_mist_size
+		Kind.BLOOD:
+			return Vector2(texel, texel * StatusLook.blood_drop_length)
 	return Vector2.ONE * texel * StatusLook.chill_breath_size
 
 
@@ -161,7 +171,8 @@ func _process_material() -> ParticleProcessMaterial:
 		Kind.BREATH:
 			mat.color_ramp = _ramp([0.0, 1.0], [1.0, 0.0])
 			mat.scale_curve = _swell(0.3)
-	# A drip has no ramp: it lives exactly as long as its fall and ends on the ground.
+	# A drip and a drop of blood have no ramp: each lives exactly as long as its fall and ends on the
+	# ground.
 	return mat
 
 

@@ -873,7 +873,7 @@ static func _conditions(unit: Unit, board: BoardContext) -> String:
 				if unit.downed_turns_remaining > 0 else "DOWNED")
 	elif unit.is_drowning():
 		parts.append("DROWNING (drowns in %d)" % unit.downed_turns_remaining)
-	elif unit.wounded:
+	elif unit.wears_wounded():
 		parts.append("WOUNDED")
 	if unit.in_crisis:
 		parts.append("CRISIS")

@@ -62,7 +62,8 @@ class_name UnitMirror
 # UnitSprite3D.show_status every frame -- to the ghost instead of the hidden sprite whenever one
 # stands in, which is _bar_anchor's own fork. It computes no rule: the states are the model's. The
 # same levels feed StatusWorld (slice 2), whatever the state throws into the world around the sprite
-# that stands for the unit.
+# that stands for the unit. Since #965 a unit's CONDITION rides beside them on the same clock: a
+# standing Wounded unit bleeds (Unit.wears_wounded, asked here for the sprite and the bar row alike).
 
 const PIXELS_PER_CELL := float(GridUtils.TILE_SIZE)  # 16 — grid.map_to_local's metric
 
@@ -334,6 +335,10 @@ var _debris: HealthBlockDebris
 # w = the damp blot underfoot, which dries on its own clock and so outlives the rest. A unit wearing
 # nothing has no entry, and an entry leaves with its unit.
 var _status: Dictionary[int, Vector4] = {}
+# What the unit's own CONDITION shows, beside the states lying on it (#965), keyed and faded like
+# _status, whose four lanes are all taken: x = Wounded, y = the spatter underfoot, which water takes
+# away. z and w are free for the next condition (Crisis, #1094).
+var _condition: Dictionary[int, Vector4] = {}
 # The one clock every status mark runs on. Advanced by the SCALED delta, so a hitstop freezes it.
 var _status_clock := 0.0
 # Which unit each pooled ghost stands in for, by slot; 0 = none (a move-hover stand-in, or a spare).
@@ -477,6 +482,7 @@ func reconcile(delta := 0.0) -> void:
 			_basin_sink.erase(id)
 			_was_falling.erase(id)
 			_status.erase(id)
+			_condition.erase(id)
 			if _bars.has(id):
 				_bars[id].queue_free()
 				_bars.erase(id)
@@ -510,15 +516,25 @@ func _sync_status(unit: Unit, id: int, sprite: UnitSprite3D, delta: float) -> vo
 		_status.erase(id)
 	else:
 		_status[id] = level
+	var condition: Vector4 = _condition.get(id, Vector4.ZERO)
+	# Only a STANDING unit bleeds, so a body on the ground, drowning or in the ice never does.
+	var wounded := 1.0 if unit.wears_wounded() else 0.0
+	condition.x = move_toward(condition.x, wounded, _fade_step(StatusLook.status_fade_time, delta))
+	condition.y = move_toward(condition.y, wounded if not _is_water(cell) else 0.0,
+			_fade_step(StatusLook.status_fade_time, delta))
+	if condition == Vector4.ZERO:
+		_condition.erase(id)
+	else:
+		_condition[id] = condition
 	# A blizzard fogs every standing unit's breath (#1269); a body on the ground does not breathe it.
 	var breath := 1.0 if _breathing and not unit.awaits_rescue() else 0.0
 	if in_ice:
 		_frozen_in_ice.hold(id, sprite, status_seed(id))
-	elif level != Vector4.ZERO or breath > 0.0:
+	elif level != Vector4.ZERO or condition != Vector4.ZERO or breath > 0.0:
 		var standing := _standing_sprite(unit, id, sprite)
 		if standing != null:
-			_status_world.wear(id, standing, cell, level, status_seed(id), breath)
-	sprite.show_status(level.x, level.y, level.z, _status_clock, status_seed(id))
+			_status_world.wear(id, standing, cell, level, status_seed(id), breath, condition)
+	sprite.show_status(level.x, level.y, level.z, _status_clock, status_seed(id), condition.x)
 	sprite.show_cap(_cap_level, _cap_color)
 
 
@@ -563,7 +579,8 @@ func _sync_ghost_status() -> void:
 		var ghost: UnitSprite3D = _ghosts[i]
 		var id: int = _ghost_units[i] if i < _ghost_units.size() else 0
 		var level: Vector4 = _status.get(id, Vector4.ZERO) if ghost.visible else Vector4.ZERO
-		ghost.show_status(level.x, level.y, level.z, _status_clock, status_seed(id))
+		var condition: Vector4 = _condition.get(id, Vector4.ZERO) if ghost.visible else Vector4.ZERO
+		ghost.show_status(level.x, level.y, level.z, _status_clock, status_seed(id), condition.x)
 		# A ghost stands in for its unit, so it wears the snow; a move-hover stand-in (id 0) stays plain.
 		ghost.show_cap(_cap_level if ghost.visible and id != 0 else 0.0, _cap_color)
 
@@ -583,6 +600,11 @@ static func status_seed(id: int) -> float:
 # damp blot.
 func status_level(unit: Unit) -> Vector4:
 	return _status.get(unit.get_instance_id(), Vector4.ZERO)
+
+
+# How much of its own condition a unit is showing right now (#965): x = Wounded, y = the spatter.
+func condition_level(unit: Unit) -> Vector4:
+	return _condition.get(unit.get_instance_id(), Vector4.ZERO)
 
 
 # Which unit a pooled ghost stands in for (#358), or 0 for none.
@@ -1061,6 +1083,8 @@ func _sync_bar(unit: Unit, sprite: UnitSprite3D, bar: UnitHealthBar, hovered: bo
 	var row: Array[Texture2D] = StateIcons.textures_for(_states_shown(unit))
 	if downed:
 		row.append(StateIcons.DOWNED)
+	elif unit.wears_wounded():
+		row.append(StateIcons.WOUNDED)   # on #322's licence: the sprite already bleeds (#965)
 	if downed_turns <= 0:
 		downed_turns = -1
 	bar.set_state_icons(row, state_icon_texels, state_icon_gap_texels, state_icon_spacing_texels)

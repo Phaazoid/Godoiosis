@@ -1,5 +1,6 @@
 # What a worn element state throws into the WORLD around a unit (#358 slice 2): a Wet unit's drips
-# and their splashes, a Chilled unit's cold mist and frost breath. Two halves, split by what a
+# and their splashes, a Chilled unit's cold mist and frost breath, and a Wounded unit's falling blood and
+# the spatter under it (#965). Two halves, split by what a
 # headless suite can see:
 #
 # - The RULES are pure and asserted on hand-drawn art and stated numbers: where a texel of the art is
@@ -23,6 +24,7 @@ const DRIP := StatusParticles.Kind.DRIP
 const SPLASH := StatusParticles.Kind.SPLASH
 const MIST := StatusParticles.Kind.MIST
 const BREATH := StatusParticles.Kind.BREATH
+const BLOOD := StatusParticles.Kind.BLOOD
 
 var _board := SharedBoard.new(SCENE_PATH)
 var game: Node2D
@@ -320,8 +322,9 @@ func test_a_dry_unit_throws_nothing() -> void:
 	StatusLook.wet_drip_rate = 10.0
 	StatusLook.chill_mist_rate = 10.0
 	StatusLook.chill_breath_period = 0.5
-	# The three a unit throws itself; a splash is a drip's, and an earlier case's may still be due.
-	var sources: Array[StatusParticles.Kind] = [DRIP, MIST, BREATH]
+	StatusLook.blood_drop_rate = 10.0
+	# The four a unit throws itself; a splash is a drip's, and an earlier case's may still be due.
+	var sources: Array[StatusParticles.Kind] = [DRIP, MIST, BREATH, BLOOD]
 	var counts: Array[int] = []
 	for kind in sources:
 		counts.append(_emitter(kind).emitted)
@@ -405,6 +408,132 @@ func test_the_boards_cull_sweep_reaches_every_emitter() -> void:
 				"%s is culled to %s, which misses the board %s or its stage %s" % [emitter.name, covered,
 				box, stage]).is_true()
 	_board.scene.call("_cover_effects", _board.scene.call("_board_volume"))
+
+
+# --- Wounded: falling blood and the spatter (#965) ------------------------------------------
+
+# Through the real doors, a down and a rescue.
+func _wounded(cell: Vector2i) -> Unit:
+	var unit := _spawn(cell)
+	unit.force_down()
+	unit.revive()
+	assert_bool(unit.wounded and unit.is_active()).override_failure_message(
+			"fixture: a down and a rescue did not leave a standing Wounded unit").is_true()
+	return unit
+
+
+func test_blood_falls_from_an_overhang_and_lands_without_a_splash() -> void:
+	StatusLook.status_fade_time = 0.0
+	StatusLook.blood_drop_rate = 0.0
+	var unit := _wounded(Vector2i(2, 2))
+	await _settle()
+	var sprite := _unit_mirror.sprite_for(unit)
+	var hangs := StatusWorld.in_frame(StatusArt.map_for(sprite.texture).overhangs,
+			StatusArt.frame_of(sprite.texture))
+	assert_int(hangs.size()).override_failure_message(
+			"the fixture's art overhangs nowhere, so no drop can fall and this case sees nothing").is_greater(0)
+	StatusLook.blood_drop_rate = 10.0
+	StatusLook.blood_drop_fall_time = 0.2
+	var blood := _emitter(BLOOD)
+	var bled := blood.emitted
+	var dripped := _emitter(DRIP).emitted
+	var owed := _unit_mirror.status_world().pending_splashes()
+	_unit_mirror.reconcile(1.0)
+	assert_int(blood.emitted - bled).is_equal(10)
+	assert_int(_emitter(DRIP).emitted).override_failure_message("a dry Wounded unit dripped water").is_equal(dripped)
+	assert_int(_unit_mirror.status_world().pending_splashes()).override_failure_message(
+			"a drop of blood owes a water splash").is_equal(owed)
+	var from_an_overhang := false
+	for hang in hangs:
+		var start := sprite.texel_to_world(Vector2(hang.x + 0.5, hang.y + 1.0), _right()) \
+				+ _toward() * sprite.pixel_size
+		from_an_overhang = from_an_overhang or start.is_equal_approx(blood.last_position)
+	assert_bool(from_an_overhang).override_failure_message(
+			"the last drop left from %s, which is under no overhang the scan names" % [blood.last_position]).is_true()
+	var landed := blood.last_position + blood.last_velocity * StatusLook.blood_drop_fall_time
+	assert_float(landed.y).is_equal_approx(
+			StatusWorld.ground_under(UnitMirror.cell_under(unit), landed, game.board_heights), 0.0001)
+
+
+func test_a_spatter_lies_under_a_standing_wounded_unit_and_leaves_with_it() -> void:
+	StatusLook.status_fade_time = 0.0
+	var unit := _wounded(Vector2i(2, 2))
+	await _settle()
+	var id := unit.get_instance_id()
+	var world := _unit_mirror.status_world()
+	var spatter := world.spatter_for(id)
+	assert_object(spatter).override_failure_message("a standing Wounded unit left no spatter").is_not_null()
+	assert_int(spatter.cull_mask).override_failure_message(
+			"the spatter paints more than the ground").is_equal(BoardOverlays.GROUND_RENDER_LAYER)
+	assert_vector(spatter.global_position).is_equal_approx(
+			_board_point_of(_unit_mirror.sprite_for(unit)), Vector3.ONE * 0.0001)
+	assert_float(spatter.albedo_mix).is_greater(0.0)
+	unit.force_down()
+	_unit_mirror.reconcile(0.1)
+	assert_object(world.spatter_for(id)).override_failure_message(
+			"the spatter stayed under a downed body").is_null()
+	unit.revive()
+	_unit_mirror.reconcile(0.1)
+	assert_object(world.spatter_for(id)).override_failure_message(
+			"the spatter did not come back with the rescue").is_not_null()
+	unit.die()
+	_unit_mirror.reconcile(0.1)
+	assert_object(world.spatter_for(id)).override_failure_message("the spatter outlived its unit").is_null()
+
+
+# A Wet unit that is Wounded lies on two decals at one point, which the engine would otherwise order by
+# the camera. Which one actually DRAWS on top is the windowed look's to see.
+func test_the_spatter_is_ordered_over_a_damp_patch() -> void:
+	StatusLook.status_fade_time = 0.0
+	StatusLook.wet_blot_spread_time = 0.0
+	var unit := _wounded(Vector2i(2, 2))
+	unit.add_element_state(WET)
+	await _settle()
+	var world := _unit_mirror.status_world()
+	var blot := world.blot_for(unit.get_instance_id())
+	var spatter := world.spatter_for(unit.get_instance_id())
+	assert_object(blot).is_not_null()
+	assert_object(spatter).is_not_null()
+	assert_float(spatter.sorting_offset).is_greater(blot.sorting_offset)
+
+
+func test_no_spatter_lies_on_water_and_the_unit_still_bleeds() -> void:
+	StatusLook.status_fade_time = 0.0
+	var water := _unit_mirror.water_at
+	_unit_mirror.water_at = func(_cell: Vector2i) -> bool: return true
+	var unit := _wounded(Vector2i(2, 2))
+	await _settle()
+	var level := _unit_mirror.condition_level(unit)
+	var spatter := _unit_mirror.status_world().spatter_for(unit.get_instance_id())
+	_unit_mirror.water_at = water
+	assert_float(level.x).is_equal(1.0)
+	assert_object(spatter).override_failure_message("blood lies in a pool on open water").is_null()
+
+
+# Pixel-hard, the same twice, and flung about: some of it stands clear of the pool in the middle, which
+# is what tells it from a small damp patch.
+func test_a_spatter_has_drops_clear_of_its_pool() -> void:
+	for variant in StatusWorld.SPATTER_VARIANTS:
+		var image := StatusWorld.spatter_image(variant)
+		assert_bool(image.get_data() == StatusWorld.spatter_image(variant).get_data()).is_true()
+		var middle := Vector2i(StatusWorld.SPATTER_TEXELS / 2, StatusWorld.SPATTER_TEXELS / 2)
+		assert_float(image.get_pixelv(middle).a).override_failure_message(
+				"variant %d has no pool in the middle" % variant).is_equal(1.0)
+		var pool: Dictionary[Vector2i, bool] = {middle: true}
+		var edge: Array[Vector2i] = [middle]
+		while not edge.is_empty():
+			var at: Vector2i = edge.pop_back()
+			for step in GridUtils.CARDINAL_DIRECTIONS:
+				var next := at + step
+				if _opaque(image, next.x, next.y) and not pool.has(next):
+					pool[next] = true
+					edge.append(next)
+		var solid := 0
+		for y in image.get_height():
+			for x in image.get_width():
+				solid += 1 if _opaque(image, x, y) else 0
+		assert_int(solid).override_failure_message(
+				"variant %d is one patch with nothing flung clear of it" % variant).is_greater(pool.size())
 
 
 # --- The damp blot (a ground-only Decal) ----------------------------------------------------

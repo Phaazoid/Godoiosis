@@ -1,4 +1,4 @@
-# An element state worn on a unit's sprite (#358). Two halves, and the split is what a headless
+# An element state, or the Wounded condition (#965), worn on a unit's sprite (#358). Two halves, and the split is what a headless
 # suite can see:
 #
 # - StatusArt is PURE: an Image in, an effect map out. Every rule about where rime sits and where an
@@ -326,6 +326,94 @@ func test_the_fade_stands_still_while_time_is_stopped() -> void:
 	await _settle()
 	await _settle()
 	assert_float(_unit_mirror.status_level(unit).x).override_failure_message(
+			"the fade never moved once time ran again, so the hold above proved nothing").is_greater(later)
+
+
+# --- Wounded (#965) -------------------------------------------------------------------------
+
+# Went down and was stood back up, through the real doors: `wounded` is what a down sets, never a flag
+# written by hand.
+func _wounded(cell: Vector2i) -> Unit:
+	var unit := _spawn(PLAYER, cell)
+	unit.force_down()
+	unit.revive()
+	assert_bool(unit.wounded and unit.is_active()).override_failure_message(
+			"fixture: a down and a rescue did not leave a standing Wounded unit").is_true()
+	return unit
+
+
+func test_a_standing_wounded_unit_bleeds_and_it_fades_in() -> void:
+	StatusLook.status_fade_time = 1.0
+	var unit := _spawn(PLAYER, Vector2i(2, 2))
+	await _settle()
+	assert_object(_unit_mirror.sprite_for(unit).status_material()).override_failure_message(
+			"a unit that never went down already wears something").is_null()
+	unit.force_down()
+	unit.revive()
+	_unit_mirror.reconcile(0.5)
+	var level := _unit_mirror.condition_level(unit).x
+	assert_bool(level > 0.0 and level < 1.0).override_failure_message(
+			"half a fade in, the Wounded level reads %s -- it jumped or never moved" % [level]).is_true()
+	_unit_mirror.reconcile(1.0)
+	var material := _unit_mirror.sprite_for(unit).status_material()
+	assert_object(material).override_failure_message(
+			"a standing Wounded unit's sprite wears no status material").is_not_null()
+	assert_float(_param(material, "wounded")).is_equal(1.0)
+	assert_float(_param(material, "wet")).is_equal(0.0)
+
+
+# Every way a body can be out of action, one of them on the ice's own path: it shows that instead, and
+# a rescue brings the blood back.
+func test_a_body_awaiting_rescue_does_not_bleed_until_it_is_stood_up() -> void:
+	StatusLook.status_fade_time = 0.0
+	var unit := _wounded(Vector2i(2, 2))
+	await _settle()
+	var sprite := _unit_mirror.sprite_for(unit)
+	for lifecycle: Unit.LifecycleState in [Unit.LifecycleState.DOWNED, Unit.LifecycleState.DROWNING]:
+		assert_float(_unit_mirror.condition_level(unit).x).override_failure_message(
+				"the standing unit is not bleeding, so nothing below is asked").is_equal(1.0)
+		unit.restore_lifecycle(lifecycle, 3)
+		_unit_mirror.reconcile(0.1)
+		assert_bool(unit.wounded).is_true()
+		assert_that(_unit_mirror.condition_level(unit)).override_failure_message(
+				"a %s body still bleeds" % Unit.LifecycleState.keys()[lifecycle]).is_equal(Vector4.ZERO)
+		assert_object(sprite.status_material()).is_null()
+		unit.revive()
+		_unit_mirror.reconcile(0.1)
+
+
+func test_a_ghost_bleeds_for_the_wounded_unit_it_stands_for() -> void:
+	StatusLook.status_fade_time = 0.0
+	var unit := _wounded(Vector2i(2, 2))
+	await _settle()
+	game.enter_move_mode(unit)
+	game.selected_unit = unit
+	game._on_left_click(Vector2i(3, 2))
+	await _settle()
+	var ghost := _ghost_for(unit)
+	assert_object(ghost).override_failure_message(
+			"no ghost stands for the moving unit, so this case is vacuous").is_not_null()
+	assert_object(ghost.status_material()).override_failure_message(
+			"the ghost standing in for a Wounded unit wears nothing").is_not_null()
+	assert_float(_param(ghost.status_material(), "wounded")).is_equal(1.0)
+
+
+# test_the_fade_stands_still_while_time_is_stopped's shape, one-frame lag included.
+func test_the_bleeding_fade_stands_still_while_time_is_stopped() -> void:
+	StatusLook.status_fade_time = 1000.0
+	var unit := _wounded(Vector2i(2, 2))
+	Engine.time_scale = 0.0
+	await await_idle_frame()
+	await await_idle_frame()
+	var held := _unit_mirror.condition_level(unit).x
+	await _settle()
+	var later := _unit_mirror.condition_level(unit).x
+	Engine.time_scale = 1.0
+	assert_float(later).override_failure_message(
+			"the bleeding faded in while time was stopped").is_equal(held)
+	await _settle()
+	await _settle()
+	assert_float(_unit_mirror.condition_level(unit).x).override_failure_message(
 			"the fade never moved once time ran again, so the hold above proved nothing").is_greater(later)
 
 
