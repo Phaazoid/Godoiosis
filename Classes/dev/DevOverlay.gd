@@ -140,7 +140,7 @@ func _ready() -> void:
 	sync_dev_mode_button(game.dev_mode_enabled)
 	scenario_header.init(scenario_manager, game)
 	scenario_tool.init(scenario_manager, game, scenario_header)
-	campaign_tool.init(scenario_manager)
+	campaign_tool.init(scenario_manager, game)
 	squads_ai.init(game, scenario_header)
 	dialog_tool.init(game, scenario_header)
 	spawn.init(game, scenario_header)
