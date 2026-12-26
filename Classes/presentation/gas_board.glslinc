@@ -1,0 +1,79 @@
+// How a gas compute pass reads the board (#508, shared with the shimmer since #1460): which gas a cell holds,
+// how much, the ground under it, and a pixel's point in the world. An including pass declares `frame` with
+// board_rect, stage, inv_projection and camera_to_world, and the samplers cells_tex, amount_tex, mask_tex,
+// ground_tex and ground_mid_tex. An edit here needs BOTH .glsl files re-imported: Godot does not track it.
+
+ivec2 cell_of(vec2 xz) {
+	return ivec2(floor(xz - frame.board_rect.xy));
+}
+
+// R kinds held, G kinds near, B neighbour bits, A staged; zero off the board.
+uvec4 bits_at(ivec2 c) {
+	if (c.x < 0 || c.y < 0 || c.x >= int(frame.board_rect.z) || c.y >= int(frame.board_rect.w)) {
+		return uvec4(0);
+	}
+	return uvec4(round(texelFetch(cells_tex, c, 0) * 255.0));
+}
+
+// Gas near this cell that belongs to this copy of the board: the lifted diorama only shows the
+// cells that went up, and the board left behind only the ones that stayed.
+uint kinds_near(ivec2 c, bool lifted) {
+	uvec4 b = bits_at(c);
+	bool staged = frame.stage.w > 0.5 && b.a > 0u;
+	return staged == lifted ? b.g : 0u;
+}
+
+float tri_height(vec2 p, vec2 a, vec2 b, vec2 c, float ha, float hb, float hc) {
+	vec2 v0 = b - a;
+	vec2 v1 = c - a;
+	vec2 v2 = p - a;
+	float den = v0.x * v1.y - v1.x * v0.y;
+	float u = (v2.x * v1.y - v1.x * v2.y) / den;
+	float v = (v0.x * v2.y - v2.x * v0.y) / den;
+	return ha + u * (hb - ha) + v * (hc - ha);
+}
+
+// The surface under xz as a fan of four triangles around the cell centre. The centre is
+// Terrain.height_at_uv's own answer and lies on whichever diagonal that rule splits on, so each fan
+// triangle lies inside one true triangle and this is exact on every corner form.
+float ground_at(vec2 xz) {
+	vec2 local = xz - frame.board_rect.xy;
+	ivec2 c = clamp(ivec2(floor(local)), ivec2(0), ivec2(frame.board_rect.zw) - 1);
+	vec2 f = clamp(local - vec2(c), 0.0, 1.0);
+	vec4 k = texelFetch(ground_tex, c, 0);
+	float m = texelFetch(ground_mid_tex, c, 0).r;
+	vec2 d = f - 0.5;
+	if (abs(d.x) > abs(d.y)) {
+		if (d.x > 0.0) {
+			return tri_height(f, vec2(1.0, 0.0), vec2(1.0, 1.0), vec2(0.5), k.y, k.z, m);
+		}
+		return tri_height(f, vec2(0.0, 0.0), vec2(0.0, 1.0), vec2(0.5), k.x, k.w, m);
+	}
+	if (d.y < 0.0) {
+		return tri_height(f, vec2(0.0, 0.0), vec2(1.0, 0.0), vec2(0.5), k.x, k.y, m);
+	}
+	return tri_height(f, vec2(0.0, 1.0), vec2(1.0, 1.0), vec2(0.5), k.w, k.z, m);
+}
+
+// Smoothstep-weighted bilinear: rounds off the diamonds plain bilinear leaves between cells.
+float amount_of(vec2 xz, int kind) {
+	vec2 st = (xz - frame.board_rect.xy) - 0.5;
+	vec2 i = floor(st);
+	vec2 f = fract(st);
+	f = f * f * (3.0 - 2.0 * f);
+	return texture(amount_tex, vec3((i + f + 0.5) / frame.board_rect.zw, float(kind))).r;
+}
+
+float mask_of(vec2 xz, int kind) {
+	return texture(mask_tex, vec3((xz - frame.board_rect.xy) / frame.board_rect.zw, float(kind))).r;
+}
+
+vec3 unproject(vec2 uv, float depth) {
+	vec4 view = frame.inv_projection * vec4(uv * 2.0 - 1.0, depth, 1.0);
+	return view.xyz / view.w;
+}
+
+vec3 view_dir_world(vec2 uv) {
+	vec3 near_point = unproject(uv, 1.0);   // reversed-Z: 1 is the near plane
+	return normalize(mat3(frame.camera_to_world) * normalize(near_point));
+}

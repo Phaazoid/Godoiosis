@@ -233,6 +233,41 @@ func test_every_kind_of_edit_re_resolves_the_plan() -> void:
 				"%s repainted the hover before the re-resolve it draws from: %s" % [names[i], calls]).is_true()
 
 
+# A film gas's Look rows (#1460, #1538): each one the look shows is drawn, and a slider writes the shared
+# look and marks the page, without re-resolving a plan no look can change.
+func test_a_film_gas_s_look_rows_move_its_look() -> void:
+	var game := StubGame.new()
+	var page := _page(game)
+	var listed := 0
+	for kind: Gas.Kind in Gas.Kind.values():
+		if GasRules.for_kind(kind) == null:
+			continue
+		var look := GasLook.for_kind(kind)
+		page.show_entry(kind)
+		var shown := _labels(page)
+		for row in GasLook.ROWS:
+			assert_bool(shown.has(row["label"])).override_failure_message("%s: '%s' disagrees with row_shows"
+				% [Gas.name_of(kind), row["label"]]).is_equal(look.row_shows(row))
+		if look.puffs:
+			continue
+		listed += 1
+		var film_was := look.film
+		var want := 0.25 if not is_equal_approx(film_was, 0.25) else 0.5
+		_slider_after(page, "Film when thick").value = want
+		var landed := look.film
+		var heard: Array[String] = game.calls.duplicate()
+		var marked := page.has_unsaved_changes()
+		page._reset.pressed.emit()
+		var back := look.film
+		look.film = film_was
+		game.calls.clear()
+		assert_float(landed).override_failure_message("the slider did not move the live look").is_equal_approx(want, 0.001)
+		assert_bool(marked).override_failure_message("a look edit left the page unmarked").is_true()
+		assert_array(heard).override_failure_message("a look edit re-resolved the plan").is_empty()
+		assert_float(back).override_failure_message("Reset did not put the look back").is_equal_approx(film_was, 0.0001)
+	assert_int(listed).override_failure_message("fixture: no gas on the page is a film").is_greater(0)
+
+
 func test_reset_puts_the_disk_back_and_greys() -> void:
 	var kind := _any_gas()
 	var rules := GasRules.for_kind(kind)

@@ -30,8 +30,9 @@ func test_every_look_carries_a_four_tone_palette_and_a_known_shape() -> void:
 # an array shorter than that is a fault no headless run can see -- nothing here renders. Read off the
 # shader source, entries per kind declared beside each name.
 const PER_KIND_UNIFORMS := {
-	"res://Classes/presentation/gas_puff.gdshader": {"boil_seconds": 1, "bob": 1, "sway": 1},
+	"res://Classes/presentation/gas_puff.gdshaderinc": {"boil_seconds": 1, "bob": 1, "sway": 1, "curl": 1, "mote_idle": 1},
 	"res://Classes/presentation/gas_floor.gdshader": {"palettes": 4, "patterns": 1},
+	"res://Classes/presentation/gas_film.gdshader": {"colors": 1, "shapes": 1, "palettes": 4, "patterns": 1, "strikes_by_kind": 1},
 }
 
 
@@ -73,3 +74,25 @@ func test_every_drawing_fits_the_shared_canvas() -> void:
 		for frame in GasPuffArt.extra_frames(look.extra, look.palette()):
 			assert_bool(frame.get_width() <= GasPuffArt.LAYER_SIZE.x and frame.get_height() <= GasPuffArt.LAYER_SIZE.y) \
 				.is_true()
+
+
+# Every taste value of a film gas is a slider (#1460, #1538): each field of these groups has a Look row, and
+# each row names a real field. A field added without its row would be tunable only by hand.
+const ROW_GROUPS := ["Tile film", "Shimmer", "Heat curls", "Strikes"]
+
+func test_every_film_value_has_a_look_row() -> void:
+	var rows := {}
+	for row in GasLook.ROWS:
+		rows[row["prop"]] = true
+	var look := GasLook.new()
+	var group := ""
+	var checked := 0
+	for prop in look.get_property_list():
+		if prop.usage & PROPERTY_USAGE_GROUP:
+			group = prop.name
+		elif prop.usage & PROPERTY_USAGE_SCRIPT_VARIABLE and ROW_GROUPS.has(group):
+			assert_bool(rows.has(prop.name)).override_failure_message("GasLook.%s has no row in ROWS" % prop.name).is_true()
+			checked += 1
+	assert_int(checked).override_failure_message("none of the groups were found; vacuous").is_greater(ROW_GROUPS.size())
+	for prop: String in rows:
+		assert_bool(prop in look).override_failure_message("a row names GasLook.%s, which is not there" % prop).is_true()

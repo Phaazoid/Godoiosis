@@ -12,6 +12,9 @@ class_name GasPuffArt
 const LAYER_SIZE := Vector2i(40, 32)
 const STRIDE := 16
 const EXTRA_BASE := 9
+const ARC_FRAMES := 4          # an arc's drawings; its sparks' follow them
+const ARC_SIZE := Vector2i(26, 9)
+const CURL_WIDTH := 2
 
 # Width x height of the three puff sizes, per shape.
 const SIZES := {
@@ -197,6 +200,34 @@ static func puff_image(shape: GasLook.PuffShape, seed: int, size: Vector2i, pal:
 		size, pal, 1.0, false, soft)
 
 
+static func _arc_image(rng_seed: int, pal: Array[Color]) -> Image:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = rng_seed
+	var arc := Image.create_empty(ARC_SIZE.x, ARC_SIZE.y, false, Image.FORMAT_RGBA8)
+	var x0 := 1 + rng.randi() % 5
+	var x1 := ARC_SIZE.x - 1 - rng.randi() % 5
+	var y := 7.0
+	var last := 7
+	for x in range(x0, x1):
+		if (x - x0) % 3 == 0:
+			var mid := 1.0 - absf(float(x - x0) / float(x1 - x0) * 2.0 - 1.0)
+			y = clampf(7.0 - mid * 4.0 + rng.randf_range(-2.4, 2.0), 1.0, 7.0)
+		var now := roundi(y)
+		for yy in range(mini(last, now), maxi(last, now) + 1):
+			arc.set_pixel(x, yy, pal[0])
+		last = now
+	var out := arc.duplicate() as Image
+	for yy in ARC_SIZE.y:
+		for x in ARC_SIZE.x:
+			if arc.get_pixel(x, yy).a > 0.0 or (x + yy) % 2 != 0:
+				continue
+			for o: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+				var q := Vector2i(x, yy) + o
+				if Rect2i(Vector2i.ZERO, ARC_SIZE).has_point(q) and arc.get_pixelv(q).a > 0.0:
+					out.set_pixel(x, yy, pal[2])
+	return out
+
+
 # The little extra that moves above a cell: each gas's own tell.
 static func extra_frames(extra: GasLook.Extra, pal: Array[Color]) -> Array[Image]:
 	var out: Array[Image] = []
@@ -235,23 +266,24 @@ static func extra_frames(extra: GasLook.Extra, pal: Array[Color]) -> Array[Image
 			for p: Vector2i in [Vector2i(1, 1), Vector2i(3, 1), Vector2i(1, 3), Vector2i(3, 3)]:
 				s.set_pixel(p.x, p.y, pal[3])
 			out.append(s)
-		GasLook.Extra.BOLT:
-			var bolt := Image.create_empty(9, 20, false, Image.FORMAT_RGBA8)
-			var path: Array[Vector2i] = [Vector2i(5, 0), Vector2i(3, 6), Vector2i(6, 7), Vector2i(2, 14),
-				Vector2i(5, 14), Vector2i(3, 19)]
-			var core := Color(1.0, 0.98, 0.8)
-			var glow := Color(1.0, 0.86, 0.3)
-			for i in path.size() - 1:
-				var a := Vector2(path[i])
-				var b2 := Vector2(path[i + 1])
-				for k in 24:
-					var q := Vector2i(a.lerp(b2, k / 23.0).round())
-					for o: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(-1, 0)]:
-						var qq := q + o
-						if qq.x >= 0 and qq.x < 9 and bolt.get_pixel(qq.x, qq.y).a == 0.0:
-							bolt.set_pixel(qq.x, qq.y, glow)
-					bolt.set_pixel(q.x, q.y, core)
-			out.append(bolt)
+		GasLook.Extra.ARC:
+			# ARC_FRAMES drawings of a low crackle jumping along the ground, a hot core and a dimmer rim; then
+			# the sparks it throws, a cross shrinking to one pixel.
+			for f in ARC_FRAMES:
+				out.append(_arc_image(91 + f * 17, pal))
+			for r in [2, 1, 0]:
+				var mote := Image.create_empty(5, 5, false, Image.FORMAT_RGBA8)
+				for i in range(-r, r + 1):
+					mote.set_pixel(2 + i, 2, pal[1])
+					mote.set_pixel(2, 2 + i, pal[1])
+				mote.set_pixel(2, 2, pal[0])
+				out.append(mote)
+		GasLook.Extra.HEAT:
+			# One straight strand, light with a darker side; gas_puff.gdshader bows each row of it.
+			var strand := Image.create_empty(CURL_WIDTH, LAYER_SIZE.y, false, Image.FORMAT_RGBA8)
+			strand.fill_rect(Rect2i(0, 0, CURL_WIDTH - 1, LAYER_SIZE.y), pal[0])
+			strand.fill_rect(Rect2i(CURL_WIDTH - 1, 0, 1, LAYER_SIZE.y), pal[3])
+			out.append(strand)
 		GasLook.Extra.CURL:
 			var base := Image.create_empty(9, 9, false, Image.FORMAT_RGBA8)
 			for i in 26:

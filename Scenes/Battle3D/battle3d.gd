@@ -229,6 +229,7 @@ func _ready() -> void:
 	_gas.overlays = _overlays
 	_gas.board_source = func() -> BoardContext: return game.next_round_board()   # the plan's deposits folded (#1430)
 	_gas.wind_source = wind_source
+	_gas.readouts_source = _unit_mirror.shown_bars
 	add_child(_gas)
 	# The materia veins (#696): crystals along each vein and the stain under it. Resident like the gas.
 	_veins = VeinMirror.new()

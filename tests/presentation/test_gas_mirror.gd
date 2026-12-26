@@ -323,10 +323,10 @@ func test_the_floor_lies_on_the_true_surface_of_a_corner_cell() -> void:
 
 func test_puff_counts_follow_each_mix_slot_table() -> void:
 	var cell := await _loaded_cell()
-	# Any gas whose extra is not the bolt, which belongs to a strike rather than a cell.
+	# Any gas drawn as puffs: a film gas has none, and its extras are its own.
 	var kind := Gas.Kind.STEAM
 	for k: Gas.Kind in Gas.Kind.values():
-		if GasLook.for_kind(k).extra != GasLook.Extra.BOLT:
+		if GasLook.for_kind(k).puffs:
 			kind = k
 			break
 	var extra := GasLook.for_kind(kind).extra
@@ -343,25 +343,261 @@ func test_puff_counts_follow_each_mix_slot_table() -> void:
 			"mix %d" % index).is_equal(shown_slots + extras)
 
 
-func test_every_strike_has_one_bolt_under_its_glow() -> void:
+func test_every_strike_throws_its_arcs_and_motes_from_its_own_tiles() -> void:
 	var cell := await _loaded_cell()
-	var kind := _kind_with(GasLook.Extra.BOLT)
-	assert_float(GasLook.for_kind(kind).flash).override_failure_message(
-		"the gas whose extra is the bolt does not flash, so no strike would carry it").is_greater(0.0)
+	var kind := _kind_with(GasLook.Extra.ARC)
+	var look := GasLook.for_kind(kind)
+	assert_float(look.flash).override_failure_message(
+		"the gas whose extra is the arc does not flash, so no strike would carry it").is_greater(0.0)
+	var cells: Array[Vector2i] = []
 	for offset: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(-1, -1), Vector2i(1, 1)]:
-		_field().set_level(cell + offset, kind, Gas.Level.THICK)
+		cells.append(cell + offset)
+	var drawn: Array[int] = []
+	for level: int in [Gas.Level.THIN, Gas.Level.THICK]:
+		for at in cells:
+			_field().set_level(at, kind, level)
+		await _settle()
+		var arcs := _instances_of(GasMirror.EXTRA_ROLES[GasLook.Extra.ARC])
+		assert_int(_gas.strike_points().size()).override_failure_message("the storm has no strikes at all").is_greater(0)
+		assert_int(arcs.size()).override_failure_message("level %d draws the wrong number of arcs" % level) \
+			.is_equal(_gas.strike_points().size() * level * look.arcs)
+		assert_int(_instances_of(GasMirror.MOTE_ROLE).size()).is_equal(arcs.size() * look.motes)
+		for arc in arcs:
+			assert_bool(cells.has(Vector2i(floori(arc.x), floori(arc.z)))).override_failure_message(
+				"an arc at %s jumps on a tile without its gas" % arc).is_true()
+		drawn.append(arcs.size())
+	assert_int(drawn[0]).override_failure_message("the look throws no arcs; vacuous").is_greater(0)
+
+
+# --- the film gases (#1460, #1538): a colour on exactly the gas's tiles, and their own curls and strikes
+
+# Ground area the film's mesh covers, per cell, read off its triangles.
+func _film_area() -> Dictionary[Vector2i, float]:
+	var area: Dictionary[Vector2i, float] = {}
+	var mesh := _gas.film_node().mesh as ArrayMesh
+	if mesh == null:
+		return area
+	for surface in mesh.get_surface_count():
+		var arrays := mesh.surface_get_arrays(surface)
+		var v: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var index: PackedInt32Array = arrays[Mesh.ARRAY_INDEX] if arrays[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
+		if index.is_empty():
+			index = PackedInt32Array(range(v.size()))
+		for i in range(0, index.size(), 3):
+			var a := Vector2(v[index[i]].x, v[index[i]].z)
+			var b := Vector2(v[index[i + 1]].x, v[index[i + 1]].z)
+			var c := Vector2(v[index[i + 2]].x, v[index[i + 2]].z)
+			var cell := Vector2i(((a + b + c) / 3.0).floor())
+			area[cell] = area.get(cell, 0.0) + absf((b - a).cross(c - a)) * 0.5
+	return area
+
+
+func _film_kinds() -> Array[Gas.Kind]:
+	var kinds: Array[Gas.Kind] = []
+	for kind: Gas.Kind in Gas.Kind.values():
+		if GasLook.for_kind(kind).film > 0.0:
+			kinds.append(kind)
+	assert_int(kinds.size()).override_failure_message("no gas has a film, so this case asks about nothing").is_greater(0)
+	return kinds
+
+
+func test_a_film_covers_its_gas_s_tiles_exactly() -> void:
+	var cell := await _loaded_cell()
+	for kind in _film_kinds():
+		_field().clear()
+		var cells: Array[Vector2i] = [cell, cell + Vector2i(1, 0), cell + Vector2i(1, 1), cell + Vector2i(-1, -1)]
+		for at in cells:
+			_field().set_level(at, kind, Gas.Level.THIN)
+		_field().set_level(cell + Vector2i(0, 1), Gas.Kind.STEAM, Gas.Level.THICK)   # no film of its own
+		await _settle()
+		assert_bool(_gas.film_node().visible).override_failure_message("%s's film is not up" % Gas.name_of(kind)).is_true()
+		var area := _film_area()
+		assert_int(area.size()).override_failure_message("%s: the film lies on %s, the gas on %s"
+			% [Gas.name_of(kind), area.keys(), cells]).is_equal(cells.size())
+		for at in cells:
+			assert_float(area.get(at, 0.0)).override_failure_message("%s: the film does not fill tile %s"
+				% [Gas.name_of(kind), at]).is_equal_approx(1.0, 0.001)
+	_field().clear()
 	await _settle()
-	var strikes := _gas.strike_points()
-	var bolts := _instances_of(GasMirror.EXTRA_ROLES[GasLook.Extra.BOLT])
-	assert_int(strikes.size()).override_failure_message("the storm has no strikes at all").is_greater(0)
-	assert_int(bolts.size()).override_failure_message(
-		"%d strikes glow but %d bolts stand" % [strikes.size(), bolts.size()]).is_equal(strikes.size())
-	for bolt in bolts:
-		var under_a_glow := false
-		for glow: Vector3 in strikes.values():
-			under_a_glow = under_a_glow or Vector2(bolt.x, bolt.z).is_equal_approx(Vector2(glow.x, glow.z))
-		assert_bool(under_a_glow).override_failure_message(
-			"a bolt at %s stands under no strike's glow" % bolt).is_true()
+	assert_bool(_gas.film_node().visible).override_failure_message("the film outlived its gas").is_false()
+
+
+# The film gives way to the fog floor while the key is held, which draws the same tiles its own way.
+func test_the_film_gives_way_to_the_held_floor() -> void:
+	var cell := await _loaded_cell()
+	_field().set_level(cell, _film_kinds()[0], Gas.Level.THIN)
+	await _settle()
+	await _hold_floor(true)
+	assert_bool(_gas.floor_node().visible).is_true()
+	assert_bool(_gas.film_node().visible or _gas.puff_node().visible).is_false()
+	await _hold_floor(false)
+	assert_bool(_gas.film_node().visible).is_true()
+
+
+func test_the_curls_count_the_level() -> void:
+	var cell := await _loaded_cell()
+	var kind := _kind_with(GasLook.Extra.HEAT)
+	var each := GasLook.for_kind(kind).curls
+	assert_int(each).override_failure_message("the look draws no curls; vacuous").is_greater(0)
+	for level: int in range(Gas.Level.THIN, Gas.MAX_LEVEL + 1):
+		_field().set_level(cell, kind, level)
+		await _settle()
+		var curls := _instances_of(GasMirror.EXTRA_ROLES[GasLook.Extra.HEAT])
+		assert_int(curls.size()).override_failure_message("level %d" % level).is_equal(level * each)
+		for curl in curls:
+			assert_that(Vector2i(floori(curl.x), floori(curl.z))).override_failure_message(
+				"a curl at %s rises off another tile" % curl).is_equal(cell)
+
+
+# Every shock leaves both on the same tiles, and a cell's other extras are its thickest gas's alone.
+func test_two_film_gases_on_one_tile_both_show() -> void:
+	var cell := await _loaded_cell()
+	var hot := _kind_with(GasLook.Extra.HEAT)
+	var charged := _kind_with(GasLook.Extra.ARC)
+	_field().set_level(cell, hot, Gas.Level.THIN)
+	_field().set_level(cell, charged, Gas.Level.THIN)
+	await _settle()
+	assert_float(_film_area().get(cell, 0.0)).override_failure_message("the shared tile is laid twice, or not at all") \
+		.is_equal_approx(1.0, 0.001)
+	var at: Vector2i = cell - _game.grid.get_used_rect().position
+	var held := roundi((_gas.board_textures()[0] as Texture2D).get_image().get_pixelv(at).r * 255.0)
+	assert_int(held).override_failure_message("the film is told of one gas where two lie") \
+		.is_equal(1 << int(hot) | 1 << int(charged))
+	assert_int(_instances_of(GasMirror.EXTRA_ROLES[GasLook.Extra.HEAT]).size()).override_failure_message(
+		"the heat lost its curls to the other gas").is_equal(GasLook.for_kind(hot).curls)
+	assert_int(_instances_of(GasMirror.EXTRA_ROLES[GasLook.Extra.ARC]).size()).override_failure_message(
+		"the charge lost its arcs to the other gas").is_equal(GasLook.for_kind(charged).arcs)
+
+
+# A cloud keeps the look it has alone when a film gas shares its tile or lies beside it.
+func test_a_film_gas_leaves_the_cloud_beside_it_alone() -> void:
+	var cell := await _loaded_cell()
+	_field().set_level(cell, Gas.Kind.STEAM, Gas.Level.MEDIUM)
+	await _settle()
+	var alone := _gas.puff_entries().duplicate(true)
+	assert_int(alone.size()).is_greater(0)
+	for kind in _film_kinds():
+		_field().set_level(cell, kind, Gas.Level.THICK)
+		_field().set_level(cell + Vector2i(1, 0), kind, Gas.Level.THICK)
+	await _settle()
+	var steam := _gas.puff_entries().filter(func(entry: Array) -> bool: return entry[1] == Gas.Kind.STEAM)
+	assert_int(_gas.puff_entries().size()).override_failure_message("the film gases added nothing; vacuous") \
+		.is_greater(steam.size())
+	assert_array(steam).override_failure_message("the steam's puffs moved, or lost a slot, to a gas that has none") \
+		.is_equal(alone)
+
+
+# A film gas is never marched, and only a gas that bends the view is handed to the shimmer.
+func test_the_volume_and_the_shimmer_are_handed_only_their_own_gases() -> void:
+	var cell := await _loaded_cell()
+	var halves := _gas.shimmer_effects()
+	assert_int(halves.size()).is_equal(GasShimmerEffect.Stage.size())
+	var camera := _scene.get_node("CameraRig/Pitch/Camera") as Camera3D
+	for half in halves:
+		assert_bool(camera.compositor.compositor_effects.has(half)).override_failure_message(
+			"a half of the shimmer is not on the camera").is_true()
+	var asked := {}
+	for kind: Gas.Kind in Gas.Kind.values():
+		var look := GasLook.for_kind(kind)
+		_field().clear()
+		_field().set_level(cell, kind, Gas.Level.THICK)
+		await _settle()
+		assert_bool(_gas.volume_effect().current() != null).override_failure_message(
+			"%s: the volume disagrees with the look" % Gas.name_of(kind)).is_equal(look.has_cloud())
+		for half in halves:
+			assert_bool(half.current() != null).override_failure_message(
+				"%s: the shimmer disagrees with the look" % Gas.name_of(kind)).is_equal(look.shimmer > 0.0)
+		asked[look.has_cloud()] = true
+		asked[str(look.shimmer > 0.0)] = true
+	assert_int(asked.size()).override_failure_message("every gas answers alike; vacuous").is_equal(4)
+
+
+# The bars must never bend, so the shimmer is told where every one that is up stands.
+func test_the_shimmer_is_told_where_the_health_readouts_are() -> void:
+	var cell := await _loaded_cell()
+	_field().set_level(cell, _shimmer_kind(), Gas.Level.THICK)
+	PlayerSettings.set_value(PlayerSettings.Setting.HEALTH_BARS, PlayerSettings.HealthBars.EVERY)
+	await _settle()
+	await _settle()
+	var bars: Array[UnitHealthBar] = (_scene.get_node("UnitMirror") as UnitMirror).shown_bars()
+	var told: Array[Vector4] = _gas.shimmer_effects()[0].current().readouts.duplicate()
+	PlayerSettings.set_value(PlayerSettings.Setting.HEALTH_BARS,
+		PlayerSettings.default_value(PlayerSettings.Setting.HEALTH_BARS))
+	assert_int(bars.size()).override_failure_message("no readout is up; vacuous").is_greater(0)
+	assert_int(told.size()).is_equal(bars.size() * 2)
+	for i in bars.size():
+		var slab := told[i * 2]
+		assert_vector(Vector3(slab.x, slab.y, slab.z)).is_equal_approx(bars[i].global_position, Vector3.ONE * 0.001)
+		assert_float(slab.w).is_greater_equal(bars[i].half_extents().x)
+		assert_float(told[i * 2 + 1].z).is_greater_equal(bars[i].half_extents().y)
+
+
+func _shimmer_kind() -> Gas.Kind:
+	for kind: Gas.Kind in Gas.Kind.values():
+		if GasLook.for_kind(kind).shimmer > 0.0:
+			return kind
+	assert_bool(false).override_failure_message("no gas shimmers, so this case asks about nothing").is_true()
+	return Gas.Kind.STEAM
+
+
+# Photosensitivity (#217): a steady dim film, and no arc or mote ever lit. The clock is walked by hand over
+# many strikes, both ways, so the case cannot pass by looking between them.
+func test_photosensitivity_holds_the_strikes_still() -> void:
+	var cell := await _loaded_cell()
+	_field().set_level(cell, _kind_with(GasLook.Extra.ARC), Gas.Level.THICK)
+	await _settle()
+	_gas.set_process(false)
+	var flashing := _strikes_over_time()
+	PlayerSettings.set_value(PlayerSettings.Setting.PHOTOSENSITIVITY, true)
+	var steady := _strikes_over_time()
+	PlayerSettings.set_value(PlayerSettings.Setting.PHOTOSENSITIVITY, false)
+	_gas.set_process(true)
+	assert_float(flashing.arc).override_failure_message("no strike lit an arc with the setting off; vacuous").is_greater(0.5)
+	assert_float(flashing.mote).override_failure_message("no strike threw a mote with the setting off; vacuous").is_greater(0.0)
+	assert_int(flashing.film).override_failure_message("no strike lit the film with the setting off; vacuous").is_greater(0)
+	assert_float(steady.arc).override_failure_message("an arc still flashes").is_equal(0.0)
+	assert_float(steady.mote).override_failure_message("a mote still flies").is_equal(GasMirror.MOTE_NEVER)
+	assert_int(steady.film).override_failure_message("the film is still handed strikes").is_equal(0)
+	assert_float(steady.glow).is_equal(GasMirror.FLASH_SAFE_LEVEL)
+
+
+# The brightest arc, the longest mote flight and the most strikes the film was handed over twelve seconds.
+func _strikes_over_time() -> Dictionary:
+	var out := {"arc": 0.0, "mote": GasMirror.MOTE_NEVER, "film": 0, "glow": 0.0}
+	var film := _gas.film_node().material_override as ShaderMaterial
+	for i in 240:
+		_gas._time = 5.0 + i * 0.05
+		_gas._process(0.0)
+		for lit: Array in _gas.strike_lights():
+			var key := "mote" if lit[0] == GasMirror.MOTE_ROLE else "arc"
+			out[key] = maxf(out[key], lit[1])
+		out.film = maxi(out.film, film.get_shader_parameter("strike_count"))
+		out.glow = film.get_shader_parameter("steady_glow")
+	return out
+
+
+# The slider's path: a look edited live redraws, with no gas moving to prompt it.
+func test_a_look_edited_live_redraws() -> void:
+	var cell := await _loaded_cell()
+	var kind := _kind_with(GasLook.Extra.HEAT)
+	var look := GasLook.for_kind(kind)
+	_field().set_level(cell, kind, Gas.Level.THIN)
+	await _settle()
+	var film_was := look.film
+	var curls_was := look.curls
+	var before := _instances_of(GasMirror.EXTRA_ROLES[GasLook.Extra.HEAT]).size()
+	look.curls = curls_was + 1
+	look.film = 0.0
+	look.emit_changed()
+	await _settle()
+	var after := _instances_of(GasMirror.EXTRA_ROLES[GasLook.Extra.HEAT]).size()
+	var film_up := _gas.film_node().visible
+	look.curls = curls_was
+	look.film = film_was
+	look.emit_changed()
+	await _settle()
+	assert_int(after).override_failure_message("another curl a level drew nothing").is_equal(before + 1)
+	assert_bool(film_up).override_failure_message("a film dialled to nothing is still up").is_false()
 
 
 func test_the_haze_stands_lower_than_the_full_cloud() -> void:
@@ -391,7 +627,7 @@ func test_frost_falls_as_snow_in_every_mix() -> void:
 
 func test_every_gas_node_stays_off_the_ground_layer() -> void:
 	# The damp blot's decal paints the ground layer (#358); anything else on it is darkened.
-	for node: GeometryInstance3D in [_gas.floor_node(), _gas.puff_node()]:
+	for node: GeometryInstance3D in [_gas.floor_node(), _gas.puff_node(), _gas.film_node()]:
 		assert_int(node.layers).is_equal(BoardOverlays.WORLD_RENDER_LAYER)
 
 

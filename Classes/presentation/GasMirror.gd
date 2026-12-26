@@ -7,6 +7,10 @@ class_name GasMirror
 # edged pixel fog floor shows only while the floor key is held, and the cloud fades and the puffs
 # hide under it so the board reads.
 #
+# A gas whose look has a FILM is drawn on the ground instead (#1460, #1538): its colour laid on exactly the
+# cells it holds, as a mesh under the markings, with heat curls or strikes over it. A look with a SHIMMER
+# bends the view through GasShimmerEffect. A gas with no cloud is never marched.
+#
 # Polls rather than listens: the gas, heights and grid versions, the staging, the basin, the mix and
 # the view. Any change rebuilds the gas's textures and the region boxes, at a cost that follows the gas
 # rather than the board (#1518); the ground's textures wait for the ground to move. Every frame only
@@ -25,6 +29,8 @@ const FLASH_LIFT := 1.1             # how far above the ground a strike glows
 const FLASH_SAFE_LEVEL := 0.15      # photosensitivity: every cloud holds a steady dim glow instead
 const FLOOR_SHADER := "res://Classes/presentation/gas_floor.gdshader"
 const PUFF_SHADER := "res://Classes/presentation/gas_puff.gdshader"
+const SPARK_SHADER := "res://Classes/presentation/gas_spark.gdshader"
+const FILM_SHADER := "res://Classes/presentation/gas_film.gdshader"
 const FLOOR_ACTION := &"show_gas_floor"
 # A cell's puff slots: which way it leans, the least LEVEL that shows it (summed over a mixed cell's
 # gases -- so thin shows one puff, medium three, thick all of them), its biggest size, its lift in
@@ -50,7 +56,14 @@ const MIXES := [
 ]
 # Extra roles, as gas_puff.gdshader numbers them (0 is a puff).
 const EXTRA_ROLES := {GasLook.Extra.WISP: 1, GasLook.Extra.SOOT: 2, GasLook.Extra.BUBBLE: 3,
-	GasLook.Extra.SNOW: 4, GasLook.Extra.BOLT: 5, GasLook.Extra.CURL: 6}
+	GasLook.Extra.SNOW: 4, GasLook.Extra.ARC: 5, GasLook.Extra.CURL: 6, GasLook.Extra.HEAT: 7}
+const MOTE_ROLE := 8   # the sparks an arc throws, the ARC extra's second half
+# Extras a cell draws for itself, whatever else it holds; every other extra is the cell's thickest cloud's.
+const OWN_EXTRAS: Array[GasLook.Extra] = [GasLook.Extra.ARC, GasLook.Extra.HEAT]
+const MAX_FILM_STRIKES := 16   # gas_film.gdshader's strikes
+# What a mote is handed for the seconds since its strike when there is none: this beat skipped, or no strikes at all.
+const MOTE_WAITS := -1.0
+const MOTE_NEVER := -2.0
 
 @export_group("Volume")
 @export var resolution := 1   # an index into RESOLUTION_DIVISORS
@@ -91,8 +104,10 @@ var stands_down := Callable()       # -> bool, true in the flat 2D view
 var overlays: BoardOverlays          # the markup stack the fog floor lies in
 var board_source := Callable()      # -> BoardContext, the board next round's forecast is ruled on
 var wind_source := Callable()       # -> Vector2, the board's wind (#1286), world units a second on x / z
+var readouts_source := Callable()   # -> Array[UnitHealthBar], the health readouts up now: the shimmer leaves them still
 
 var _effect: GasVolumeEffect
+var _shimmers: Array[GasShimmerEffect] = []   # its two halves, GROUND then STANDING
 var _shape_noise: NoiseTexture3D
 var _detail_noise: NoiseTexture3D
 var _time := 0.0
@@ -111,6 +126,13 @@ var _region_floats := PackedFloat32Array()
 var _regions_version := 0
 var _flash_clusters: Dictionary[Vector2i, Vector3] = {}
 var _flash_kinds: Dictionary[Vector2i, Gas.Kind] = {}
+var _flash_cells: Dictionary[Vector2i, Array] = {}   # each cluster's own cells, where its arcs may stand
+var _flash_levels: Dictionary[Vector2i, int] = {}    # the thickest of them
+var _shimmer_boxes: Array[AABB] = []
+var _shimmer_regions: Array[Vector4] = []
+var _film: MeshInstance3D
+var _film_material: ShaderMaterial
+var _art_seen := []
 var _floor: MeshInstance3D
 var _floor_material: ShaderMaterial
 # Next round's outline (#508): the floor's own shader in outline_only mode, built from the rule's
@@ -121,8 +143,10 @@ var _forecast_cells: Dictionary[Vector2i, int] = {}
 var _forecast_seen := []
 var _puffs: MultiMeshInstance3D
 var _puff_material: ShaderMaterial
-# Instances whose gas flashes: [index, cluster, tint], re-lit every frame from the flash schedule.
+var _spark_material: ShaderMaterial   # its second pass: curls, arcs and motes
+# Instances whose gas flashes: [index, cluster, tint, role], re-lit every frame from the flash schedule.
 var _flash_instances: Array = []
+var _flash_lights := PackedFloat32Array()   # what each was last handed
 # What the puffs' MultiMesh was last handed, one [position, kind, role, phase, slot, cluster] each.
 var _puff_entries: Array = []
 
@@ -138,6 +162,10 @@ func _ready() -> void:
 			camera.compositor = Compositor.new()
 		var effects := camera.compositor.compositor_effects
 		effects.append(_effect)
+		# After the volume, so a cloud laid over a unit bends with it.
+		for stage: GasShimmerEffect.Stage in GasShimmerEffect.Stage.values():
+			_shimmers.append(GasShimmerEffect.new(stage))
+		effects.append_array(_shimmers)
 		camera.compositor.compositor_effects = effects
 
 
@@ -145,6 +173,8 @@ func _exit_tree() -> void:
 	if _effect != null and camera != null and camera.compositor != null:
 		var effects := camera.compositor.compositor_effects
 		effects.erase(_effect)
+		for shimmer in _shimmers:
+			effects.erase(shimmer)
 		camera.compositor.compositor_effects = effects
 
 
@@ -175,6 +205,10 @@ func volume_effect() -> GasVolumeEffect:
 	return _effect
 
 
+func shimmer_effects() -> Array[GasShimmerEffect]:
+	return _shimmers
+
+
 # cells, amounts, masks, ground corners, ground centre -- as the volume and the floor read them.
 func board_textures() -> Array[Texture]:
 	return _textures
@@ -195,6 +229,7 @@ func _process(delta: float) -> void:
 		_pack_looks()   # the billows drift with the board's wind, a share each (#1286)
 	_update_forecast()
 	_submit()
+	_submit_shimmer()
 	_animate_pixels()
 
 
@@ -217,9 +252,48 @@ func _submit() -> void:
 	snap.regions = _region_floats
 	snap.regions_version = _regions_version
 	snap.block = RESOLUTION_DIVISORS[clampi(resolution, 0, 2)]
-	snap.screen_rect = _screen_rect()
+	snap.screen_rect = _screen_rect(_regions)
 	snap.params = _params()
 	_effect.submit(snap)
+
+
+func _submit_shimmer() -> void:
+	if _shimmers.is_empty():
+		return
+	var snap: GasShimmerEffect.Snapshot = null
+	if not _shimmer_boxes.is_empty() and not (stands_down.is_valid() and stands_down.call()):
+		snap = GasShimmerEffect.Snapshot.new()
+		snap.textures = _textures.duplicate()
+		snap.textures.append(_shape_noise)
+		snap.screen_rect = _screen_rect(_shimmer_boxes)
+		snap.board_rect = _board_rect()
+		snap.stage = _stage()
+		snap.time = _time
+		snap.thin_floor = thin_floor
+		snap.strength = cloud_strength()
+		for kind: Gas.Kind in Gas.Kind.values():
+			var look := GasLook.for_kind(kind)
+			snap.bends.append(Vector4(look.shimmer, look.shimmer_scale, look.shimmer_speed, look.shimmer_thin))
+			snap.columns.append(Vector4(look.base_height, look.column_height, 0.0, 0.0) * float(_mix().height))
+		snap.regions = _shimmer_regions
+		snap.readouts = _readouts()
+	for shimmer in _shimmers:
+		shimmer.submit(snap)
+
+
+# Each health readout as the slab it is drawn in, a texel over all round so its cage never frays.
+func _readouts() -> Array[Vector4]:
+	var out: Array[Vector4] = []
+	if not readouts_source.is_valid():
+		return out
+	var texel := 1.0 / UnitSprite3D.texels_per_unit
+	for bar: UnitHealthBar in readouts_source.call():
+		var at := bar.global_position
+		var right := bar.global_basis.x.normalized()
+		var half := bar.half_extents()
+		out.append(Vector4(at.x, at.y, at.z, half.x + texel))
+		out.append(Vector4(right.x, right.z, half.y + texel, 0.0))
+	return out
 
 
 # --- the board textures and the boxes, rebuilt whenever the gas or the ground under it moves -------
@@ -247,28 +321,54 @@ func _rebuild() -> void:
 		_regions = []
 		_region_floats = PackedFloat32Array()
 		_regions_version += 1
+		_shimmer_boxes = []
+		_shimmer_regions = []
 		_flash_clusters.clear()
 		_flash_kinds.clear()
 		_build_floor(shown)
+		_build_film(shown)
 		_build_puffs(shown)
 		return
 	_build_textures(shown)
 	var span := func(cell: Vector2i) -> Vector2: return _ground_span(cell)
 	var top := func(cell: Vector2i) -> float: return _column_top(shown.get(cell, 0))
-	_regions = GasRegions.boxes(board_cells, span, top)
-	var lifted := GasRegions.boxes(lifted_cells, span, top, BoardSpace.stage_offset())
+	var cloudy := func(look: GasLook) -> bool: return look.has_cloud()
+	var bends := func(look: GasLook) -> bool: return look.shimmer > 0.0
+	_regions = GasRegions.boxes(_cells_with(shown, board_cells, cloudy), span, top)
+	var lifted := GasRegions.boxes(_cells_with(shown, lifted_cells, cloudy), span, top, BoardSpace.stage_offset())
 	var floats := PackedFloat32Array()
-	for i in _regions.size() + lifted.size():
-		var is_lifted := i >= _regions.size()
-		var box: AABB = lifted[i - _regions.size()] if is_lifted else _regions[i]
-		floats.append_array([box.position.x, box.position.y, box.position.z, 1.0 if is_lifted else 0.0,
-			box.end.x, box.end.y, box.end.z, 0.0])
+	for corner in _region_corners(_regions, lifted):
+		floats.append_array([corner.x, corner.y, corner.z, corner.w])
 	_regions.append_array(lifted)
 	_region_floats = floats
+	var still := GasRegions.at_most(GasRegions.boxes(_cells_with(shown, board_cells, bends), span, top),
+		GasShimmerEffect.MAX_REGIONS / 2)
+	var risen := GasRegions.at_most(GasRegions.boxes(_cells_with(shown, lifted_cells, bends), span, top,
+		BoardSpace.stage_offset()), GasShimmerEffect.MAX_REGIONS / 2)
+	_shimmer_regions = _region_corners(still, risen)
+	_shimmer_boxes = still + risen
 	_regions_version += 1
 	_build_flash_clusters(shown)
 	_build_floor(shown)
+	_build_film(shown)
 	_build_puffs(shown)
+
+
+# The cells of `cells` holding a gas whose look answers yes.
+static func _cells_with(shown: Dictionary[Vector2i, int], cells: Array[Vector2i], wants: Callable) -> Array[Vector2i]:
+	return cells.filter(func(cell: Vector2i) -> bool:
+		return Gas.kinds_in(shown[cell]).any(func(kind: Gas.Kind) -> bool: return wants.call(GasLook.for_kind(kind))))
+
+
+# The boxes as the passes read them, in pairs: (min xyz, lifted 0/1), (max xyz, 0).
+static func _region_corners(still: Array[AABB], lifted: Array[AABB]) -> Array[Vector4]:
+	var out: Array[Vector4] = []
+	for i in still.size() + lifted.size():
+		var is_lifted := i >= still.size()
+		var box: AABB = lifted[i - still.size()] if is_lifted else still[i]
+		out.append(Vector4(box.position.x, box.position.y, box.position.z, 1.0 if is_lifted else 0.0))
+		out.append(Vector4(box.end.x, box.end.y, box.end.z, 0.0))
+	return out
 
 
 func _build_textures(shown: Dictionary[Vector2i, int]) -> void:
@@ -450,18 +550,28 @@ func _wind() -> Vector2:
 
 func _on_look_changed() -> void:
 	_pack_looks()
-	if _puff_material != null:
-		_puff_material.set_shader_parameter("art", GasPuffArt.build())
+	# Redrawing every gas's art is slow, so a slider that moves none of it leaves the art alone.
+	if _puff_material != null and _art_key() != _art_seen:
+		_art_seen = _art_key()
+		_set_puffs("art", GasPuffArt.build())
 	_push_look_uniforms()
 	_seen = []
 
 
-# --- a flashing gas (ozone, the charge a strike leaves): one CPU schedule, so glow and bolts strike together
+func _art_key() -> Array:
+	return Gas.Kind.values().map(func(kind: Gas.Kind) -> Array:
+		var look := GasLook.for_kind(kind)
+		return [look.palette(), look.puff_shape, look.soft, look.extra])
+
+
+# --- a flashing gas (ozone, the charge a strike leaves): one CPU schedule, so glow and arcs strike together
 
 # Every 2x2 cluster of a flashing gas strikes on its own beat, glowing above the middle of its cells.
 func _build_flash_clusters(shown: Dictionary[Vector2i, int]) -> void:
 	var sums: Dictionary[Vector2i, Vector4] = {}
 	_flash_kinds.clear()
+	_flash_cells.clear()
+	_flash_levels.clear()
 	for cell: Vector2i in shown:
 		var flashing := -1
 		for kind in Gas.kinds_in(shown[cell]):
@@ -474,13 +584,16 @@ func _build_flash_clusters(shown: Dictionary[Vector2i, int]) -> void:
 		sums[key] = sums.get(key, Vector4.ZERO) + Vector4(at.x, at.y + FLASH_LIFT, at.z, 1.0)
 		if not _flash_kinds.has(key):
 			_flash_kinds[key] = flashing as Gas.Kind
+			_flash_cells[key] = []
+		_flash_cells[key].append(cell)
+		_flash_levels[key] = maxi(_flash_levels.get(key, 0), Gas.level_in(shown[cell], flashing as Gas.Kind))
 	_flash_clusters.clear()
 	for key: Vector2i in sums:
 		var s := sums[key]
 		_flash_clusters[key] = Vector3(s.x, s.y, s.z) / s.w
 
 
-# Where each strike glows, by cluster -- the point the volume lights and the bolt stands under.
+# Where each strike glows, by cluster -- the point the volume and the film light, over the cells its arcs jump on.
 func strike_points() -> Dictionary[Vector2i, Vector3]:
 	return _flash_clusters
 
@@ -489,14 +602,21 @@ static func _hash01(v: Vector2i) -> float:
 	return float(posmod(hash(v), 10007)) / 10007.0
 
 
-# How lit a cluster's strike is at gas time t: a double pulse on a per-cluster beat, skipping some.
-static func flash_level(cluster: Vector2i, t: float) -> float:
+# Seconds since a cluster's strike fell at gas time t: a per-cluster beat, MOTE_WAITS on the beats it skips.
+static func strike_age(cluster: Vector2i, t: float) -> float:
 	var ph := _hash01(cluster)
 	var period := 1.4 + ph
 	var u := t / period + ph
 	var beat := floorf(u)
-	var local := (u - beat) * period
 	if _hash01(cluster * 7 + Vector2i(int(beat) * 13, int(beat) * 5)) < 0.4:
+		return MOTE_WAITS
+	return (u - beat) * period
+
+
+# How lit that strike is: a double pulse.
+static func flash_level(cluster: Vector2i, t: float) -> float:
+	var local := strike_age(cluster, t)
+	if local < 0.0:
 		return 0.0
 	var p := exp(-local * 16.0)
 	if local >= 0.14:
@@ -508,7 +628,7 @@ static func flashes_allowed() -> bool:
 	return not PlayerSettings.is_on(PlayerSettings.Setting.PHOTOSENSITIVITY)
 
 
-func _flashes_now() -> Array[Vector4]:
+func _flashes_now(most := GasVolumeEffect.MAX_FLASHES) -> Array[Vector4]:
 	var lit: Array[Vector4] = []
 	var animated := flashes_allowed()
 	for key: Vector2i in _flash_clusters:
@@ -517,14 +637,14 @@ func _flashes_now() -> Array[Vector4]:
 			var at := _flash_clusters[key]
 			lit.append(Vector4(at.x, at.y, at.z, level))
 	lit.sort_custom(func(a: Vector4, b: Vector4) -> bool: return a.w > b.w)
-	return lit.slice(0, GasVolumeEffect.MAX_FLASHES)
+	return lit.slice(0, most)
 
 
 # --- per frame ------------------------------------------------------------------------------------
 
 func _params() -> GasVolumeEffect.Params:
 	var p := GasVolumeEffect.Params.new()
-	p.board_rect = Vector4(_rect.position.x, _rect.position.y, maxi(_rect.size.x, 1), maxi(_rect.size.y, 1))
+	p.board_rect = _board_rect()
 	if sun != null:
 		p.sun_dir = sun.global_transform.basis.z.normalized()
 		var c := sun.light_color * sun.light_energy if sun.visible else Color.BLACK
@@ -541,11 +661,20 @@ func _params() -> GasVolumeEffect.Params:
 	p.march3 = Vector4(flash_energy, flash_radius, upsample_tolerance, cloud_strength())
 	p.flash_color = Vector3(flash_color.r, flash_color.g, flash_color.b)
 	p.kind_count = Gas.Kind.size()
-	var offset := BoardSpace.stage_offset()
-	p.stage = Vector4(offset.x, offset.y, offset.z, 1.0 if BoardSpace.staging_active() else 0.0)
+	p.stage = _stage()
 	_add_lamps(p)
 	p.flashes = _flashes_now()
 	return p
+
+
+func _board_rect() -> Vector4:
+	return Vector4(_rect.position.x, _rect.position.y, maxi(_rect.size.x, 1), maxi(_rect.size.y, 1))
+
+
+# The diorama's offset, w = 1 while a fight is staged.
+func _stage() -> Vector4:
+	var offset := BoardSpace.stage_offset()
+	return Vector4(offset.x, offset.y, offset.z, 1.0 if BoardSpace.staging_active() else 0.0)
 
 
 # The lamps nearest the gas, at most the shader's eight.
@@ -568,13 +697,13 @@ func _add_lamps(p: GasVolumeEffect.Params) -> void:
 
 # Where the boxes land on screen, as fractions of the viewport; the whole screen when any corner is
 # behind the camera.
-func _screen_rect() -> Rect2:
+func _screen_rect(boxes: Array[AABB]) -> Rect2:
 	if camera == null or not camera.is_inside_tree():
 		return Rect2(0, 0, 1, 1)
 	var size := camera.get_viewport().get_visible_rect().size
 	var lo := Vector2(INF, INF)
 	var hi := Vector2(-INF, -INF)
-	for box in _regions:
+	for box in boxes:
 		for i in 8:
 			var corner := box.get_endpoint(i)
 			if camera.is_position_behind(corner):
@@ -633,16 +762,34 @@ func _build_nodes() -> void:
 	_forecast.sorting_offset = 1.0
 	_forecast.visible = false
 	add_child(_forecast)
+	# The film shares the floor's sort and lift: only one of the two is ever up.
+	_film_material = ShaderMaterial.new()
+	_film_material.shader = load(FILM_SHADER) as Shader
+	_film_material.render_priority = BoardOverlays.GAS_FLOOR_SORT
+	_film_material.set_shader_parameter("max_level", float(Gas.MAX_LEVEL))
+	_film = MeshInstance3D.new()
+	_film.name = "GasFilm"
+	_film.material_override = _film_material
+	_film.layers = BoardOverlays.WORLD_RENDER_LAYER
+	_film.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_film.visible = false
+	add_child(_film)
 	_puff_material = ShaderMaterial.new()
 	_puff_material.shader = load(PUFF_SHADER) as Shader
-	_puff_material.set_shader_parameter("art", GasPuffArt.build())
+	_spark_material = ShaderMaterial.new()
+	_spark_material.shader = load(SPARK_SHADER) as Shader
+	_spark_material.render_priority = BoardOverlays.UNIT_RENDER_PRIORITY + 1
+	_puff_material.next_pass = _spark_material
+	_set_puffs("art", GasPuffArt.build())
+	_art_seen = _art_key()
+	_set_puffs("arc_frames", float(GasPuffArt.ARC_FRAMES))
 	# The sprites' own density (#250's dial), read rather than restated (#1434). Read once: the dial is
 	# written at UnitMirror._ready, before battle3d builds this node, and nothing moves it after.
 	var texel := 1.0 / UnitSprite3D.texels_per_unit
-	_puff_material.set_shader_parameter("pixel_size", texel)
-	_puff_material.set_shader_parameter("canvas_height", float(GasPuffArt.LAYER_SIZE.y))
-	_puff_material.set_shader_parameter("stride", float(GasPuffArt.STRIDE))
-	_puff_material.set_shader_parameter("extra_base", float(GasPuffArt.EXTRA_BASE))
+	_set_puffs("pixel_size", texel)
+	_set_puffs("canvas_height", float(GasPuffArt.LAYER_SIZE.y))
+	_set_puffs("stride", float(GasPuffArt.STRIDE))
+	_set_puffs("extra_base", float(GasPuffArt.EXTRA_BASE))
 	var quad := QuadMesh.new()
 	quad.size = Vector2(GasPuffArt.LAYER_SIZE) * texel
 	quad.center_offset = Vector3(0.0, quad.size.y * 0.5, 0.0)
@@ -672,6 +819,11 @@ func _push_look_uniforms() -> void:
 	var boil := PackedFloat32Array()
 	var bob: Array[Vector2] = []
 	var sway := PackedFloat32Array()
+	var curl: Array[Vector4] = []
+	var mote_idle := PackedFloat32Array()
+	var films: Array[Vector4] = []
+	var shapes: Array[Vector4] = []
+	var strikes: Array[Vector4] = []
 	for kind: Gas.Kind in Gas.Kind.values():
 		var look := GasLook.for_kind(kind)
 		for tone in look.palette():
@@ -680,15 +832,27 @@ func _push_look_uniforms() -> void:
 		boil.append(look.boil_seconds)
 		bob.append(look.bob)
 		sway.append(look.sway)
-	for material: ShaderMaterial in [_floor_material, _forecast_material]:
+		curl.append(Vector4(look.curl_height, look.curl_bend, look.curl_speed, 0.0))
+		mote_idle.append(look.motes_idle)
+		var tone := look.film_color.srgb_to_linear()
+		films.append(Vector4(tone.r, tone.g, tone.b, look.film))
+		shapes.append(Vector4(look.film_thin, look.film_edge, look.film_edge_width, look.film_marks))
+		strikes.append(Vector4(look.flash, look.flash_thin, 0.0, 0.0))
+	for material: ShaderMaterial in [_floor_material, _forecast_material, _film_material]:
 		material.set_shader_parameter("palettes", palettes)
 		material.set_shader_parameter("patterns", patterns)
+	_film_material.set_shader_parameter("colors", films)
+	_film_material.set_shader_parameter("shapes", shapes)
+	_film_material.set_shader_parameter("strikes_by_kind", strikes)
+	for material: ShaderMaterial in [_floor_material, _forecast_material, _film_material]:
 		material.set_shader_parameter("kind_count", Gas.Kind.size())
 		# The floor's pixels are the puffs' (a cell is one world unit), never the ground art's 16.
 		material.set_shader_parameter("art_pixels", UnitSprite3D.texels_per_unit)
-	_puff_material.set_shader_parameter("boil_seconds", boil)
-	_puff_material.set_shader_parameter("bob", bob)
-	_puff_material.set_shader_parameter("sway", sway)
+	_set_puffs("boil_seconds", boil)
+	_set_puffs("bob", bob)
+	_set_puffs("sway", sway)
+	_set_puffs("curl", curl)
+	_set_puffs("mote_idle", mote_idle)
 
 
 # How much of the volume and its pool draws right now: all of it, or what the floor key leaves.
@@ -698,6 +862,17 @@ func cloud_strength() -> float:
 
 func floor_node() -> MeshInstance3D:
 	return _floor
+
+
+# The puffs' two passes read one set of values.
+func _set_puffs(uniform: StringName, value: Variant) -> void:
+	_puff_material.set_shader_parameter(uniform, value)
+	_spark_material.set_shader_parameter(uniform, value)
+
+
+# The film: the mesh over the cells whose gas has one, and nothing else.
+func film_node() -> MeshInstance3D:
+	return _film
 
 
 func forecast_node() -> MeshInstance3D:
@@ -718,6 +893,15 @@ func puff_node() -> MultiMeshInstance3D:
 # EXTRA_ROLES.
 func puff_entries() -> Array:
 	return _puff_entries
+
+
+# How lit each instance of a striking gas was made last frame, as [role, light]: an arc's strike, or the
+# seconds since it for a mote. Readable for the reason puff_entries is.
+func strike_lights() -> Array:
+	var out := []
+	for i in _flash_lights.size():
+		out.append([_flash_instances[i][3], _flash_lights[i]])
+	return out
 
 
 # The sun as the puffs are lit by it: part of the rebuild key, since a puff's tint is baked.
@@ -743,6 +927,15 @@ func _build_floor(shown: Dictionary[Vector2i, int]) -> void:
 	_floor.mesh = _floor_mesh(shown)
 	if _floor.mesh != null:
 		_bind_floor(_floor_material, _textures)
+
+
+func _build_film(shown: Dictionary[Vector2i, int]) -> void:
+	var filmed: Dictionary[Vector2i, int] = {}
+	for cell in _cells_with(shown, shown.keys(), func(look: GasLook) -> bool: return look.film > 0.0):
+		filmed[cell] = shown[cell]
+	_film.mesh = _floor_mesh(filmed)
+	if _film.mesh != null:
+		_bind_floor(_film_material, _textures)
 
 
 # Next round's outline, rebuilt while the floor key is held whenever the rule's answer or the board
@@ -772,8 +965,7 @@ func _update_forecast() -> void:
 func _bind_floor(material: ShaderMaterial, textures: Array[Texture]) -> void:
 	material.set_shader_parameter("cells_tex", textures[0])
 	material.set_shader_parameter("amount_tex", textures[1])
-	material.set_shader_parameter("board_rect", Vector4(_rect.position.x, _rect.position.y,
-		maxi(_rect.size.x, 1), maxi(_rect.size.y, 1)))
+	material.set_shader_parameter("board_rect", _board_rect())
 
 
 # One fan of four triangles per gas cell, every vertex on the true surface, lifted into the markup
@@ -806,13 +998,14 @@ static func _floor_point(cell: Vector2i, corners: Vector4i, uv: Vector2, offset:
 # Each cell lays out its puffs by its neighbours and the mix's slot table: a slot facing gas leans out
 # to meet it, one facing an empty cell tucks inside the border, and a slot that rises stands that share
 # of the way up its gas's column. A mixed cell picks each slot's gas by the amounts, so the mix reads as
-# both shapes side by side. One moving extra per cell (two for snow and soot). A bolt belongs to a
-# strike, not a cell: one stands under each glow, lit by the same schedule.
+# both shapes side by side. One moving extra per cell (two for snow and soot). A gas with no puffs takes
+# no part in any of that, so the cloud sharing its cell looks as it would alone; it draws its own: curls
+# over the cell, one lot a level, or arcs and motes, which belong to a strike rather than a cell.
 func _build_puffs(shown: Dictionary[Vector2i, int]) -> void:
 	_flash_instances.clear()
 	_puff_entries = []
 	var multimesh := _puffs.multimesh
-	_puff_material.set_shader_parameter("drift", float(_mix().drift))
+	_set_puffs("drift", float(_mix().drift))
 	if shown.is_empty():
 		multimesh.instance_count = 0
 		return
@@ -820,7 +1013,9 @@ func _build_puffs(shown: Dictionary[Vector2i, int]) -> void:
 	var instances: Array = []   # [position, kind, role, phase, slot, cluster]
 	for cell: Vector2i in shown:
 		var packed: int = shown[cell]
-		var kinds := Gas.kinds_in(packed)
+		var kinds := _puffing(packed)
+		if kinds.is_empty():
+			continue
 		var total := 0
 		for kind in kinds:
 			total += Gas.level_in(packed, kind)
@@ -836,7 +1031,7 @@ func _build_puffs(shown: Dictionary[Vector2i, int]) -> void:
 				if sgn == 0.0:
 					continue
 				var n: Vector2i = cell + (Vector2i(int(sgn), 0) if axis == 0 else Vector2i(0, int(sgn)))
-				off[axis] = sgn * (puff_lean if shown.has(n) else puff_tuck)
+				off[axis] = sgn * (puff_lean if not _puffing(shown.get(n, 0)).is_empty() else puff_tuck)
 			off += Vector2(rng.randf_range(-0.03, 0.03), rng.randf_range(-0.03, 0.03))
 			var phase := rng.randf() * TAU
 			var variant := rng.randi() % 3
@@ -855,7 +1050,7 @@ func _build_puffs(shown: Dictionary[Vector2i, int]) -> void:
 			if Gas.level_in(packed, kind) > Gas.level_in(packed, lead):
 				lead = kind
 		var extra := GasLook.for_kind(lead).extra
-		if extra == GasLook.Extra.BOLT:
+		if OWN_EXTRAS.has(extra):
 			continue
 		var count := 2 if extra == GasLook.Extra.SNOW or extra == GasLook.Extra.SOOT else 1
 		for k in count:
@@ -863,13 +1058,8 @@ func _build_puffs(shown: Dictionary[Vector2i, int]) -> void:
 			var z := cell.y + 0.5 + rng.randf_range(-0.25, 0.25)
 			var at := Vector3(x, BoardSpace.surface_height_at(cell, x, z, heights), z) + offset
 			instances.append([at, lead, EXTRA_ROLES[extra], rng.randf(), 0, _cluster_of(cell)])
-	for key: Vector2i in _flash_clusters:
-		var kind: Gas.Kind = _flash_kinds[key]
-		if GasLook.for_kind(kind).extra != GasLook.Extra.BOLT:
-			continue
-		var glow := _flash_clusters[key]
-		var ground := Vector3(glow.x, glow.y - FLASH_LIFT, glow.z)
-		instances.append([ground, kind, EXTRA_ROLES[GasLook.Extra.BOLT], _hash01(key), 0, key])
+	_add_curls(shown, instances)
+	_add_arcs(instances)
 	_puff_entries = instances
 	multimesh.instance_count = instances.size()
 	var bounds := AABB()
@@ -883,9 +1073,53 @@ func _build_puffs(shown: Dictionary[Vector2i, int]) -> void:
 		multimesh.set_instance_custom_data(i, Color(float(kind), float(entry[2]), entry[3], float(entry[4])))
 		multimesh.set_instance_color(i, Color(tint.r, tint.g, tint.b, 0.0))
 		if GasLook.for_kind(kind).flash > 0.0:
-			_flash_instances.append([i, entry[5], tint])
+			_flash_instances.append([i, entry[5], tint, entry[2]])
 		bounds = AABB(at, Vector3.ZERO) if i == 0 else bounds.expand(at)
 	_puffs.custom_aabb = bounds.grow(2.0)
+
+
+# The gases here drawn as pixel puffs.
+static func _puffing(packed: int) -> Array[Gas.Kind]:
+	return Gas.kinds_in(packed).filter(func(kind: Gas.Kind) -> bool: return GasLook.for_kind(kind).puffs)
+
+
+# Hot air's curls, spread across the cell in turn before and behind whoever stands on it.
+func _add_curls(shown: Dictionary[Vector2i, int], instances: Array) -> void:
+	for cell: Vector2i in shown:
+		for kind in Gas.kinds_in(shown[cell]):
+			var look := GasLook.for_kind(kind)
+			if look.extra != GasLook.Extra.HEAT:
+				continue
+			var count := look.curls * Gas.level_in(shown[cell], kind)
+			for n in count:
+				var ph := _hash01(cell * 5 + Vector2i(n * 3, n))
+				var off := Vector2((n + 0.5) / count - 0.5, (0.28 if n % 2 == 0 else -0.2) + (ph - 0.5) * 0.16)
+				instances.append([_on_cell(cell, off), kind, EXTRA_ROLES[look.extra], ph, 0, _cluster_of(cell)])
+
+
+# Each strike's arcs, on cells of its own cluster, and the motes every one of them throws.
+func _add_arcs(instances: Array) -> void:
+	for key: Vector2i in _flash_clusters:
+		var kind: Gas.Kind = _flash_kinds[key]
+		var look := GasLook.for_kind(kind)
+		if look.extra != GasLook.Extra.ARC:
+			continue
+		var cells: Array = _flash_cells[key]
+		var count: int = look.arcs * _flash_levels[key]
+		var first := int(_hash01(key) * cells.size())
+		for i in count:
+			var ph := _hash01(key * 11 + Vector2i(i, i * 7))
+			var at := _on_cell(cells[(first + i) % cells.size()], Vector2((ph - 0.5) * 0.2, 0.3 - 0.25 * (i % 3)))
+			instances.append([at, kind, EXTRA_ROLES[look.extra], float(i) / count, 0, key])
+			for m in look.motes:
+				instances.append([at, kind, MOTE_ROLE, _hash01(key * 17 + Vector2i(i * 31 + m, m * 5)), 0, key])
+
+
+# A point on a cell's surface as drawn, `off` from its middle.
+func _on_cell(cell: Vector2i, off: Vector2) -> Vector3:
+	var x := cell.x + 0.5 + off.x
+	var z := cell.y + 0.5 + off.y
+	return Vector3(x, BoardSpace.surface_height_at(cell, x, z, heights), z) + BoardSpace.drawn_offset(cell)
 
 
 static func _cluster_of(cell: Vector2i) -> Vector2i:
@@ -908,20 +1142,41 @@ func _animate_pixels() -> void:
 	var held := floor_held()
 	_floor.visible = not down and held and _floor.mesh != null
 	_forecast.visible = not down and held and _forecast.mesh != null
+	_film.visible = not down and not held and _film.mesh != null
 	_puffs.visible = not down and not held and _puffs.multimesh.instance_count > 0
 	if _floor.visible:
 		_floor_material.set_shader_parameter("corner_radius", floor_corner_radius)
 	if _forecast.visible:
 		_forecast_material.set_shader_parameter("corner_radius", floor_corner_radius)
 		_forecast_material.set_shader_parameter("outline_step", forecast_width)
+	var animated := flashes_allowed()
+	if _film.visible:
+		var strikes := _flashes_now(MAX_FILM_STRIKES) if animated else ([] as Array[Vector4])
+		_film_material.set_shader_parameter("strike_count", strikes.size())
+		if not strikes.is_empty():
+			_film_material.set_shader_parameter("strikes", strikes)
+		_film_material.set_shader_parameter("strike_radius", flash_radius)
+		_film_material.set_shader_parameter("steady_glow", 0.0 if animated else FLASH_SAFE_LEVEL)
 	if not _puffs.visible:
 		return
-	_puff_material.set_shader_parameter("gas_time", _time)
-	var animated := flashes_allowed()
-	for entry: Array in _flash_instances:
-		var level := flash_level(entry[1], _time) if animated else FLASH_SAFE_LEVEL
+	_set_puffs("gas_time", _time)
+	_flash_lights.resize(_flash_instances.size())
+	for i in _flash_instances.size():
+		var entry: Array = _flash_instances[i]
+		var level := _strike_light(entry[1], entry[3], animated)
 		var tint: Color = entry[2]
+		_flash_lights[i] = level
 		_puffs.multimesh.set_instance_color(entry[0], Color(tint.r, tint.g, tint.b, level))
+
+
+# What a striking gas's instance is handed: how lit its strike is, or for a mote the seconds since it. Under
+# photosensitivity no arc or mote ever shows, and a puff holds the steady dim glow.
+func _strike_light(cluster: Vector2i, role: int, animated: bool) -> float:
+	if role == MOTE_ROLE:
+		return strike_age(cluster, _time) if animated else MOTE_NEVER
+	if animated:
+		return flash_level(cluster, _time)
+	return 0.0 if role == EXTRA_ROLES[GasLook.Extra.ARC] else FLASH_SAFE_LEVEL
 
 
 func _set_puff_lean(value: float) -> void:

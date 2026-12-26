@@ -72,6 +72,16 @@ static func merged(boxes_in: Array[AABB]) -> Array[AABB]:
 	return out
 
 
+# The same gas in no more than `most` boxes, for a pass with room for only so many.
+static func at_most(boxes_in: Array[AABB], most: int) -> Array[AABB]:
+	var out := boxes_in
+	while out.size() > most:
+		var last: AABB = out.pop_back()
+		out[-1] = out[-1].merge(last)
+		out = merged(out)
+	return out
+
+
 static func _box_of(patch: Array, ground_span: Callable, column_top: Callable) -> AABB:
 	var lo := Vector3(INF, INF, INF)
 	var hi := Vector3(-INF, -INF, -INF)
