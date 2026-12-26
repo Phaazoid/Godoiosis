@@ -38,6 +38,7 @@ var _last_markers: Dictionary[BoardOverlays.Layer, Array] = {}
 var _last_ghosts: Array[Dictionary] = []
 var _last_fire: Array[Vector2i] = []
 var _last_cover: Array[Vector2i] = []
+var _queued_ice: Array[Vector2i] = []   # the cells the 2D ghosts a freeze on, read off its previews
 var _pick_texture: Texture2D   # the (1,0) "pick this unit" tile art, cut lazily
 
 # Every value-diff below is blind to the board's HEIGHTS (#308): a fill's tilt and a flame's
@@ -221,6 +222,10 @@ func _poll_geometry() -> void:
 func _standing_states() -> void:
 	if board_mirror == null:
 		return
+	var frozen: Array[Vector2i] = game.terrain_states.cells_with(Terrain.TileState.FROZEN)
+	frozen.sort()
+	board_mirror.show_ice(_heights(), frozen, _queued_ice,
+			overlays.marker_lift(BoardOverlays.Layer.TERRAIN_PREVIEW))
 	var burning: Array[Vector2i] = game.terrain_states.burning_cells()
 	burning.sort()
 	var covered: Array[Vector2i] = game.terrain_states.cells_with(Terrain.TileState.COVER)
@@ -824,13 +829,13 @@ func _guard_links(om: OverlayManager) -> void:
 	_markers(BoardOverlays.Layer.GUARD_LINK, entries)
 
 
-# Terrain live icons (FROZEN) + plan-time preview ghosts. A state whose art draws OBJECTS is
-# skipped on the LIVE channel, because BoardMirror stands its 3D form on the cell: the flame +
-# light IS fire (one texture, and since #890 one fire state), and the mud bumps ARE cover
-# (#326). Both are kept on the PREVIEW channel, where no 3D preview exists and the ghosted icon
-# is the only warning a queued Burrow or ignite gets. FROZEN is genuinely flat and stays here.
+# Terrain live icons (scorch, the time marks) + plan-time preview ghosts. A state BoardMirror draws a
+# 3D form of is skipped on the LIVE channel: the flame + light IS fire (one texture, and since #890
+# one fire state), the mud bumps ARE cover (#326), and the ice IS frozen (#1630). Fire and cover are
+# kept on the PREVIEW channel, where no 3D preview exists and the ghosted icon is the only warning a
+# queued Burrow or ignite gets; a queued freeze has one, so its cells go to the ice instead.
 const STANDING_STATES: Array[Terrain.TileState] = [
-	Terrain.TileState.BURNING, Terrain.TileState.COVER,
+	Terrain.TileState.BURNING, Terrain.TileState.COVER, Terrain.TileState.FROZEN,
 ]
 
 
@@ -845,8 +850,13 @@ func _terrain(om: OverlayManager) -> void:
 		live.append(_marker(_anchor_px(sprite.global_position), sprite.texture, sprite.modulate))
 	_markers(BoardOverlays.Layer.TERRAIN, live)
 	var preview: Array[Dictionary] = []
+	var ice: Texture2D = OverlayManager.TERRAIN_STATE_ICONS[Terrain.TileState.FROZEN]
+	_queued_ice.clear()
 	for sprite in om.terrain_preview_sprites:
 		if not is_instance_valid(sprite):
+			continue
+		if sprite.texture == ice:
+			_queued_ice.append(_cell_of_px(sprite.global_position))
 			continue
 		preview.append(_marker(_anchor_px(sprite.global_position), sprite.texture, sprite.modulate))
 	_markers(BoardOverlays.Layer.TERRAIN_PREVIEW, preview)

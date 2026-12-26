@@ -89,6 +89,23 @@ Moved verbatim out of [`CLAUDE.md`](../../CLAUDE.md) on 2026-10-20, when that fi
 
 Canon: `presentation-effects.md` → *A body the ice holds is drawn frozen INTO it*.
 
+## The ice on frozen tiles
+
+**A FROZEN cell is drawn as ice of its own, and the water under it stops ([#1630](https://github.com/Phaazoid/Godoiosis/issues/1630) + [#584](https://github.com/Phaazoid/Godoiosis/issues/584), 2026-12-25).**
+
+- **Who says what.** `OverlayMirror._standing_states` hands `BoardMirror.show_ice` the frozen cells every frame, beside the fire's and the cover's, and the cells the 2D is ghosting a freeze on (`_terrain` reads them off the preview sprites instead of mirroring those as markers). FROZEN is in `STANDING_STATES`, so the icon no longer reaches `Layer.TERRAIN`.
+- **One picture of where the ice is.** `BoardMirror._push_ice_mask` paints `water_ice_mask`: red frozen, green queued, one texel a cell, over **the board mask's own rect** (a second rect would be a second answer, the shock mask's rule). The water shader reads the red and gives that cell no clock, no caustics and no bands. The ice shader reads both, and asks `water_board_mask` whether a cell is water.
+- **It is not in the board mask itself**, which is terrain data and is rebuilt by walking the whole board. A freeze would have paid for that walk, and would have made it terrain AND state.
+- **`IceSurface`** (a child of `BoardMirror`) holds two sheets, standing and queued, each one mesh of one quad a cell. A bent cell's quad folds on `BoardOverlays.fold_index`, the split `Terrain.height_at_uv` uses, so four corners are exact. The UV is the board position, never the height, so a lifted tile keeps the pattern it had.
+- **What rebuilds it** is a key `show_ice` compares: the two cell lists, the hidden columns, and the version of each store it is laid on (heights, staging, basin, and a count of board masks pushed). Everything else is `follow`.
+- **A torn-out tile** gets a node of its own, and `follow` re-reads `BoardSpace.staged_offset` for it each frame, so a flight rebuilds nothing.
+- **A column the battle zoom hid** (#1132) draws no ice and stays in the mask, so the ice beside it grows no rim.
+- **Sorting:** the standing ice is `BoardOverlays.ICE_RENDER_PRIORITY`, below everything else see-through on the board, and lies under the lowest markup. The queued sheet takes `Layer.TERRAIN_PREVIEW`'s own order and lift.
+- **Cost, measured 2026-12-25** as GPU time for the whole frame, 1600×900, TheDrownedOrchard in snow with its 52 river cells frozen: close up with ice over most of the screen, 3.1 to 3.4 ms against 1.7 to 2.0 with the old icon; at the opening view, 1.6 against 1.3. A freeze or thaw rebuilds in about 0.6 ms.
+- **No headless case can see the water stop**: the fragment stage never runs. The tests hold the mask, the mesh and the order; the picture is a play-check.
+
+Canon: `presentation-effects.md` → *A frozen tile is ICE, and the water under it stops*.
+
 ## VeinMirror
 
 **Materia veins are drawn by `VeinMirror` (`presentation/`, [#696](https://github.com/Phaazoid/Godoiosis/issues/696), 2026-11-07)**, the dev's round-5 *Field* mock ported. Low crystals are strung along each vein toward its same-kind neighbours, each element in its own habit and colour: fire spikes, water columns, earth blocks, air needles, aether bipyramids and lightning's crowned diamonds. Alkahest mixes the five element habits, a lone cell grows three short spokes, and the middle of every tile is kept clear (`VeinLook.vein_clear`) so a unit standing there is never buried.
