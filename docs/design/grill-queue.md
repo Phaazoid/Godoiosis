@@ -2,7 +2,7 @@
 
 **Status: LIVING LIST (created 2026-07-05 at the dev's request).** The curated queue of design decisions awaiting a grill session — *not* an exhaustive dump of every open fork (each design doc keeps its own). Claude maintains this; when a session completes, its entry moves to **Done** with the date and where the canon landed. Detailed context for the A-items: [coherence-audit-2026-07-05.md](coherence-audit-2026-07-05.md).
 
-**Canon checked through #1336 (2026-10-20); #696 (veins built) folded in 2026-11-07; #699 (built) folded in 2026-11-08.**
+**Canon checked through #1336 (2026-10-20); #696 (veins built) folded in 2026-11-07; #699 (built) folded in 2026-11-08; *Waiting on a pick* added 2026-12-26.**
 
 ## Next up — meaty sessions
 
@@ -17,9 +17,86 @@
 
 *(Also outstanding: a ten-second call on the bonus-stop for story canon conflicts — book parked item 10 as its own session, or drop it. The ratification gate cleared 2026-07-14; the [v2 build spine](../session-prompts/README.md) landed 2026-07-14→20, and only [#62](https://github.com/Phaazoid/Godoiosis/issues/62), training goals, is still open.)*
 
-## Quick hits — single-decision scale
+## Waiting on a pick — asked and never answered
 
-*(Empty — the last quick hit, numbered 17 like the Next-up entry but a different one, was the action queue's shape, resolved 2026-09-03; see **Done**.)*
+**The rule (2026-12-26): nothing waits only in a chat.** A session that ends with a question, a mock or a plan unanswered adds a line here, with the link and the date it was asked. Closing an issue or merging a PR moves its open question here first. **Delete the line when it is answered**; the answer goes on the issue and in its owner doc.
+
+This began as a sweep on 2026-12-26, after several picks turned out to be left over from a November session. **Every "Suggested" is Claude's, not a ruling.** An answer given only out loud would not have been found, and the code moves on, so check an entry before acting on it. What already has a home on this page (hidden information, the story conflicts) is not repeated.
+
+### Quick — about a minute each
+
+- **Dust motes, [#551](https://github.com/Phaazoid/Godoiosis/issues/551)** (asked 2026-11-03). Build the drifting dust as mocked? [Mock](https://claude.ai/artifact/VgjthNjoqeyzXakw79sz1N), four picks. Suggested: yes to all four.
+- **Stage-edge barrier, [#877](https://github.com/Phaazoid/Godoiosis/issues/877)** (2026-11-03). What does an invisible wall at a stage's edge look like? [Mock](https://claude.ai/artifact/XxTcU31x2dC4juTvi6hSDZ), eight picks and a plan. Suggested: take all eight.
+- **After a move, [#421](https://github.com/Phaazoid/Godoiosis/issues/421)** (2026-08-20). Should the action menu open by itself? Suggested: yes, with a setting to turn it off.
+- **Pause menu order, [#724](https://github.com/Phaazoid/Godoiosis/issues/724).** Suggested: both exits together at the bottom.
+- **Queue progress, [#462](https://github.com/Phaazoid/Godoiosis/issues/462)** (indicator ruled 2026-08-21, its look never picked). Suggested: mark the playing row and dim the finished ones. The queue groups by section and plays in another order, so the mark may jump.
+- **Overwatch and downed bodies, [#1654](https://github.com/Phaazoid/Godoiosis/issues/1654)** (closed; asked 2026-11-11). Should the shot pass over a downed body? Today the body takes it, which follows [#1040](https://github.com/Phaazoid/Godoiosis/issues/1040). Suggested: pass over.
+- **Path arrows, [#227](https://github.com/Phaazoid/Godoiosis/issues/227)** (**answered** 2026-08-14, never built). Flat or standing: he asked for a button to swap them. Suggested: build the switch.
+- **Health cubes, [PR #1650](https://github.com/Phaazoid/Godoiosis/pull/1650).** They turn to face the camera, against an earlier ruling that they hold still. Suggested: keep it and correct the written rule.
+- **High ground for air casters, [#783](https://github.com/Phaazoid/Godoiosis/issues/783).** Suggested: a neighbour at least one full level lower.
+- **Flowing water, [#653](https://github.com/Phaazoid/Godoiosis/issues/653).** Do the bed and the foam move with it? Suggested: foam yes, bed no.
+- **Mission music, [#918](https://github.com/Phaazoid/Godoiosis/issues/918).** One track or two, and one for planning? Suggested: two, plus planning.
+- **Move sound, [#935](https://github.com/Phaazoid/Godoiosis/issues/935).** Per step or per move? Suggested: per move. Needs a clip.
+- **Falls hidden by walls, [#972](https://github.com/Phaazoid/Godoiosis/issues/972)** (closed by its PR's merge, though the PR said it was not finished). Suggested: reopen.
+- **The "Rune" slice, [#1044](https://github.com/Phaazoid/Godoiosis/issues/1044).** A new player did not read it as attacking. Suggested: "Attack", which would reverse [#467](https://github.com/Phaazoid/Godoiosis/issues/467).
+- **Vial charges, [#789](https://github.com/Phaazoid/Godoiosis/issues/789).** Who picks which cast spends one? Suggested: leave it automatic.
+- **A healed body in deep water, [PR #1672](https://github.com/Phaazoid/Godoiosis/pull/1672).** Its clock stays stopped. Suggested: fix it.
+- **"Hold for N rounds", [PR #1551](https://github.com/Phaazoid/Godoiosis/pull/1551).** A win condition offered and never filed. Suggested: file it.
+- **Reinforcements, [#1345](https://github.com/Phaazoid/Godoiosis/issues/1345).** Wanted at all? Suggested: yes, by round, with a one-round warning.
+- **Flat 2D view, [#734](https://github.com/Phaazoid/Godoiosis/issues/734) and [#266](https://github.com/Phaazoid/Godoiosis/issues/266).** Does it get deployment and height? Suggested: no, and write down "3D only".
+- **Paperwork.** A note on Law 1 naming the weather draw he allowed ([PR #1513](https://github.com/Phaazoid/Godoiosis/pull/1513)); letting the Play API stop a batch on a hostile preview ([#1662](https://github.com/Phaazoid/Godoiosis/issues/1662), closed); an issue for the panel half of [#229](https://github.com/Phaazoid/Godoiosis/issues/229) ([PR #1650](https://github.com/Phaazoid/Godoiosis/pull/1650)). Suggested: yes to all three. Skip [#1661](https://github.com/Phaazoid/Godoiosis/issues/1661) (closed), the loader serving an old board after a file changes on disk.
+- **Level_1 leftovers, [#1130](https://github.com/Phaazoid/Godoiosis/issues/1130).** Are its deploy and exit zones meant to be the same cells? Suggested: separate them, and clear the squads saved as already acted.
+- **Temperaments, [#504](https://github.com/Phaazoid/Godoiosis/issues/504).** Should Claude draft one for each character? Suggested: yes, for codev to edit.
+- **Display options, [#686](https://github.com/Phaazoid/Godoiosis/issues/686), [#675](https://github.com/Phaazoid/Godoiosis/issues/675), [#676](https://github.com/Phaazoid/Godoiosis/issues/676).** Suggested: UI size now, colour-blind mode and custom colours later.
+- **Board stamp and shift, [#392](https://github.com/Phaazoid/Godoiosis/issues/392).** Does moving part of a board carry its units and zones? Suggested: yes.
+- **Backstrike, [#505](https://github.com/Phaazoid/Godoiosis/issues/505).** What sets a defender's facing? Suggested: the last move or attack direction, four facings.
+- **Keep or drop:** [#915](https://github.com/Phaazoid/Godoiosis/issues/915), [#514](https://github.com/Phaazoid/Godoiosis/issues/514), [#790](https://github.com/Phaazoid/Godoiosis/issues/790), [#828](https://github.com/Phaazoid/Godoiosis/issues/828), [#752](https://github.com/Phaazoid/Godoiosis/issues/752), [#999](https://github.com/Phaazoid/Godoiosis/issues/999), [#1160](https://github.com/Phaazoid/Godoiosis/issues/1160), [#113](https://github.com/Phaazoid/Godoiosis/issues/113), [#691](https://github.com/Phaazoid/Godoiosis/issues/691). Suggested: drop [#514](https://github.com/Phaazoid/Godoiosis/issues/514); not now for [#999](https://github.com/Phaazoid/Godoiosis/issues/999), [#752](https://github.com/Phaazoid/Godoiosis/issues/752) and [#790](https://github.com/Phaazoid/Godoiosis/issues/790); keep the rest unscheduled.
+
+### Needs a mock or a sound clip first
+
+- **Bigger action queue, [#1039](https://github.com/Phaazoid/Godoiosis/issues/1039)** (raised by playtesters twice). Suggested: taller first.
+- **Full unit profile from the planning screen, [#949](https://github.com/Phaazoid/Godoiosis/issues/949).** Four layouts.
+- **A real drowning look, [PR #1672](https://github.com/Phaazoid/Godoiosis/pull/1672).** Uses the downed sprite today. No issue.
+- **A word over a unit that loses a limb or a rune, [#1659](https://github.com/Phaazoid/Godoiosis/issues/1659)** (closed). Suggested: yes. No issue.
+- **Health cubes: heals and hits, [#474](https://github.com/Phaazoid/Godoiosis/issues/474) and [#469](https://github.com/Phaazoid/Godoiosis/issues/469).** Suggested: heals fly in from the healer, his favourite.
+- **An empowered cast drawing on its source, [#785](https://github.com/Phaazoid/Godoiosis/issues/785).** Suggested: mock fire first.
+- **Sounds for menus, kills and Crisis, [#934](https://github.com/Phaazoid/Godoiosis/issues/934) and [#936](https://github.com/Phaazoid/Godoiosis/issues/936).** Needs licensed clips.
+- **Readability, [#1706](https://github.com/Phaazoid/Godoiosis/issues/1706) and [#1719](https://github.com/Phaazoid/Godoiosis/issues/1719).** The faint air vein; a readout for very high HP.
+- **Scenery, one sheet:** [#579](https://github.com/Phaazoid/Godoiosis/issues/579), [#581](https://github.com/Phaazoid/Godoiosis/issues/581), [#932](https://github.com/Phaazoid/Godoiosis/issues/932), [#454](https://github.com/Phaazoid/Godoiosis/issues/454), [#1274](https://github.com/Phaazoid/Godoiosis/issues/1274), [#1296](https://github.com/Phaazoid/Godoiosis/issues/1296), [#1307](https://github.com/Phaazoid/Godoiosis/issues/1307), [#1299](https://github.com/Phaazoid/Godoiosis/issues/1299), [#455](https://github.com/Phaazoid/Godoiosis/issues/455). Suggested: start with [#932](https://github.com/Phaazoid/Godoiosis/issues/932) and [#1296](https://github.com/Phaazoid/Godoiosis/issues/1296).
+- **Battle log, [#119](https://github.com/Phaazoid/Godoiosis/issues/119).**
+- **Limbs on the sprite, [#733](https://github.com/Phaazoid/Godoiosis/issues/733).** The display half only.
+
+### Needs a real talk
+
+- **What Crisis looks like, [#1094](https://github.com/Phaazoid/Godoiosis/issues/1094)** (2026-12-25). Twelve sketches are with him and codev.
+- **The November review's open calls,** below. Suggested: one sitting, a theme at a time.
+- **Battle-zoom animation, [#603](https://github.com/Phaazoid/Godoiosis/issues/603) and [#635](https://github.com/Phaazoid/Godoiosis/issues/635).** Five forks.
+- **Thunderstorm strikes, [#1271](https://github.com/Phaazoid/Godoiosis/issues/1271).** Six questions.
+- **Which limb is lost, [#77](https://github.com/Phaazoid/Godoiosis/issues/77).**
+- **Exotic transmutations, [#698](https://github.com/Phaazoid/Godoiosis/issues/698).**
+- **Big units and dangerous ground, [#502](https://github.com/Phaazoid/Godoiosis/issues/502), [#503](https://github.com/Phaazoid/Godoiosis/issues/503), [#507](https://github.com/Phaazoid/Godoiosis/issues/507), [#509](https://github.com/Phaazoid/Godoiosis/issues/509).**
+- **Crafting transmutations.** He called it the next big feature to plan together (2026-11-28). No issue.
+- **Two-handed weapons, [#67](https://github.com/Phaazoid/Godoiosis/issues/67).** The flag does nothing and no weapon uses it.
+- **Codev: alchemy leftovers.** Does rain thin smoke; heat dissolving into liquids; ichor's formula; light and shadow ([#219](https://github.com/Phaazoid/Godoiosis/issues/219)); does spreading gas conserve matter; four formulas marked TBD.
+- **Codev: older rule forks.** Guard for everyone or by kit; chained Guards; a halted crosser's orders; casting two carvings at once; the health-cube hold when the hit downs the unit.
+
+**The November review's calls,** as found then. Most have not been re-checked:
+
+- **Missions and balance:** boards that ship with mid-battle state (Level_1 still does) · Hold the Pass lost 16 of 16 AI runs · The Dry Field lost 20 of 20 · Level_1 never won, idle sentries · The Ford lost 10 of 18 on the round limit · The Causeway only won by capturing first · `2.tres` has no AI side and starts on the enemy's turn · the Play API offers move cells the queue refuses.
+- **Rules:** a second capture of a claimed point in one pass · a standing watch dropped on save after a weapon swap · max HP ignores HP modifiers · swing cells behind the shooter · Carbine and Springspear ignore `builds_readiness`.
+- **AI:** credits a squadmate's setup when looking ahead · ignores burns its own ground effects leave on its squad · an unarmed Easy leader charges with fists · regroup picks and walks disagree · blow choice ignores its own cells.
+- **Tutorial:** "squad formed" fires for one unit · a late step can stall · "unit selected" counts enemies.
+- **Screen:** the planning ring offers squad verbs on enemies · ring text overlaps or clips · inventory popup position · Save overwrites an unreadable slot without asking · ring rows merged by name · the wheel over the queue also zooms · long names overflow the unit card · blend text sums to 99 · the blocked hatch misses empty cells.
+- **Camera and gas:** stage height re-solved each close-up · zero lift overlaps gas boxes.
+- **Names and editors:** a weapon name clash · two items share the file name `Wind Rune.tres` · Attack "Save As" overwrites shared files · per-tile sliders cannot save 0 · Tile Brush buttons work with dev mode off, and dev pause survives a card.
+- **Reports:** an oversize report says "could not reach" · windowed test runs upload real data.
+- **Code:** the "one HP door" claim · stat-effect ticks skip it · one-entry weather odds · a watch's refusal reason · alchemy helpers only tests call · two Glossary errors.
+
+### Looks safe to close
+
+Checked against the code in the sweep. Nothing has been closed.
+
+- [#1015](https://github.com/Phaazoid/Godoiosis/issues/1015) (answered by [#1377](https://github.com/Phaazoid/Godoiosis/issues/1377), built in [PR #1405](https://github.com/Phaazoid/Godoiosis/pull/1405)) · [#515](https://github.com/Phaazoid/Godoiosis/issues/515) (counter-heals repealed by [#1135](https://github.com/Phaazoid/Godoiosis/issues/1135)) · [#622](https://github.com/Phaazoid/Godoiosis/issues/622) (shipped) · [#513](https://github.com/Phaazoid/Godoiosis/issues/513) (Deep Alchemy Phase 2 removed what it changes) · [#1002](https://github.com/Phaazoid/Godoiosis/issues/1002) (shipped, owes a play-check; [#1010](https://github.com/Phaazoid/Godoiosis/issues/1010) holds the rest) · [#508](https://github.com/Phaazoid/Godoiosis/issues/508) (merged; map vents and chainsword steam would need their own issue) · [#976](https://github.com/Phaazoid/Godoiosis/issues/976) (no import crash in CI as of November) · [#311](https://github.com/Phaazoid/Godoiosis/issues/311) (its research is done).
 
 ## Parked — real sessions with prerequisites
 
