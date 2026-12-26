@@ -1,0 +1,194 @@
+diff --git a/Classes/presentation/StatusArt.gd b/Classes/presentation/StatusArt.gd
+index 5b73684e..1d252161 100644
+--- a/Classes/presentation/StatusArt.gd
++++ b/Classes/presentation/StatusArt.gd
+@@ -19,6 +19,8 @@ class_name StatusArt
+ # Icicle LENGTH is deliberately not baked in: the map carries every free row under a chosen overhang
+ # and the shader clips against the knobs, so no knob can leave a stale map in this cache.
+ 
++const FIELD_SCALE := 32.0        # Crisis (#1094 MOCK)
++const FIELD_REACH := 16
+ const OPAQUE := 0.5              # BoardMirror.opaque_bounds' threshold: one rule for "is this ink"
+ const ICICLE_SCALE := 8.0        # G = k / ICICLE_SCALE, so k survives 8-bit storage exactly
+ const MAX_ICICLE_TEXELS := 6
+@@ -31,6 +33,9 @@ const RIME_SIDE_REACH := 0.7     # side-edge rime stops this far down the body
+ class Map extends RefCounted:
+ 	var image: Image
+ 	var texture: ImageTexture
++	# Crisis (#1094 MOCK): the room round the body, one texel each. R distance out / FIELD_SCALE,
++	# G rows of open air under this texel down to the body / FIELD_SCALE, B distance in / FIELD_SCALE.
++	var field: ImageTexture
+ 	# The overhang texel of every icicle column, left to right.
+ 	var overhangs: Array[Vector2i] = []
+ 	# Every opaque texel with open air beside or below it: the body's outline, less its top.
+@@ -119,11 +124,40 @@ static func build(image: Image) -> Map:
+ 		while k <= MAX_ICICLE_TEXELS and _hangs_free(image, hang.x, hang.y + k, bottom):
+ 			out.set_pixel(hang.x, hang.y + k, Color(0.0, float(k) / ICICLE_SCALE, 0.0, 0.0))
+ 			k += 1
++	map.field = _field(image, ink)
+ 	map.image = out
+ 	map.texture = ImageTexture.create_from_image(out)
+ 	return map
+ 
+ 
++# Crisis (#1094 MOCK): distances round the silhouette, measured once per image.
++static func _field(image: Image, ink: Rect2i) -> ImageTexture:
++	var size := image.get_size()
++	var out := Image.create(size.x, size.y, false, Image.FORMAT_RGBA8)
++	out.fill(Color(1, 1, 1, 1))
++	var rim: Array[Vector2i] = []     # ink with open air beside it
++	for y in range(ink.position.y, ink.end.y):
++		for x in range(ink.position.x, ink.end.x):
++			if _opaque(image, x, y) and not (_opaque(image, x - 1, y) and _opaque(image, x + 1, y)
++					and _opaque(image, x, y - 1) and _opaque(image, x, y + 1)):
++				rim.append(Vector2i(x, y))
++	var area := ink.grow(FIELD_REACH).intersection(Rect2i(Vector2i.ZERO, size))
++	for x in range(area.position.x, area.end.x):
++		var rows := 999
++		for y in range(area.end.y - 1, area.position.y - 1, -1):
++			var near := 1 << 20
++			for r: Vector2i in rim:
++				var dx := r.x - x
++				var dy := r.y - y
++				near = mini(near, dx * dx + dy * dy)
++			var inside := _opaque(image, x, y)
++			var d := sqrt(float(near))
++			rows = 0 if inside or d <= 2.3 else rows + 1
++			out.set_pixel(x, y, Color(0.0 if inside else minf(d / FIELD_SCALE, 1.0),
++					minf(float(rows) / FIELD_SCALE, 1.0), minf(d / FIELD_SCALE, 1.0) if inside else 0.0, 1.0))
++	return ImageTexture.create_from_image(out)
++
++
+ # Which overhangs wear an icicle: per column, the one with the most room under it; then columns in
+ # the order of a fixed hash, never two side by side, at most MAX_ICICLES. Deterministic per image,
+ # so the same art always hangs the same icicles.
+diff --git a/Classes/presentation/StatusLook.gd b/Classes/presentation/StatusLook.gd
+index 6434236a..2a041094 100644
+--- a/Classes/presentation/StatusLook.gd
++++ b/Classes/presentation/StatusLook.gd
+@@ -83,6 +83,17 @@ static var blood_spatter_size := 0.62     # the ground mark across, as a share o
+ static var blood_spatter_darkness := 0.95 # how much of the ground's own colour it replaces
+ static var blood_spatter_shade := 0.68    # how bright its blood is beside the blood on the body
+ 
++# Crisis (#1094 MOCK), worn as the sprite's material_overlay (unit_crisis.gdshader). THE SWITCH:
++# 0 = nothing, 1 = rising light, 2 = echoing outline, 3 = dark shroud, 4 = echoes through a violet veil
++# (my variant).
++static var crisis_look := 4
++static var crisis_hue := Color(0.54, 0.12, 0.98)
++static var crisis_light := Color(0.86, 0.62, 1.0)
++static var crisis_deep := Color(0.23, 0.04, 0.46)
++static var crisis_dark := Color(0.09, 0.02, 0.17)
++static var crisis_speed := 1.0
++static var crisis_strength := 1.0
++
+ # A downed body the ice holds (#1506): FrozenInIce's ring of glass crystals and the faint copy of the
+ # body drawn over it. Read every frame by FrozenInIce.advance, so no sweep. The face hue is Ice's.
+ static var in_ice_grow_time := 0.6        # seconds the crystals take to grow in, and to shrink back out
+@@ -124,3 +135,14 @@ static func push(material: ShaderMaterial, wet: float, chill: float, icicles: fl
+ 	material.set_shader_parameter("blood_streak_start", blood_streak_start)
+ 	material.set_shader_parameter("blood_streak_min", blood_streak_min)
+ 	material.set_shader_parameter("blood_streak_max", blood_streak_max)
++
++
++static func push_crisis(material: ShaderMaterial, level: float, clock: float, seed: float) -> void:
++	material.set_shader_parameter("crisis", level * crisis_strength)
++	material.set_shader_parameter("crisis_look", crisis_look)
++	material.set_shader_parameter("status_time", clock * crisis_speed)
++	material.set_shader_parameter("status_seed", seed)
++	material.set_shader_parameter("crisis_hue", crisis_hue)
++	material.set_shader_parameter("crisis_light", crisis_light)
++	material.set_shader_parameter("crisis_deep", crisis_deep)
++	material.set_shader_parameter("crisis_dark", crisis_dark)
+diff --git a/Classes/presentation/UnitMirror.gd b/Classes/presentation/UnitMirror.gd
+index e77e09bf..d18335bf 100644
+--- a/Classes/presentation/UnitMirror.gd
++++ b/Classes/presentation/UnitMirror.gd
+@@ -522,6 +522,8 @@ func _sync_status(unit: Unit, id: int, sprite: UnitSprite3D, delta: float) -> vo
+ 	condition.x = move_toward(condition.x, wounded, _fade_step(StatusLook.status_fade_time, delta))
+ 	condition.y = move_toward(condition.y, wounded if not _is_water(cell) else 0.0,
+ 			_fade_step(StatusLook.status_fade_time, delta))
++	condition.z = move_toward(condition.z, 1.0 if unit.in_crisis and not unit.awaits_rescue() else 0.0,
++			_fade_step(StatusLook.status_fade_time, delta))   # #1094 MOCK
+ 	if condition == Vector4.ZERO:
+ 		_condition.erase(id)
+ 	else:
+@@ -534,7 +536,7 @@ func _sync_status(unit: Unit, id: int, sprite: UnitSprite3D, delta: float) -> vo
+ 		var standing := _standing_sprite(unit, id, sprite)
+ 		if standing != null:
+ 			_status_world.wear(id, standing, cell, level, status_seed(id), breath, condition)
+-	sprite.show_status(level.x, level.y, level.z, _status_clock, status_seed(id), condition.x)
++	sprite.show_status(level.x, level.y, level.z, _status_clock, status_seed(id), condition.x, condition.z)
+ 	sprite.show_cap(_cap_level, _cap_color)
+ 
+ 
+@@ -580,7 +582,7 @@ func _sync_ghost_status() -> void:
+ 		var id: int = _ghost_units[i] if i < _ghost_units.size() else 0
+ 		var level: Vector4 = _status.get(id, Vector4.ZERO) if ghost.visible else Vector4.ZERO
+ 		var condition: Vector4 = _condition.get(id, Vector4.ZERO) if ghost.visible else Vector4.ZERO
+-		ghost.show_status(level.x, level.y, level.z, _status_clock, status_seed(id), condition.x)
++		ghost.show_status(level.x, level.y, level.z, _status_clock, status_seed(id), condition.x, condition.z)
+ 		# A ghost stands in for its unit, so it wears the snow; a move-hover stand-in (id 0) stays plain.
+ 		ghost.show_cap(_cap_level if ghost.visible and id != 0 else 0.0, _cap_color)
+ 
+diff --git a/Classes/presentation/UnitSprite3D.gd b/Classes/presentation/UnitSprite3D.gd
+index fa865aa5..7de89a7a 100644
+--- a/Classes/presentation/UnitSprite3D.gd
++++ b/Classes/presentation/UnitSprite3D.gd
+@@ -112,6 +112,9 @@ var _wet := 0.0
+ var _chill := 0.0
+ var _icicles := 0.0
+ var _wounded := 0.0   # #965
++var _crisis := 0.0    # #1094 MOCK
++var _crisis_material: ShaderMaterial
++var _crisis_bound: Texture2D
+ var _clock := 0.0
+ var _seed := 0.0
+ # The part of the tint ABOVE 1.0, per channel (#1251). The engine sprite carries its tint as a
+@@ -266,7 +269,8 @@ func set_walking_visual(walking: bool) -> void:
+ # _apply_state_texture stays the one writer, and a texture swap (walk art, downed art, a frame
+ # animation's borrow) is rebound on the next push with nothing to announce it.
+ func show_status(wet: float, chill: float, icicles: float, clock: float, seed: float,
+-		wounded := 0.0) -> void:
++		wounded := 0.0, crisis := 0.0) -> void:
++	_crisis = crisis
+ 	_wet = wet
+ 	_chill = chill
+ 	_icicles = icicles
+@@ -274,6 +278,7 @@ func show_status(wet: float, chill: float, icicles: float, clock: float, seed: f
+ 	_clock = clock
+ 	_seed = seed
+ 	_sync_material()
++	_sync_crisis()
+ 
+ 
+ # THE one door to the snow settled on this sprite (#1269): a weather look rather than a state, pushed
+@@ -340,6 +345,29 @@ func _sync_material() -> void:
+ 	_status_material.set_shader_parameter("snow_cap_hue", _cap_color)
+ 
+ 
++# Crisis (#1094 MOCK): drawn OVER whatever material the sprite wears, so it needs no status material,
++# casts no shadow, and the weather's fog cannot thin it.
++func _sync_crisis() -> void:
++	if _crisis <= 0.0 or StatusLook.crisis_look == 0 or texture == null:
++		if material_overlay != null:
++			material_overlay = null
++		return
++	if _crisis_material == null:
++		_crisis_material = ShaderMaterial.new()
++		_crisis_material.shader = preload("res://Classes/presentation/unit_crisis.gdshader")
++		_crisis_material.render_priority = render_priority
++	if texture != _crisis_bound:
++		var map := StatusArt.map_for(texture)
++		if map == null:
++			return
++		_crisis_bound = texture
++		_crisis_material.set_shader_parameter("texture_albedo", texture)
++		_crisis_material.set_shader_parameter("crisis_field", map.field)
++	if material_overlay != _crisis_material:
++		material_overlay = _crisis_material
++	StatusLook.push_crisis(_crisis_material, _crisis, _clock, _seed)
++
++
+ # The material a state or a bright tint is being drawn with, or null while this sprite wears neither.
+ func status_material() -> ShaderMaterial:
+ 	return material_override as ShaderMaterial
