@@ -85,3 +85,18 @@ func test_the_box_spans_the_ground_it_stands_on() -> void:
 func test_no_cells_no_boxes() -> void:
 	var cells: Array[Vector2i] = []
 	assert_int(_boxes(cells).size()).is_equal(0)
+
+
+# The shimmer has room for only so many boxes (#1460): fewer, still disjoint, and none of the gas left out.
+func test_at_most_folds_boxes_without_losing_a_cell() -> void:
+	var cells: Array[Vector2i] = []
+	for i in 12:
+		cells.append(Vector2i(i * 5, (i % 3) * 5))
+	var boxes := _boxes(cells)
+	assert_int(boxes.size()).override_failure_message("the patches already merged; vacuous").is_equal(cells.size())
+	var few := GasRegions.at_most(boxes.duplicate(), 4)
+	assert_int(few.size()).is_less_equal(4)
+	_assert_disjoint(few)
+	for box in boxes:
+		assert_bool(few.any(func(kept: AABB) -> bool: return kept.encloses(box))).override_failure_message(
+			"the box at %s fell out" % box).is_true()

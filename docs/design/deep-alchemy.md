@@ -956,7 +956,7 @@ New substances: ice `QW`, frost cloud `QW + A2`, green plant `AE + 2FA + W2`, dr
 - **The AI** prices it through the resolve, and its seek key reads the origin's air (parity row `air`). It never walks into a gas for its air (#760).
 - **Not built:**
   - Heat dissolving into liquids or solids: `Extract` heat from a hot object, `Infuse` it to boil water. c3potheds@ floated it, and it is not ruled. His limiting-ingredient idea is in Fireball's block above.
-  - A refractive shimmer: the look is puffs and a volume like every gas. Filed as [#1460](https://github.com/Phaazoid/Godoiosis/issues/1460).
+  - ~~A refractive shimmer~~: built by [#1460](https://github.com/Phaazoid/Godoiosis/issues/1460), 2026-12-26 (presentation-effects.md → *Gas*).
 
 **Built 2026-10-23: the previews of a queued fire's spread and of the round's smoke split ([#1430](https://github.com/Phaazoid/Godoiosis/issues/1430)).** Two Law #2 gaps #1335 and #1332 had declared, closed by a plan Phaazoid@ approved in a Claude session (2026-10-23), with his rulings that the warning is the red tether and the red is the stranding move's own:
 - **Alt's outline spreads a fire a queued hit lights.** `TerrainStateManager.cells_fire_takes(planned)` reads the tiles as those planned tiles leave them (`PlannedTiles`, whose landings use `apply()`'s fold; [#1498](https://github.com/Phaazoid/Godoiosis/issues/1498) stage 1 replaced the `projected_states_at` fold over a deposit list), and `GasSpread` asks it with the board's planned tiles. The outline's board carries the previewed plan's, so every tile the queued fire takes next round outlines its ground's gases, and a fire a queued douse puts out outlines none. The round's board carries none, so the round is unchanged.

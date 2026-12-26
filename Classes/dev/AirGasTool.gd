@@ -6,6 +6,7 @@ class_name AirGasTool
 #   The air  -- AtmosphereRules: each ambient substance's Normal and its step.
 #   A gas    -- its GasRules: how long it lingers, the level its state starts at, its scald, its air.
 #   Its state -- when a gas gives a PAIRED state (smoke's Smoked), that state's StateRules stat change.
+#   Its look  -- when a gas is drawn as a film on its tiles, the GasLook.ROWS of its GasLook (#1460, #1538).
 # WeatherTool's shape: Save writes every touched file through DevWidgets.save_over, asking first; Reset
 # re-reads each from DISK. Every edit re-resolves the open plan, so the forecast shows the new rule.
 #
@@ -183,6 +184,26 @@ func _fill_gas(kind: Gas.Kind) -> void:
 			DevWidgets.wrap_tooltip("Percentage points of %s this gas adds to the air of the cell it "
 				% said.to_lower() + "lies on, for each level (negative lowers it). One step is %d points."
 				% Atmosphere.step_of(id)))
+	_fill_look(GasLook.for_kind(kind))
+
+
+func _fill_look(look: GasLook) -> void:
+	var group := ""
+	for row in GasLook.ROWS:
+		if not look.row_shows(row):
+			continue
+		if row["group"] != group:
+			group = row["group"]
+			DevWidgets.add_heading(_rows, group)
+		var prop: String = row["prop"]
+		DevWidgets.add_knob_row(_rows, row, look.get(prop),
+			func(value: Variant) -> void: _write_look(look, prop, value), DevWidgets.wrap_tooltip(row["tip"]))
+
+
+# A look is not a rule: GasMirror hears the change and redraws, and no plan is re-resolved.
+func _write_look(look: GasLook, prop: String, value: Variant) -> void:
+	look.set(prop, type_convert(value, typeof(look.get(prop))))
+	_mark_changed(look)
 
 
 # What the gas IS, which this page does not tune: its state, how it gives it, and what stops its scald.
@@ -226,11 +247,15 @@ func _write_sparse(resource: Resource, table: Dictionary, key: Variant, value: i
 
 
 func _changed(resource: Resource) -> void:
+	_mark_changed(resource)
+	_redraw()
+
+
+func _mark_changed(resource: Resource) -> void:
 	resource.emit_changed()
 	if not _touched.has(resource):
 		_touched[resource] = resource.resource_path
 	_refresh_dirty()
-	_redraw()
 
 
 # Every reader holds the edited object, but the open plan, the corner HUD's air and the Glossary's text

@@ -100,15 +100,17 @@ Dev tools: `Classes/dev/DevOverlay.gd` (+ per-tool scripts in `Classes/dev/`) �
 
 ## The Air & gas page
 
-**Project › Air & gas ([#1534](https://github.com/Phaazoid/Godoiosis/issues/1534), 2026-11-05) is where the air's and the gases' balance numbers are tuned, live.** They were first guesses with no dev surface: the dev's word on smoke's was *"let the number be editable in dev tools, needs tuning"*. `AirGasTool` edits three kinds of rules file, and each is the cached object every reader already holds, so a slider moves the rule with no wire of its own:
+**Project › Air & gas ([#1534](https://github.com/Phaazoid/Godoiosis/issues/1534), 2026-11-05) is where the air's and the gases' balance numbers are tuned, live.** They were first guesses with no dev surface: the dev's word on smoke's was *"let the number be editable in dev tools, needs tuning"*. `AirGasTool` edits three kinds of rules file (and, since #1460/#1538, two gases' looks, below), and each is the cached object every reader already holds, so a slider moves the rule with no wire of its own:
 
 - **The air**: `Resources/AtmosphereRules.tres`, each ambient substance's Normal and its step. These were the `Atmosphere.NORMAL`/`STEP` consts; `Atmosphere.normal_of`/`step_of` read the file now. A readout under each substance says where a reading turns +1 and −1.
 - **A gas**: its `Resources/GasRules/<KIND>.tres`, which only the inspector used to edit. The rows are how long it lingers (`hold_rounds`), the level its state starts at (`state_from`), its scald by level (`damage`) and its air by level (`air`). What the gas IS (`state`, `while_standing`, `damage_element`) is one read-only line. A gas with no file (Poison, Sulfur) is not listed, because a file would start it thinning.
 - **A paired state**: `Resources/StateRules/<STATE>.tres`, its stat change and its default clock. These were `Elemental.CHILL_STAT_MODS`/`SMOKE_STAT_MODS`/`STATE_DEFAULT_TURNS`. `Elemental.paired_stat_mods` keeps its signature and its match arms (the registry of WHICH states pair) and returns the file's map; `Elemental.default_turns` reads the clock. Smoked's COH change is drawn under smoke. **Smoked's clock has no row**: standing in smoke never reads it, and nothing adds Smoked. [#1421](https://github.com/Phaazoid/Godoiosis/issues/1421)'s carving lays a cloud rather than adding the state, so the clock is still unread (2026-11-07). **Chilled has no row either**: it moved to a file because one question needs one home (Law #4), not because it was in scope.
 
+- **A look** ([#1460](https://github.com/Phaazoid/Godoiosis/issues/1460), [#1538](https://github.com/Phaazoid/Godoiosis/issues/1538)): for a gas drawn as a film (ozone, heat haze), the `GasLook.ROWS` of its `Resources/GasLooks/<KIND>.tres`. `GasMirror` hears the change and redraws, so a look edit re-resolves nothing. A cloud gas's look is still the inspector's.
+
 **Why files, and not `GameKnobs` rows.** The air's baseline is game-wide, which the knob fork would send to `GameKnobs`. It went to a file instead because its siblings are files of the same `substance → points` shape (`WeatherRules.air`, `GasRules.air`), and tuning smoke means its linger, threshold and COH change together, under one picker entry. `KnobSource` also has no shape for one entry inside a dictionary declaration. The plan approved on the issue states the fork.
 
-**Every edit re-resolves** (`_redraw`), through four doors:
+**Every rules edit re-resolves** (`_redraw`), through four doors:
 1. `Glossary.refresh()`. Its cached text quotes Normal, step, smoke's threshold and the state changes.
 2. `AlchemyTool.redraw_plan`, for the open plan and the enemy ranges.
 3. `game.refresh_mission_status()`, for the corner HUD's off-Normal list.

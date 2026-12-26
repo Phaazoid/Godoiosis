@@ -669,6 +669,11 @@ func body_of(unit: Unit) -> ShotClearance.Body:
 	return body
 
 
+# Every health readout up now. The gas's shimmer passes over them, so a number is never bent (#1460).
+func shown_bars() -> Array[UnitHealthBar]:
+	return _bars.values().filter(func(bar: UnitHealthBar) -> bool: return bar.visible)
+
+
 func bar_for(unit: Unit) -> UnitHealthBar:
 	return _bars.get(unit.get_instance_id())
 

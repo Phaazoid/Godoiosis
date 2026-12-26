@@ -10,15 +10,15 @@ const SHADER := "res://Classes/presentation/gas_volume.glsl"
 # The Frame block's size as the SHADER spells it: every member of `uniform Frame { ... } frame;`,
 # a mat4 sixteen floats, a vec4 four, an array N of them. Read off the source so the two sides of
 # the contract are counted independently.
-func _shader_frame_floats() -> int:
-	var f := FileAccess.open(SHADER, FileAccess.READ)
-	assert_object(f).override_failure_message("could not read %s" % SHADER).is_not_null()
+func _shader_frame_floats(path := SHADER) -> int:
+	var f := FileAccess.open(path, FileAccess.READ)
+	assert_object(f).override_failure_message("could not read %s" % path).is_not_null()
 	var text := f.get_as_text()
 	f.close()
 	var start := text.find("uniform Frame {")
 	var end := text.find("} frame;")
 	assert_bool(start >= 0 and end > start).override_failure_message(
-		"no Frame block in %s -- this law would count nothing" % SHADER).is_true()
+		"no Frame block in %s -- this law would count nothing" % path).is_true()
 	var total := 0
 	var member := RegEx.create_from_string("^\\s*(mat4|vec4)\\s+\\w+(?:\\[(\\d+)\\])?\\s*;")
 	for line in text.substr(start, end - start).split("\n"):
@@ -108,3 +108,55 @@ func test_the_march_rect_is_grown_a_texel_past_the_pixels_it_feeds() -> void:
 
 func test_gas_off_screen_dispatches_nothing() -> void:
 	assert_array(GasVolumeEffect.dispatch_rects(Rect2(), Vector2i(1920, 1080), 2)).is_empty()
+
+
+# --- the shimmer's half of the same contract (#1460) ---
+
+func _shimmer_snapshot() -> GasShimmerEffect.Snapshot:
+	var s := GasShimmerEffect.Snapshot.new()
+	s.board_rect = Vector4(1, 2, 3, 4)
+	s.stage = Vector4(0, 40, 0, 1)
+	s.time = 9.0
+	s.strength = 0.25
+	s.bends = [Vector4(0.1, 0.2, 0.3, 0.4)]
+	s.columns = [Vector4(0.5, 1.5, 0, 0)]
+	s.regions = [Vector4(1, 1, 1, 1), Vector4(2, 2, 2, 0)]
+	s.readouts = [Vector4(7, 8, 9, 0.6), Vector4(1, 0, 0.3, 0)]
+	return s
+
+
+func _shimmer_floats(s: GasShimmerEffect.Snapshot) -> PackedFloat32Array:
+	return _floats(GasShimmerEffect.frame_bytes(Projection.IDENTITY, Transform3D(Basis.IDENTITY, Vector3(5, 6, 7)),
+		Vector2i(1920, 1080), Vector2i(100, 200), s))
+
+
+func test_the_shimmer_s_block_is_laid_out_as_its_shader_declares() -> void:
+	var declared := _shader_frame_floats(GasShimmerEffect.SHADER)
+	assert_int(GasShimmerEffect.FRAME_FLOATS).is_equal(declared)
+	var f := _shimmer_floats(_shimmer_snapshot())
+	assert_int(f.size()).is_equal(declared)
+	assert_array([f[28], f[29], f[30], f[31]]).is_equal([5.0, 6.0, 7.0, 1.0])          # the camera's origin
+	assert_array([f[32], f[33], f[34], f[35]]).is_equal([1920.0, 1080.0, 1.0, 1.0])    # raster: one region, one readout
+	assert_array([f[36], f[37], f[38], f[39]]).is_equal([100.0, 200.0, 1.0, 0.25])     # origin
+	assert_array([f[40], f[41], f[42], f[43]]).is_equal([1.0, 2.0, 3.0, 4.0])          # board_rect
+	assert_array([f[44], f[45], f[46], f[47]]).is_equal([0.0, 40.0, 0.0, 1.0])         # stage
+	assert_float(f[48]).is_equal(9.0)                                                   # clock
+	var at := 52
+	assert_float(f[at]).is_equal_approx(0.1, 0.0001)                                    # bends[0]
+	at += GasShimmerEffect.MAX_KINDS * 4
+	assert_float(f[at + 1]).is_equal(1.5)                                               # columns[0]
+	at += GasShimmerEffect.MAX_KINDS * 4
+	assert_float(f[at + 3]).is_equal(1.0)                                               # regions[0]: lifted
+	at += GasShimmerEffect.MAX_REGIONS * 8
+	assert_float(f[at]).is_equal(7.0)                                                   # readouts[0]
+	assert_float(f[at + 6]).is_equal_approx(0.3, 0.0001)
+
+
+func test_the_shimmer_drops_what_its_shader_has_no_room_for() -> void:
+	var s := _shimmer_snapshot()
+	for i in GasShimmerEffect.MAX_READOUTS + 5:
+		s.readouts.append_array([Vector4(i, i, i, 1), Vector4(1, 0, 1, 0)])
+	var f := _shimmer_floats(s)
+	assert_int(f.size()).is_equal(GasShimmerEffect.FRAME_FLOATS)
+	assert_float(f[35]).is_equal(float(GasShimmerEffect.MAX_READOUTS))
+	assert_int(GasShimmerEffect.MAX_KINDS).is_greater_equal(Gas.Kind.size())

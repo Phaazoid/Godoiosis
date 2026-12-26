@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://cl5ussa8bljpi"
+path="res://.godot/imported/gas_shimmer.glsl-21fc4b0e6299ba150f0573a7e770b1e5.res"
+
+[deps]
+
+source_file="res://Classes/presentation/gas_shimmer.glsl"
+dest_files=["res://.godot/imported/gas_shimmer.glsl-21fc4b0e6299ba150f0573a7e770b1e5.res"]
+
+[params]
+
