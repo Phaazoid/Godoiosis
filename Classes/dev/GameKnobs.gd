@@ -1248,6 +1248,40 @@ const CLASS_KNOBS: Array[Dictionary] = [
 	{"group": "Chilled around a unit", "label": "Mouth down", "static": "chill_breath_y", "script": STATUS_LOOK_SCRIPT,
 		"min": 0.0, "max": 1.0, "step": 0.01,
 		"tip": "Where the breath comes from, down the art's opaque box: 0 the top of the head, 1 the feet."},
+	# A Wounded unit's blood (#965): on the sprite, falling off it and on the ground. Read every frame by
+	# StatusLook.push, StatusWorld and its emitter, so no arm sweeps. It fades on the Fade time above.
+	{"group": "Wounded on a unit", "label": "Blood colour", "static": "blood_hue", "script": STATUS_LOOK_SCRIPT,
+		"tip": "The colour of a Wounded unit's blood: the streaks on the body, the falling drops and the spatter. The streaks and the spatter are lit like the art; the drops glow, so they look brighter at night."},
+	{"group": "Wounded on a unit", "label": "Streak share", "static": "blood_streak_share", "script": STATUS_LOOK_SCRIPT,
+		"min": 0.0, "max": 1.0, "step": 0.01,
+		"tip": "The share of the art's columns that bleed. The streaks are spread evenly across the art, a held weapon included, so raising this adds streaks rather than bunching them."},
+	{"group": "Wounded on a unit", "label": "Streak start", "static": "blood_streak_start", "script": STATUS_LOOK_SCRIPT,
+		"min": 0.0, "max": 1.0, "step": 0.01,
+		"tip": "Where a streak begins, down the body: 0 the top of the head, 1 the feet. Keep it below the face."},
+	{"group": "Wounded on a unit", "label": "Streak min length", "static": "blood_streak_min", "script": STATUS_LOOK_SCRIPT,
+		"min": 0.0, "max": 1.0, "step": 0.01,
+		"tip": "The shortest a streak runs from where it begins, as a share of the body's height. Each streak picks its own length between this and the max."},
+	{"group": "Wounded on a unit", "label": "Streak max length", "static": "blood_streak_max", "script": STATUS_LOOK_SCRIPT,
+		"min": 0.0, "max": 1.0, "step": 0.01,
+		"tip": "The longest a streak runs from where it begins, as a share of the body's height."},
+	{"group": "Wounded on a unit", "label": "Drop rate", "static": "blood_drop_rate", "script": STATUS_LOOK_SCRIPT,
+		"min": 0.0, "max": 8.0, "step": 0.1,
+		"tip": "Drops of blood a second off a Wounded unit. They fall from the same overhangs a Wet unit drips from. 0 turns them off."},
+	{"group": "Wounded on a unit", "label": "Drop fall time", "static": "blood_drop_fall_time", "script": STATUS_LOOK_SCRIPT,
+		"min": 0.05, "max": 2.0, "step": 0.01,
+		"tip": "Seconds a drop takes from the body to the ground."},
+	{"group": "Wounded on a unit", "label": "Drop length", "static": "blood_drop_length", "script": STATUS_LOOK_SCRIPT,
+		"min": 1.0, "max": 6.0, "step": 1.0,
+		"tip": "How tall a drop is, in texels. One texel wide either way."},
+	{"group": "Wounded on a unit", "label": "Spatter size", "static": "blood_spatter_size", "script": STATUS_LOOK_SCRIPT,
+		"min": 0.1, "max": 1.0, "step": 0.01,
+		"tip": "How far across the spatter under a Wounded unit reaches, as a share of a cell. 0.62 keeps its pixels the size of the ground's own."},
+	{"group": "Wounded on a unit", "label": "Spatter darkness", "static": "blood_spatter_darkness", "script": STATUS_LOOK_SCRIPT,
+		"min": 0.0, "max": 1.0, "step": 0.01,
+		"tip": "How much of the ground's own colour the spatter replaces. 0 turns it off."},
+	{"group": "Wounded on a unit", "label": "Spatter brightness", "static": "blood_spatter_shade", "script": STATUS_LOOK_SCRIPT,
+		"min": 0.0, "max": 1.0, "step": 0.02,
+		"tip": "How bright the blood on the ground is beside the blood on the body. 1 is the same colour; lower reads as older, darker blood."},
 	# A downed body the ice holds (#1506): FrozenInIce's ring of glass crystals and the faint copy of
 	# the body over it. Read every frame by FrozenInIce.advance, so no arm sweeps. The face colour is
 	# Ice under Element colours.
@@ -1963,6 +1997,7 @@ const GROUP_TABS: Dictionary[String, String] = {
 	"Chilled on a unit": "Elemental",
 	"Wet around a unit": "Elemental",
 	"Chilled around a unit": "Elemental",
+	"Wounded on a unit": "Elemental",
 	"Frozen in the ice": "Elemental",
 	# A materia vein (#696), beside the other things an element looks like on the board.
 	"Veins: colours": "Elemental",
@@ -2299,6 +2334,17 @@ static func read_static(name: String) -> Variant:
 		"chill_breath_alpha": return StatusLook.chill_breath_alpha
 		"chill_breath_x": return StatusLook.chill_breath_x
 		"chill_breath_y": return StatusLook.chill_breath_y
+		"blood_hue": return StatusLook.blood_hue
+		"blood_streak_share": return StatusLook.blood_streak_share
+		"blood_streak_start": return StatusLook.blood_streak_start
+		"blood_streak_min": return StatusLook.blood_streak_min
+		"blood_streak_max": return StatusLook.blood_streak_max
+		"blood_drop_rate": return StatusLook.blood_drop_rate
+		"blood_drop_fall_time": return StatusLook.blood_drop_fall_time
+		"blood_drop_length": return StatusLook.blood_drop_length
+		"blood_spatter_size": return StatusLook.blood_spatter_size
+		"blood_spatter_darkness": return StatusLook.blood_spatter_darkness
+		"blood_spatter_shade": return StatusLook.blood_spatter_shade
 		"in_ice_grow_time": return StatusLook.in_ice_grow_time
 		"in_ice_size": return StatusLook.in_ice_size
 		"in_ice_face_alpha": return StatusLook.in_ice_face_alpha
@@ -2900,6 +2946,39 @@ static func write_static(host: Node3D, name: String, value: Variant) -> void:
 			return
 		"chill_breath_y":
 			StatusLook.chill_breath_y = value
+			return
+		"blood_hue":
+			StatusLook.blood_hue = value
+			return
+		"blood_streak_share":
+			StatusLook.blood_streak_share = value
+			return
+		"blood_streak_start":
+			StatusLook.blood_streak_start = value
+			return
+		"blood_streak_min":
+			StatusLook.blood_streak_min = value
+			return
+		"blood_streak_max":
+			StatusLook.blood_streak_max = value
+			return
+		"blood_drop_rate":
+			StatusLook.blood_drop_rate = value
+			return
+		"blood_drop_fall_time":
+			StatusLook.blood_drop_fall_time = value
+			return
+		"blood_drop_length":
+			StatusLook.blood_drop_length = value
+			return
+		"blood_spatter_size":
+			StatusLook.blood_spatter_size = value
+			return
+		"blood_spatter_darkness":
+			StatusLook.blood_spatter_darkness = value
+			return
+		"blood_spatter_shade":
+			StatusLook.blood_spatter_shade = value
 			return
 		"in_ice_grow_time":
 			StatusLook.in_ice_grow_time = value

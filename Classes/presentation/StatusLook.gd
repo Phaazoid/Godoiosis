@@ -1,12 +1,13 @@
 extends Object
 class_name StatusLook
 
-# What an element state LOOKS like worn on a unit's sprite (#358): every value the status shader is
-# told, as a `static var` with a Game-tab row on the Elemental page. Nobody should disagree about a
+# What an element state, or the Wounded condition (#965), LOOKS like worn on a unit's sprite (#358):
+# every value the status shader is told, as a `static var` with a Game-tab row on the Elemental page. Nobody should disagree about a
 # status read between boards, so these are game constants rather than a look preset.
 #
 # The HUES are deliberately absent. `ElementPalette.color_for_state` is already the answer to what
-# colour a state is, so tuning Water or Ice under Element colours moves this too.
+# colour a state is, so tuning Water or Ice under Element colours moves this too. Blood's is here,
+# because Wounded is no element and nothing else answers for it.
 #
 # `push` is the one door from these values to a material. UnitMirror calls it every frame for every
 # sprite wearing a state, which is why no knob here needs a sweep: there is no stale copy to reach.
@@ -67,6 +68,21 @@ static var chill_breath_alpha := 0.6
 static var chill_breath_x := 0.7          # the anchor, as a share of the ink box across the UNFLIPPED art
 static var chill_breath_y := 0.2          # ...and down from the top of the ink
 
+# A unit that went down this battle and stands again (#965): red streaks down the body, drops falling
+# off the same overhangs Wet drips from, and a spatter fixed on the ground under it. It fades on
+# status_fade_time like a state.
+static var blood_hue := Color(0.6, 0.05, 0.07)
+static var blood_streak_share := 0.22     # the share of the art's columns that bleed
+static var blood_streak_start := 0.36     # where a streak begins, as a share of the body's height down
+static var blood_streak_min := 0.22       # how far a streak runs from there, as the same share
+static var blood_streak_max := 0.54
+static var blood_drop_rate := 1.2         # drops a second
+static var blood_drop_fall_time := 0.36   # seconds from the overhang to the ground
+static var blood_drop_length := 2.0       # texels
+static var blood_spatter_size := 0.62     # the ground mark across, as a share of a cell
+static var blood_spatter_darkness := 0.95 # how much of the ground's own colour it replaces
+static var blood_spatter_shade := 0.68    # how bright its blood is beside the blood on the body
+
 # A downed body the ice holds (#1506): FrozenInIce's ring of glass crystals and the faint copy of the
 # body drawn over it. Read every frame by FrozenInIce.advance, so no sweep. The face hue is Ice's.
 static var in_ice_grow_time := 0.6        # seconds the crystals take to grow in, and to shrink back out
@@ -81,7 +97,7 @@ static var in_ice_body_tint := 0.3        # how far that copy leans from white t
 
 
 static func push(material: ShaderMaterial, wet: float, chill: float, icicles: float, clock: float,
-		seed: float) -> void:
+		seed: float, wounded := 0.0) -> void:
 	material.set_shader_parameter("wet", wet)
 	material.set_shader_parameter("chill", chill)
 	material.set_shader_parameter("icicles", icicles)
@@ -102,3 +118,9 @@ static func push(material: ShaderMaterial, wet: float, chill: float, icicles: fl
 	material.set_shader_parameter("chill_glint_glow", chill_glint_glow)
 	material.set_shader_parameter("icicle_min_texels", icicle_min_texels)
 	material.set_shader_parameter("icicle_max_texels", icicle_max_texels)
+	material.set_shader_parameter("wounded", wounded)
+	material.set_shader_parameter("blood_hue", blood_hue)
+	material.set_shader_parameter("blood_streak_share", blood_streak_share)
+	material.set_shader_parameter("blood_streak_start", blood_streak_start)
+	material.set_shader_parameter("blood_streak_min", blood_streak_min)
+	material.set_shader_parameter("blood_streak_max", blood_streak_max)

@@ -1,4 +1,4 @@
-// A unit sprite wearing an element state (#358). Included by unit_status.gdshader (real sprites) and
+// A unit sprite wearing an element state (#358) or the Wounded condition (#965). Included by unit_status.gdshader (real sprites) and
 // unit_status_ghost.gdshader (planning ghosts), which differ only in render_mode.
 //
 // THE FIRST HALF IS THE HAND COPY OF THE ENGINE'S OWN Sprite3D MATERIAL, sprite_material.gdshaderinc
@@ -33,6 +33,15 @@ uniform float chill_glint_rate = 0.1;
 uniform float chill_glint_glow = 1.0;
 uniform float icicle_min_texels = 2.0;
 uniform float icicle_max_texels = 4.0;
+// Wounded (#965): blood running down the body from below the face. LIT like the art, never glowing, and
+// it REPLACES the colour under it rather than tinting it, so it reads on an enemy's red tint and over
+// Wet's or Chilled's.
+uniform float wounded = 0.0;
+uniform vec4 blood_hue : source_color = vec4(0.6, 0.05, 0.07, 1.0);
+uniform float blood_streak_share = 0.22;
+uniform float blood_streak_start = 0.36;
+uniform float blood_streak_min = 0.22;
+uniform float blood_streak_max = 0.54;
 // The tint's part above 1.0 (#1251), which the vertex colour cannot carry. (1, 1, 1) = none.
 uniform vec3 overbright = vec3(1.0);
 // Snow settled on the head and shoulders (#1269): a WEATHER look, not a state, so it has no glow and
@@ -50,6 +59,20 @@ const float ICICLE_SCALE = 8.0;
 
 float status_hash(vec2 p) {
 	return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
+}
+
+// Whether column `x` bleeds. One column in every 1 / share of them, at a place in its run picked by
+// the unit's seed -- never a coin per column, which left some units with no streak at all.
+bool status_bleeds(float x) {
+	float first = floor(x * blood_streak_share);
+	for (int k = 0; k <= 1; k++) {
+		float run = first + float(k);
+		float at = (run + status_hash(vec2(run, status_seed + 5.0))) / max(blood_streak_share, 0.001);
+		if (floor(at) == x) {
+			return true;
+		}
+	}
+	return false;
 }
 
 // The two TINTS are mixed in display space, as the approved mockup mixed them. The same formulas run
@@ -115,6 +138,13 @@ void fragment() {
 			if (phase < 0.08) {
 				glow += vec3(1.0) * (1.0 - phase / 0.08) * chill_glint_glow * chill;
 			}
+		}
+	}
+
+	if (body && wounded > 0.0 && status_bleeds(texel.x)) {
+		float reach = mix(blood_streak_min, blood_streak_max, status_hash(vec2(texel.x, status_seed + 9.0)));
+		if (fx.b >= blood_streak_start && fx.b <= blood_streak_start + reach) {
+			rgb = mix(rgb, blood_hue.rgb, wounded);
 		}
 	}
 

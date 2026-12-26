@@ -2,7 +2,8 @@ class_name StatusWorld
 extends Node3D
 
 # What a worn element state throws into the WORLD around a unit (#358 slice 2): a Wet unit's drips
-# and their splashes, a Chilled unit's cold mist and frost breath. Slice 1 drew the state ON the
+# and their splashes, a Chilled unit's cold mist and frost breath, and since #965 a Wounded unit's
+# falling blood and the spatter under it. Slice 1 drew the state ON the
 # sprite; this is everything that leaves it. A child of UnitMirror, which reports every unit wearing
 # a state once a frame (`wear`) and then lets this node act (`advance`) -- HealthBlockDebris' shape.
 #
@@ -32,6 +33,11 @@ extends Node3D
 # stepped like a sprite animation: one decal draws both, so no question of which of two overlapping
 # decals draws on top ever arises. The texture is re-painted only when a ring steps.
 #
+# THE SPATTER (#965) is the blot's sibling: ground-only, at the board point, held off water. It never
+# moves or ripples, so its four textures are shared and only a new hue re-paints them. A Wet unit that
+# is Wounded lies on BOTH decals, and the engine orders overlapping decals by distance to the camera,
+# so the spatter carries a sorting_offset to stay on top from every side.
+#
 # Per-unit state is RETIRED when a unit stops being reported, so it needs no hook in the mirror's
 # removal loop. A splash already queued still lands after its unit has gone -- the drip is in the air.
 
@@ -39,6 +45,9 @@ const BLOT_VARIANTS := 4
 const BLOT_TEXELS := 10    # across, at the ground's own 16 texels a cell, for the default size
 const BLOT_UPSCALE := 8    # nearest, so the decal's filter blurs a fraction of a texel, not a texel
 const BLOT_DEPTH_CELLS := 3.0
+const SPATTER_VARIANTS := 4
+const SPATTER_TEXELS := 10   # across, at the ground's 16 texels a cell, for the default size
+const SPATTER_ON_TOP := 1.0  # sorting_offset: over a damp blot in the same place
 const RIPPLE_STEPS := 4
 const RIPPLE_MAX := 2      # rings going at once in one patch; a drip landing past that rings nothing
 
@@ -46,6 +55,7 @@ var _drip: StatusParticles
 var _splash: StatusParticles
 var _mist: StatusParticles
 var _breath: StatusParticles
+var _blood: StatusParticles
 
 var _wearers: Dictionary[int, Wearer] = {}
 # Splashes owed by drips still falling: {"due": clock time, "at": landing point, "key": seed,
@@ -53,16 +63,22 @@ var _wearers: Dictionary[int, Wearer] = {}
 var _splashes: Array[Dictionary] = []
 var _blots: Dictionary[int, Decal] = {}
 var _blot_shapes: Array[Image] = []
+var _spatters: Dictionary[int, Decal] = {}
+var _spatter_art: Array[ImageTexture] = []   # one per variant, in _spatter_ink
+var _spatter_ink := Color.TRANSPARENT
 
 
 class Wearer extends RefCounted:
 	var sprite: UnitSprite3D
 	var cell := Vector2i.ZERO
 	var level := Vector4.ZERO
+	var condition := Vector4.ZERO   # UnitMirror._condition's lanes
 	var seed := 0.0
 	var reported := false
 	var drips_owed := 0.0
 	var drips := 0
+	var blood_owed := 0.0
+	var blood_drops := 0
 	var mist_owed := 0.0
 	var mists := 0
 	var next_breath := -1.0   # the status clock's time of the next puff; -1 until one is scheduled
@@ -77,6 +93,7 @@ func _ready() -> void:
 	_splash = _emitter(StatusParticles.Kind.SPLASH)
 	_mist = _emitter(StatusParticles.Kind.MIST)
 	_breath = _emitter(StatusParticles.Kind.BREATH)
+	_blood = _emitter(StatusParticles.Kind.BLOOD)
 	for variant in BLOT_VARIANTS:
 		_blot_shapes.append(blot_image(variant))
 
@@ -93,7 +110,7 @@ func cover(board: AABB) -> void:
 
 
 func emitters() -> Array[StatusParticles]:
-	var all: Array[StatusParticles] = [_drip, _splash, _mist, _breath]
+	var all: Array[StatusParticles] = [_drip, _splash, _mist, _breath, _blood]
 	return all
 
 
@@ -101,11 +118,13 @@ func emitter(of: StatusParticles.Kind) -> StatusParticles:
 	return emitters()[of]
 
 
-# One unit wearing a state this frame. `sprite` is whichever sprite STANDS for it -- the real one,
+# One unit wearing a state or a condition this frame. `sprite` is whichever sprite STANDS for it -- the real one,
 # or the planning ghost that replaced it -- and `cell` the board cell under that sprite, whose
 # surface its drips land on.
 # `breath` fogs the unit's breath with no state behind it -- a blizzard's cold (#1269) -- and only that.
-func wear(id: int, sprite: UnitSprite3D, cell: Vector2i, level: Vector4, seed: float, breath := 0.0) -> void:
+# `condition` is what the unit IS rather than what lies on it (#965): UnitMirror._condition's lanes.
+func wear(id: int, sprite: UnitSprite3D, cell: Vector2i, level: Vector4, seed: float, breath := 0.0,
+		condition := Vector4.ZERO) -> void:
 	var wearer: Wearer = _wearers.get(id)
 	if wearer == null:
 		wearer = Wearer.new()
@@ -113,6 +132,7 @@ func wear(id: int, sprite: UnitSprite3D, cell: Vector2i, level: Vector4, seed: f
 	wearer.sprite = sprite
 	wearer.cell = cell
 	wearer.level = level
+	wearer.condition = condition
 	wearer.seed = seed
 	wearer.breath = breath
 	wearer.reported = true
@@ -136,9 +156,11 @@ func advance(delta: float, clock: float, heights: BoardHeights) -> void:
 		if not wearer.reported or not is_instance_valid(wearer.sprite):
 			_wearers.erase(id)
 			_dress_blot(id, null, clock)
+			_dress_spatter(id, null)
 			continue
 		wearer.reported = false
 		_dress_blot(id, wearer, clock)
+		_dress_spatter(id, wearer)
 		if wearer.sprite.texture == null:
 			continue
 		var map := StatusArt.map_for(wearer.sprite.texture)
@@ -146,6 +168,7 @@ func advance(delta: float, clock: float, heights: BoardHeights) -> void:
 			continue
 		var frame := StatusArt.frame_of(wearer.sprite.texture)
 		_drip_from(id, wearer, map, frame, delta, clock, heights, right, toward)
+		_bleed_from(id, wearer, map, frame, delta, heights, right, toward)
 		_mist_from(id, wearer, map, frame, delta, heights, right, toward)
 		_breathe(id, wearer, map, frame, clock, right, toward)
 	_land_splashes(clock)
@@ -158,21 +181,45 @@ func _drip_from(id: int, wearer: Wearer, map: StatusArt.Map, frame: Rect2, delta
 		return
 	var hangs := in_frame(map.overhangs, frame)
 	var fall := maxf(StatusLook.wet_drip_fall_time, 0.05)
-	var texel := wearer.sprite.pixel_size
 	while wearer.drips_owed >= 1.0:
 		wearer.drips_owed -= 1.0
 		wearer.drips += 1
 		if hangs.is_empty():
 			continue   # art with nothing overhanging drips only in its streaks
 		var hang := hangs[pick(hangs.size(), id, wearer.drips)]
-		# Off the overhang's BOTTOM edge, a texel toward the camera so it draws in front of the body
-		# it runs past on the way down.
-		var start := wearer.sprite.texel_to_world(Vector2(hang.x + 0.5, hang.y + 1.0), right) \
-				+ toward * texel
-		var ground := ground_under(wearer.cell, start, heights)
-		_drip.throw(start, drip_velocity(start, ground, fall))
-		_splashes.append({"due": clock + fall, "at": Vector3(start.x, ground, start.z),
-				"key": hash([id, wearer.drips, 1]), "id": id})
+		var landing := _let_fall(_drip, wearer, hang, fall, heights, right, toward)
+		_splashes.append({"due": clock + fall, "at": landing, "key": hash([id, wearer.drips, 1]), "id": id})
+
+
+# One drop let go of an overhang, falling so it ends exactly on the surface below. Returns where that is.
+func _let_fall(emitter: StatusParticles, wearer: Wearer, hang: Vector2i, fall: float,
+		heights: BoardHeights, right: Vector3, toward: Vector3) -> Vector3:
+	# Off the overhang's BOTTOM edge, a texel toward the camera so it draws in front of the body it runs
+	# past on the way down.
+	var start := wearer.sprite.texel_to_world(Vector2(hang.x + 0.5, hang.y + 1.0), right) \
+			+ toward * wearer.sprite.pixel_size
+	var ground := ground_under(wearer.cell, start, heights)
+	emitter.throw(start, drip_velocity(start, ground, fall))
+	return Vector3(start.x, ground, start.z)
+
+
+# Blood off the same overhangs (#965). It makes no splash: the spatter already on the ground is where
+# it went.
+func _bleed_from(id: int, wearer: Wearer, map: StatusArt.Map, frame: Rect2, delta: float,
+		heights: BoardHeights, right: Vector3, toward: Vector3) -> void:
+	wearer.blood_owed += StatusLook.blood_drop_rate * wearer.condition.x * delta
+	if wearer.blood_owed < 1.0:
+		return
+	var hangs := in_frame(map.overhangs, frame)
+	var fall := maxf(StatusLook.blood_drop_fall_time, 0.05)
+	while wearer.blood_owed >= 1.0:
+		wearer.blood_owed -= 1.0
+		wearer.blood_drops += 1
+		if hangs.is_empty():
+			continue   # art with nothing overhanging bleeds only in its streaks
+		# Its own draw of the overhangs, so a unit that is also Wet does not drip both from one.
+		var hang := hangs[pick(hangs.size(), hash([id, "blood"]), wearer.blood_drops)]
+		_let_fall(_blood, wearer, hang, fall, heights, right, toward)
 
 
 func _land_splashes(clock: float) -> void:
@@ -206,23 +253,65 @@ func _dress_blot(id: int, wearer: Wearer, clock: float) -> void:
 			wearer.painted = ""
 		return
 	if decal == null:
-		decal = Decal.new()
-		decal.cull_mask = BoardOverlays.GROUND_RENDER_LAYER
-		decal.normal_fade = 0.5    # off a vertical face, so a step splits it onto both tops
-		decal.upper_fade = 0.3
-		decal.lower_fade = 0.3
-		add_child(decal)
+		decal = _ground_decal()
 		_blots[id] = decal
 		wearer.painted = ""
-	var across := StatusLook.wet_blot_size * BoardSpace.CELL_SIZE * (0.5 + 0.5 * level)
+	_lay_under(decal, wearer, StatusLook.wet_blot_size * BoardSpace.CELL_SIZE * (0.5 + 0.5 * level))
+	decal.albedo_mix = StatusLook.wet_blot_darkness * level
+	_paint_blot(decal, wearer, clock)
+
+
+# A mark that belongs to the ground: it paints the ground alone.
+func _ground_decal() -> Decal:
+	var decal := Decal.new()
+	decal.cull_mask = BoardOverlays.GROUND_RENDER_LAYER
+	decal.normal_fade = 0.5    # off a vertical face, so a step splits it onto both tops
+	decal.upper_fade = 0.3
+	decal.lower_fade = 0.3
+	add_child(decal)
+	return decal
+
+
+func _lay_under(decal: Decal, wearer: Wearer, across: float) -> void:
 	# Three cells deep: a unit mid-step over a one-level drop darkens both tops, and the fades take
 	# anything further off. Only the unit's own footprint is ever under it.
 	decal.size = Vector3(across, BoardSpace.CELL_SIZE * BLOT_DEPTH_CELLS, across)
 	# The board point: where the unit stands, and without the lunge.
 	decal.global_position = wearer.sprite.global_position - wearer.sprite.art_offset
 	decal.rotation = Vector3(0.0, wearer.seed * TAU, 0.0)
-	decal.albedo_mix = StatusLook.wet_blot_darkness * level
-	_paint_blot(decal, wearer, clock)
+
+
+# The spatter under one Wounded unit, or none: _dress_blot's life, without the spread.
+func _dress_spatter(id: int, wearer: Wearer) -> void:
+	var decal: Decal = _spatters.get(id)
+	var level: float = wearer.condition.y if wearer != null else 0.0
+	if level <= 0.0:
+		if decal != null:
+			decal.queue_free()
+			_spatters.erase(id)
+		return
+	if decal == null:
+		decal = _ground_decal()
+		decal.sorting_offset = SPATTER_ON_TOP
+		_spatters[id] = decal
+	_lay_under(decal, wearer, StatusLook.blood_spatter_size * BoardSpace.CELL_SIZE)
+	decal.albedo_mix = StatusLook.blood_spatter_darkness * level
+	var shade := StatusLook.blood_spatter_shade
+	decal.modulate = Color(shade, shade, shade)
+	var art := _spatter_texture(int(wearer.seed * 997.0) % SPATTER_VARIANTS)
+	if decal.texture_albedo != art:
+		decal.texture_albedo = art
+
+
+# A new hue makes NEW textures, for paint_blot's reason: the decal atlas never re-reads one.
+func _spatter_texture(variant: int) -> ImageTexture:
+	if _spatter_art.is_empty() or _spatter_ink != StatusLook.blood_hue:
+		_spatter_ink = StatusLook.blood_hue
+		_spatter_art.clear()
+		var no_rings: Array[Vector4] = []
+		for each in SPATTER_VARIANTS:
+			_spatter_art.append(ImageTexture.create_from_image(paint_blot(spatter_image(each), _spatter_ink, no_rings)))
+	return _spatter_art[variant]
 
 
 # The patch's texture this frame: its colour, and every ring at the step it has reached. Rings that
@@ -266,6 +355,10 @@ func _ripple(id: int, at: Vector3, began: float) -> void:
 
 func blot_for(id: int) -> Decal:
 	return _blots.get(id)
+
+
+func spatter_for(id: int) -> Decal:
+	return _spatters.get(id)
 
 
 func ripples_for(id: int) -> Array[Vector3]:
@@ -392,6 +485,26 @@ static func blot_image(variant: int) -> Image:
 				if at.distance_to(Vector2(disc.x, disc.y)) <= disc.z:
 					grid.set_pixel(x, y, Color.WHITE)
 					break
+	return grid
+
+
+# One spatter's SHAPE (#965), on the ground's texel grid: a small ragged pool in the middle and a few
+# stray drops flung clear of it. The strays are what keep it from reading as a small damp patch.
+static func spatter_image(variant: int) -> Image:
+	var grid := Image.create(SPATTER_TEXELS, SPATTER_TEXELS, false, Image.FORMAT_RGBA8)
+	grid.fill(Color(1.0, 1.0, 1.0, 0.0))
+	var half := float(SPATTER_TEXELS) * 0.5
+	for y in SPATTER_TEXELS:
+		for x in SPATTER_TEXELS:
+			var ragged := 1.3 + 1.0 * unit_hash(variant, y * SPATTER_TEXELS + x, 11)
+			if Vector2(x + 0.5 - half, y + 0.5 - half).length() <= ragged:
+				grid.set_pixel(x, y, Color.WHITE)
+	const STRAYS := 5
+	for i in STRAYS:
+		var angle := (float(i) + unit_hash(variant, i, 12)) / float(STRAYS) * TAU
+		var out := 3.1 + 1.7 * unit_hash(variant, i, 13)
+		grid.set_pixel(clampi(floori(half + cos(angle) * out), 0, SPATTER_TEXELS - 1),
+				clampi(floori(half + sin(angle) * out), 0, SPATTER_TEXELS - 1), Color.WHITE)
 	return grid
 
 

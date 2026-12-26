@@ -861,6 +861,13 @@ func is_drowning() -> bool:
 func awaits_rescue() -> bool:
 	return awaits_rescue_in(lifecycle_state)
 
+# Does this unit SHOW as Wounded (#965)? It went down this battle and is standing again: a body on the
+# ground, in the water or in the ice shows that instead. The one answer every surface that draws it
+# reads (the sprite, the bar row, the unit card, the inspect panel, the Play API). The RULES read
+# `wounded` itself, which a down sets and nothing clears.
+func wears_wounded() -> bool:
+	return wounded and is_active()
+
 # DECLARED three-way split (re-verified #104, guard declared on UnitInstance.permadead):
 # THIS is "went down the permanent path this mission" and is the only one anything reads.
 # UnitInstance.is_dead() is `current_hp <= 0` (currently zero call sites); permadead is

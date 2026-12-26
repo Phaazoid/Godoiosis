@@ -701,6 +701,41 @@ func test_a_body_and_a_living_unit_at_one_hp_read_differently() -> void:
 	assert_int(clinging_bar.state_icon_count()).is_equal(0)
 
 
+func _row_shows(unit: Unit, glyph: Texture2D) -> int:
+	return _unit_mirror.bar_for(unit).state_icons().count(glyph)
+
+
+# The bandage and DOWN are never both up (#965): a body says DOWN, and the bandage takes over when it
+# is stood back up.
+func test_a_standing_wounded_unit_wears_the_bandage_and_a_body_wears_down() -> void:
+	var unit := _spawn(PLAYER, Vector2i(2, 2))
+	_point_at(Vector2i(2, 2))
+	await _settle()
+	assert_int(_row_shows(unit, StateIcons.WOUNDED)).override_failure_message(
+			"a unit that never went down wears the bandage").is_equal(0)
+	unit.force_down()
+	await _settle()
+	assert_int(_row_shows(unit, StateIcons.DOWNED)).is_equal(1)
+	assert_int(_row_shows(unit, StateIcons.WOUNDED)).override_failure_message(
+			"a body wears the bandage beside its DOWN").is_equal(0)
+	unit.revive()
+	await _settle()
+	assert_int(_row_shows(unit, StateIcons.WOUNDED)).override_failure_message(
+			"a rescued unit's row shows no bandage").is_equal(1)
+	assert_int(_row_shows(unit, StateIcons.DOWNED)).is_equal(0)
+
+
+# The hover card's order: what lies on the unit first, its own condition after.
+func test_the_bandage_follows_the_element_states() -> void:
+	var unit := _wet(Vector2i(2, 2))
+	unit.force_down()
+	unit.revive()
+	_point_at(Vector2i(2, 2))
+	await _settle()
+	var wanted: Array[Texture2D] = [StateIcons.texture_of(Elemental.State.WET), StateIcons.WOUNDED]
+	assert_array(_unit_mirror.bar_for(unit).state_icons()).is_equal(wanted)
+
+
 func test_the_rescue_clock_follows_the_countdown_down() -> void:
 	var body := _downed(Vector2i(2, 2))
 	_point_at(Vector2i(2, 2))
@@ -731,7 +766,7 @@ func test_standing_a_body_back_up_takes_the_glyph_and_the_clock_away() -> void:
 
 	assert_bool(bar.downed_count_shown()).override_failure_message(
 			"a revived unit still wears its rescue clock").is_false()
-	assert_int(bar.state_icon_count()).is_equal(0)
+	assert_int(_row_shows(body, StateIcons.DOWNED)).is_equal(0)
 
 
 func test_the_clock_rides_the_row_rather_than_the_bar() -> void:

@@ -2,7 +2,7 @@
 
 **Status: an idea wall plus two locked decisions.** *(It has outgrown the name: the Decisions section below now holds twenty-six built or ruled sections and most of this file, and the idea wall is the four Tiers after it.)* Solicited by the dev on 2026-08-12, the day Stage 0 (#203) passed its GO gate: *"a full thought experiment, all ideas on the wall."* Nothing below the Decisions section is a commitment — it is the candidate pool for #176's stage 5 and beyond *([#176](https://github.com/Phaazoid/Godoiosis/issues/176) closed 2026-10-08; an idea from the pool is now filed as its own issue when it is taken up, as #551 and #1460 are)*, kept so it can't evaporate from chat. The look-dev scene (`Scenes/LookDev/LookDev.tscn`) is the standing playground where any of it gets prototyped before it's real — and since #212 (2026-08-15) the **Moods tab** in the dev-tools window tunes the *shipping* view live, so a value on this wall can be judged on a real board rather than in the diorama. **It is a playground, not a scratch scene ([#393](https://github.com/Phaazoid/Godoiosis/issues/393), 2026-08-19)** — seven presentation suites *(nine now, plus a law test)* fixture on it, `Battle3D.tscn` loads its MeshLibrary, and `BoardMirror`/`BoardOverlays` read textures out of `Art/LookDev/`, so it is edited with the same care as shipping code. Its four moods stopped being a second copy at the same time: `look_dev.gd` held them as a hardcoded `PRESETS` table, seeded from the same values four of the twelve `LookPreset` files now carry, and it resolves them by NAME through `LookKnobs` instead.
 
-**Canon checked through #1489 (2026-10-24); #1509 (a drawn weather leaves the look preset alone) folded in 2026-10-27; #894 (the ground ghost over the aim fill) folded in 2026-10-30; #1601 (a cancelled first aim takes its ground ghosts) folded in 2026-11-03; #1315 (meshlib item ids are stable by name) folded in 2026-11-05; #1506 (a body the ice holds, drawn frozen into it) folded in 2026-11-07; #1660 (the snows' rules) folded in 2026-11-11; #1660 slice 2 (the wind a rule beside its look) folded in 2026-11-12; #1657 (drowning becomes its own state) folded in 2026-11-12; #1319 slice 8 (Smoked on every list of a unit's states) folded in 2026-11-30.**
+**Canon checked through #1489 (2026-10-24); #1509 (a drawn weather leaves the look preset alone) folded in 2026-10-27; #894 (the ground ghost over the aim fill) folded in 2026-10-30; #1601 (a cancelled first aim takes its ground ghosts) folded in 2026-11-03; #1315 (meshlib item ids are stable by name) folded in 2026-11-05; #1506 (a body the ice holds, drawn frozen into it) folded in 2026-11-07; #1660 (the snows' rules) folded in 2026-11-11; #1660 slice 2 (the wind a rule beside its look) folded in 2026-11-12; #1657 (drowning becomes its own state) folded in 2026-11-12; #1319 slice 8 (Smoked on every list of a unit's states) folded in 2026-11-30; #965 (a Wounded unit bleeds) folded in 2026-12-25.**
 
 ---
 
@@ -453,7 +453,7 @@ was past the ~15 where Water took its own sub-tab, and the split does double dut
 Editor's per-attack look sections are those same groups, read off the same table, so the two panels
 cannot arrange the values differently (see *An ATTACK may author what its element looks like*).
 
-**A tab named for a category with two members is a promise, not a category** *(It has sixteen groups now, the shock's six (#887, #900) and #358's five unit groups among them. #455 is still open, for what nothing draws yet: embers over a long fire, FROZEN as a material, and states that do not exist yet.)* — what keeps it is
+**A tab named for a category with two members is a promise, not a category** *(It has grown well past two since: the shock's six (#887, #900), #358's five unit groups and #965's Wounded one are among them. #455 is still open, for what nothing draws yet: embers over a long fire, FROZEN as a material, and states that do not exist yet.)* — what keeps it is
 [#455](https://github.com/Phaazoid/Godoiosis/issues/455), the board channel of *elemental state made
 visible*. Its strongest single item is that **BLAZE and BURNING are still visually identical** (moot since #890 retired BLAZE: there is one fire, and how long it burns is the ground's)
 (#174's one-texture ruling; #324 recorded not fixing it as deliberate), i.e. two mechanically
@@ -1125,7 +1125,7 @@ a step the decal splits onto both tops where a patch would hang as a sheet.
   instance its `cull_mask` meets, and a `GridMap` cannot be re-layered (it is not a
   `VisualInstance3D`), so `BoardOverlays.GROUND_RENDER_LAYER` is 1 and `WORLD_RENDER_LAYER` moved to
   its own bit. Everything the board draws that is not ground sits there: every overlay, props,
-  flames, bolts, the brush ghost and all four particle kinds. The hole lips ARE ground and stay on
+  flames, bolts, the brush ghost and every particle kind. The hole lips ARE ground and stay on
   1. Nothing read layers as a mask before this, so the move is invisible to all but the decal.
   `tests/law/test_only_the_ground_takes_a_decal.gd` walks the live scene and refuses anything but a
   lip on the ground bit, because a forgotten `layers =` means the blot quietly darkens that thing.
@@ -1158,7 +1158,10 @@ a step the decal splits onto both tops where a patch would hang as a sheet.
   **Every paint hands the decal a NEW `ImageTexture`, never `update()`**: a decal draws from the
   renderer's decal atlas, which copies a texture when it is assigned and never re-reads it. Measured
   on 4.7.1 by the render probe -- the ring was in the texture and 0 pixels drew until the decal was
-  given a fresh one -- and pinned by the wire case asserting the texture object changes. `StatusWorld.patch_texel` puts a landing
+  given a fresh one -- and pinned by the wire case asserting the texture object changes.
+  *(#965 needed two decals at one point after all, a spatter over a damp patch.
+  `Decal.sorting_offset` fixes their order from every side; the ring stays baked because it is
+  clipped to the patch.)* `StatusWorld.patch_texel` puts a landing
   point into the patch's texels through the decal's own transform (texture u along +X, v along
   +Z), and the render probe measures that reading through a rotated patch.
 - **A fourth fade level, `w`.** It spreads on its own time and dries on a longer one, so the patch
@@ -1171,6 +1174,38 @@ a step the decal splits onto both tops where a patch would hang as a sheet.
 
 Chilled blocks Wet as a RULE in #1092, so this slice never draws both. Reaction beats (steam,
 shatter, freeze) are their own follow-up, [#1095](https://github.com/Phaazoid/Godoiosis/issues/1095), open.
+
+#### A Wounded unit BLEEDS ([#965](https://github.com/Phaazoid/Godoiosis/issues/965), BUILT 2026-12-25)
+
+A unit that has gone down this battle and is back on its feet looked like one that had not. The dev
+picked the look from real-UI mocks (look A): red **streaks** down the body, about one falling
+**drop** a second, and a small dark **spatter** on the ground under it. Its health bar carries the
+bandage too (`visual-clarity.md`, the downed-glyph entry). **3D only**, on #292's ledger: the flat
+view still says Wounded through the unit card and the inspect panel.
+
+- **`Unit.wears_wounded()` is the one answer: Wounded AND on its feet.** The sprite, the bar row, the
+  hover card, the inspect panel's badge and the Play API's board view all read it. A downed body does
+  not bleed, since DOWN already says it; the bleeding returns with the rescue. Drowning and held in
+  the ice are both "awaiting rescue", so they stop it too. **The rules never read it**: what a wound
+  costs still asks `wounded` (the smaller limb blow, the Crisis gate, the tinted next-at-risk limb).
+- **It is a CONDITION, not an element state**, so it has its own levels beside the element ones:
+  `UnitMirror._condition`, a `Vector4` per unit (x the wound, y its spatter, z and w free), faded on
+  the same scaled clock. It wears the same material through `show_status` and is thrown by the same
+  `StatusWorld.wear`.
+- **The streaks are LIT, and only the drops glow.** They replace the art's colour where they run, so
+  blood darkens with a night board. Away from a light on a night board they are quiet, as in the mock.
+- **Streak columns are SPREAD, one per run of the body's width, never a coin per column.** A coin
+  leaves some units with none, and a Wounded unit with no streak is the bug this closes. The per-unit
+  seed picks which column in each run.
+- **Drops fall from the same overhangs Wet drips from**, through the same landing arithmetic, and make
+  no splash.
+- **The spatter is a second ground decal**, the damp patch's life without the spread: at the BOARD
+  POINT, ground-only, held at zero on water. Its shape is built from hashes (a ragged pool plus strays
+  flung clear of it, which is what stops it reading as a small damp patch). It is darker than the
+  streaks by its own knob, through the decal's `modulate`.
+- **It stacks with everything.** Streaks draw over a Wet or Chilled tint, and the spatter over the damp
+  patch. Smoked has no sprite look, so a Smoked unit simply bleeds inside its cloud.
+- **Knobs:** *Wounded on a unit*, on the Elemental page, read every frame.
 
 #### A body the ice holds is drawn frozen INTO it ([#1506](https://github.com/Phaazoid/Godoiosis/issues/1506), BUILT 2026-11-07)
 

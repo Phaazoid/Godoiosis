@@ -524,6 +524,15 @@ func state_icon_count() -> int:
 	return count
 
 
+# WHICH art each shown slot wears, left to right (#965).
+func state_icons() -> Array[Texture2D]:
+	var shown: Array[Texture2D] = []
+	for quad: MeshInstance3D in _state_icons:
+		if quad.visible:
+			shown.append((quad.material_override as StandardMaterial3D).albedo_texture)
+	return shown
+
+
 func state_icon_size() -> Vector2:
 	if _state_icons.is_empty():
 		return Vector2.ZERO

@@ -12,7 +12,7 @@ class_name UnitSprite3D
 # multi-facing art exists this function becomes frame_for(unit_facing, camera_yaw);
 # ART_FACES_SCREEN_RIGHT is the one const to invert if the art reads the other way.
 #
-# Since #358 it also WEARS a unit's element states: show_status is the one door, and the material it
+# Since #358 it also WEARS a unit's element states, and since #965 the Wounded condition: show_status is the one door, and the material it
 # swaps in is StatusArt + unit_status.gdshaderinc, present only while a state shows. texel_to_world
 # is where on the art the world half's effects leave the body from (StatusWorld).
 
@@ -111,6 +111,7 @@ var _status_bound: Texture2D   # which texture the material's two samplers were 
 var _wet := 0.0
 var _chill := 0.0
 var _icicles := 0.0
+var _wounded := 0.0   # #965
 var _clock := 0.0
 var _seed := 0.0
 # The part of the tint ABOVE 1.0, per channel (#1251). The engine sprite carries its tint as a
@@ -260,14 +261,16 @@ func set_walking_visual(walking: bool) -> void:
 # --- element states (#358) ---------------------------------------------------------------------
 
 
-# THE one door to what this sprite shows of a unit's element states: fade levels 0..1 and the
-# status clock, pushed every frame by UnitMirror. It READS `texture` and never writes it, so
+# THE one door to what this sprite shows of a unit's element states and its Wounded condition: fade
+# levels 0..1 and the status clock, pushed every frame by UnitMirror. It READS `texture` and never writes it, so
 # _apply_state_texture stays the one writer, and a texture swap (walk art, downed art, a frame
 # animation's borrow) is rebound on the next push with nothing to announce it.
-func show_status(wet: float, chill: float, icicles: float, clock: float, seed: float) -> void:
+func show_status(wet: float, chill: float, icicles: float, clock: float, seed: float,
+		wounded := 0.0) -> void:
 	_wet = wet
 	_chill = chill
 	_icicles = icicles
+	_wounded = wounded
 	_clock = clock
 	_seed = seed
 	_sync_material()
@@ -307,7 +310,7 @@ func tint() -> Color:
 # The one writer of material_override: the status material while a state shows, the tint is brighter
 # than the art or snow has settled, the engine's own otherwise.
 func _sync_material() -> void:
-	var states := _wet > 0.0 or _chill > 0.0 or _icicles > 0.0 or _cap > 0.0
+	var states := _wet > 0.0 or _chill > 0.0 or _icicles > 0.0 or _wounded > 0.0 or _cap > 0.0
 	if (not states and _overbright == Vector3.ONE) or texture == null:
 		if material_override != null:
 			material_override = null
@@ -331,7 +334,7 @@ func _sync_material() -> void:
 		_status_material.set_shader_parameter("frame_origin", StatusArt.frame_of(texture).position)
 	if material_override != _status_material:
 		material_override = _status_material
-	StatusLook.push(_status_material, _wet, _chill, _icicles, _clock, _seed)
+	StatusLook.push(_status_material, _wet, _chill, _icicles, _clock, _seed, _wounded)
 	_status_material.set_shader_parameter("overbright", _overbright)
 	_status_material.set_shader_parameter("snow_cap", _cap)
 	_status_material.set_shader_parameter("snow_cap_hue", _cap_color)
