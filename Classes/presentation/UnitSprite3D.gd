@@ -112,6 +112,12 @@ var _wet := 0.0
 var _chill := 0.0
 var _icicles := 0.0
 var _wounded := 0.0   # #965
+# Crisis (#1094): how much of it shows, and whose veins. Drawn as material_overlay, over whatever
+# material the sprite wears.
+var _crisis := 0.0
+var _veins: CrisisVeins
+var _crisis_material: ShaderMaterial
+var _vein_picture: ImageTexture   # the one the material was last given
 var _clock := 0.0
 var _seed := 0.0
 # The part of the tint ABOVE 1.0, per channel (#1251). The engine sprite carries its tint as a
@@ -122,6 +128,7 @@ var _cap := 0.0
 var _cap_color := Color.WHITE
 
 const STATUS_SHADER := preload("res://Classes/presentation/unit_status.gdshader")
+const CRISIS_SHADER := preload("res://Classes/presentation/unit_crisis.gdshader")
 const STATUS_GHOST_SHADER := preload("res://Classes/presentation/unit_status_ghost.gdshader")
 
 
@@ -261,19 +268,22 @@ func set_walking_visual(walking: bool) -> void:
 # --- element states (#358) ---------------------------------------------------------------------
 
 
-# THE one door to what this sprite shows of a unit's element states and its Wounded condition: fade
-# levels 0..1 and the status clock, pushed every frame by UnitMirror. It READS `texture` and never writes it, so
-# _apply_state_texture stays the one writer, and a texture swap (walk art, downed art, a frame
+# THE one door to what this sprite shows of a unit's element states and its conditions, Wounded and
+# Crisis: fade levels 0..1 and the status clock, pushed every frame by UnitMirror. It READS `texture`
+# and never writes it, so _apply_state_texture stays the one writer, and a texture swap (walk art, downed art, a frame
 # animation's borrow) is rebound on the next push with nothing to announce it.
 func show_status(wet: float, chill: float, icicles: float, clock: float, seed: float,
-		wounded := 0.0) -> void:
+		wounded := 0.0, crisis := 0.0, veins: CrisisVeins = null) -> void:
 	_wet = wet
 	_chill = chill
 	_icicles = icicles
 	_wounded = wounded
 	_clock = clock
 	_seed = seed
+	_crisis = crisis
+	_veins = veins
 	_sync_material()
+	_sync_crisis()
 
 
 # THE one door to the snow settled on this sprite (#1269): a weather look rather than a state, pushed
@@ -338,6 +348,31 @@ func _sync_material() -> void:
 	_status_material.set_shader_parameter("overbright", _overbright)
 	_status_material.set_shader_parameter("snow_cap", _cap)
 	_status_material.set_shader_parameter("snow_cap_hue", _cap_color)
+
+
+# The one writer of material_overlay: the Crisis veins while any of them shows. The picture follows
+# `texture` as the status map does, so a walk or an animation frame is picked up on the next push.
+func _sync_crisis() -> void:
+	if _crisis <= 0.0 or _veins == null or texture == null:
+		if material_overlay != null:
+			material_overlay = null
+		return
+	if _crisis_material == null:
+		_crisis_material = ShaderMaterial.new()
+		_crisis_material.shader = CRISIS_SHADER
+		_crisis_material.render_priority = render_priority
+	var picture := _veins.picture(texture)
+	if picture == null:
+		material_overlay = null
+		return
+	if picture != _vein_picture:   # one picture per art and Crisis, so a new one means either changed
+		_vein_picture = picture
+		_crisis_material.set_shader_parameter("texture_albedo", StatusArt.sampled_texture(texture))
+		_crisis_material.set_shader_parameter("vein_picture", picture)
+		_crisis_material.set_shader_parameter("frame_origin", StatusArt.frame_of(texture).position)
+	if material_overlay != _crisis_material:
+		material_overlay = _crisis_material
+	StatusLook.push_crisis(_crisis_material, _crisis, _clock, _seed, _veins.element, _veins.steady)
 
 
 # The material a state or a bright tint is being drawn with, or null while this sprite wears neither.
@@ -470,6 +505,16 @@ func _state_texture() -> Texture2D:
 	if _walk_art and _move_texture != null:
 		return _move_texture
 	return _map_texture
+
+
+# The unit's standing and walking stills, whatever it is showing now: its Crisis veins are traced on
+# the first and moved to the second (#1094).
+func standing_art() -> Texture2D:
+	return _map_texture
+
+
+func walking_art() -> Texture2D:
+	return _move_texture
 
 
 # THE one door to `texture`. Five places spelled this decision before #629, which is what made an

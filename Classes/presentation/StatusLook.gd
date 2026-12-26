@@ -1,9 +1,10 @@
 extends Object
 class_name StatusLook
 
-# What an element state, or the Wounded condition (#965), LOOKS like worn on a unit's sprite (#358):
-# every value the status shader is told, as a `static var` with a Game-tab row on the Elemental page. Nobody should disagree about a
-# status read between boards, so these are game constants rather than a look preset.
+# What an element state, the Wounded condition (#965) or a Crisis (#1094) LOOKS like worn on a unit's
+# sprite (#358): every value the status and crisis shaders are told, as a `static var` with a Game-tab
+# row on the Elemental page. Nobody should disagree about a status read between boards, so these are
+# game constants rather than a look preset.
 #
 # The HUES are deliberately absent. `ElementPalette.color_for_state` is already the answer to what
 # colour a state is, so tuning Water or Ice under Element colours moves this too. Blood's is here,
@@ -83,6 +84,26 @@ static var blood_spatter_size := 0.62     # the ground mark across, as a share o
 static var blood_spatter_darkness := 0.95 # how much of the ground's own colour it replaces
 static var blood_spatter_shade := 0.68    # how bright its blood is beside the blood on the body
 
+# A unit in Crisis (#1094): veins of light on the body that beat like a heart. CrisisVeins traces them
+# and unit_crisis.gdshader draws them. The three colour sets go by the unit's main element.
+static var crisis_rate := 52.0            # heartbeats a minute
+static var crisis_second := 0.75          # how strong the second half of the thump-thump is
+static var crisis_flash := 0.85           # how strongly the outline lights on a beat
+static var crisis_count := 9
+static var crisis_reach := 13             # texels from where they start
+static var crisis_wander := 1.7           # how crooked, in radians
+static var crisis_rest := 0.62            # how much of a vein shows between beats
+static var crisis_speed := 26.0           # texels a second the light runs down them
+static var crisis_length := 4.0           # texels of a vein lit at once
+static var crisis_heart := 0.45           # the glow where they start
+static var crisis_dim := 0.22             # how far the body darkens under them
+static var crisis_violet := Color(0.7294, 0.3843, 1.0, 1.0)
+static var crisis_violet_pulse := Color(0.949, 0.8706, 1.0, 1.0)
+static var crisis_blue := Color(0.4941, 0.8706, 1.0, 1.0)
+static var crisis_blue_pulse := Color(1.0, 1.0, 1.0, 1.0)
+static var crisis_crimson := Color(1.0, 0.2039, 0.2745, 1.0)
+static var crisis_crimson_pulse := Color(1.0, 0.8863, 0.8392, 1.0)
+
 # A downed body the ice holds (#1506): FrozenInIce's ring of glass crystals and the faint copy of the
 # body drawn over it. Read every frame by FrozenInIce.advance, so no sweep. The face hue is Ice's.
 static var in_ice_grow_time := 0.6        # seconds the crystals take to grow in, and to shrink back out
@@ -124,3 +145,52 @@ static func push(material: ShaderMaterial, wet: float, chill: float, icicles: fl
 	material.set_shader_parameter("blood_streak_start", blood_streak_start)
 	material.set_shader_parameter("blood_streak_min", blood_streak_min)
 	material.set_shader_parameter("blood_streak_max", blood_streak_max)
+
+
+# The two colours of a Crisis, by the unit's main element: the vein, then the light that runs down it.
+# Shock and Corrosion are never a character's own element (Elemental.SIGIL_ELEMENTS), so they fall in
+# with Aether and no element at all.
+static func crisis_hues(element: Elemental.Element) -> PackedColorArray:
+	match element:
+		Elemental.Element.WATER, Elemental.Element.AIR, Elemental.Element.ICE:
+			return [crisis_blue, crisis_blue_pulse]
+		Elemental.Element.FIRE, Elemental.Element.EARTH, Elemental.Element.HEAT:
+			return [crisis_crimson, crisis_crimson_pulse]
+	return [crisis_violet, crisis_violet_pulse]
+
+
+# Seconds into this unit's heartbeat (x) and how strong the thump is (y). `seed` sets each unit on its
+# own beat, so a line of them never flashes together. `steady` is the player's no-flashing setting:
+# resting veins, no running light, and an outline that stays on.
+static func crisis_beat(clock: float, seed: float, steady: bool) -> Vector2:
+	if steady:
+		return Vector2(-1000.0, 0.5)
+	var every := 60.0 / maxf(crisis_rate, 1.0)
+	var at := fposmod(clock + seed * every, every)
+	var first := (at - 0.1) / 0.07
+	var after := (at - 0.1 - crisis_gap()) / 0.08
+	return Vector2(at, maxf(exp(-first * first), crisis_second * exp(-after * after)))
+
+
+static func crisis_gap() -> float:
+	return minf(0.26, 60.0 / maxf(crisis_rate, 1.0) * 0.3)
+
+
+static func push_crisis(material: ShaderMaterial, level: float, clock: float, seed: float,
+		element: Elemental.Element, steady: bool) -> void:
+	var hues := crisis_hues(element)
+	var beat := crisis_beat(clock, seed, steady)
+	material.set_shader_parameter("crisis", level)
+	material.set_shader_parameter("steady", 1.0 if steady else 0.0)
+	material.set_shader_parameter("beat_at", beat.x)
+	material.set_shader_parameter("beat", beat.y)
+	material.set_shader_parameter("beat_gap", crisis_gap())
+	material.set_shader_parameter("vein_hue", hues[0])
+	material.set_shader_parameter("pulse_hue", hues[1])
+	material.set_shader_parameter("vein_rest", crisis_rest)
+	material.set_shader_parameter("vein_speed", crisis_speed)
+	material.set_shader_parameter("vein_length", crisis_length)
+	material.set_shader_parameter("vein_second", crisis_second)
+	material.set_shader_parameter("vein_heart", crisis_heart)
+	material.set_shader_parameter("vein_flash", crisis_flash)
+	material.set_shader_parameter("body_dim", crisis_dim)

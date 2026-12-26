@@ -212,11 +212,20 @@ func test_an_atlas_frame_maps_its_parent_sheet() -> void:
 # shader's OWN list, in both directions: nothing pushed that is not declared, and nothing declared
 # that is left at its default.
 func test_every_status_uniform_is_pushed_and_every_push_is_a_uniform() -> void:
-	var pushed := _pushed_names("res://Classes/presentation/StatusLook.gd")
-	pushed.append_array(_pushed_names("res://Classes/presentation/UnitSprite3D.gd"))
+	_assert_pushes_match("push", "_sync_material", [UnitSprite3D.STATUS_SHADER, UnitSprite3D.STATUS_GHOST_SHADER])
+
+
+# The Crisis veins' own shader (#1094), pushed by its own pair of functions.
+func test_every_crisis_uniform_is_pushed_and_every_push_is_a_uniform() -> void:
+	_assert_pushes_match("push_crisis", "_sync_crisis", [UnitSprite3D.CRISIS_SHADER])
+
+
+func _assert_pushes_match(look_door: String, sprite_door: String, shaders: Array[Shader]) -> void:
+	var pushed := _pushed_names("res://Classes/presentation/StatusLook.gd", look_door)
+	pushed.append_array(_pushed_names("res://Classes/presentation/UnitSprite3D.gd", sprite_door))
 	assert_int(pushed.size()).override_failure_message(
 			"no set_shader_parameter found, so this law reads nothing").is_greater(0)
-	for shader: Shader in [UnitSprite3D.STATUS_SHADER, UnitSprite3D.STATUS_GHOST_SHADER]:
+	for shader in shaders:
 		var declared: Array[String] = []
 		for uniform: Dictionary in shader.get_shader_uniform_list():
 			declared.append(String(uniform["name"]))
@@ -230,8 +239,13 @@ func test_every_status_uniform_is_pushed_and_every_push_is_a_uniform() -> void:
 					"%s declares '%s' and nothing ever sets it" % [shader.resource_path, declared_name]).is_true()
 
 
-func _pushed_names(path: String) -> Array[String]:
+# The names one function pushes.
+func _pushed_names(path: String, door: String) -> Array[String]:
 	var source := FileAccess.get_file_as_string(path)
+	var from := source.find("func %s(" % door)
+	assert_int(from).override_failure_message("%s has no %s()" % [path, door]).is_greater(-1)
+	source = source.substr(from)
+	source = source.substr(0, source.find("\n\n\n"))
 	var re := RegEx.create_from_string("set_shader_parameter\\(\"(\\w+)\"")
 	var names: Array[String] = []
 	for found: RegExMatch in re.search_all(source):

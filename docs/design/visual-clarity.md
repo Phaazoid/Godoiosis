@@ -7,7 +7,7 @@ its child [#49 Action Queue UX](https://github.com/Phaazoid/Godoiosis/issues/49)
 This is a *guidelines* doc, not a spec — it captures the principles we're holding the work to,
 plus the running order of the queue-UX checklist. Update it as items land.
 
-**Canon checked through #1649 (2026-11-09); only an entry trips a watch (#1654) folded in 2026-11-11; #1660 slice 2 (the wind leans on a shove) folded in 2026-11-12; #1657 (drowning becomes its own state) folded in 2026-11-12; #1319 slice 10 (two key hints in the top-right strip) folded in 2026-11-30; #1710 (an aim's squad lines take each squad's own side) folded in 2026-12-06; #965 (a Wounded unit bleeds) folded in 2026-12-25.**
+**Canon checked through #1649 (2026-11-09); only an entry trips a watch (#1654) folded in 2026-11-11; #1660 slice 2 (the wind leans on a shove) folded in 2026-11-12; #1657 (drowning becomes its own state) folded in 2026-11-12; #1319 slice 10 (two key hints in the top-right strip) folded in 2026-11-30; #1710 (an aim's squad lines take each squad's own side) folded in 2026-12-06; #965 (a Wounded unit bleeds) folded in 2026-12-25; #1094 (a unit in Crisis shows glowing veins) folded in 2026-12-26.**
 
 ## Principles
 
@@ -1219,7 +1219,7 @@ someone had patched that one screen. And **the freed channel's first occupant wa
 halves (dev direction, 2026-08-18), of which the first is now BUILT:**
 [#357](https://github.com/Phaazoid/Godoiosis/issues/357) puts a `StateIcons` row just above each
 unit's health bar, and [#358](https://github.com/Phaazoid/Godoiosis/issues/358) — slice 1 BUILT
-2026-09-22 for Wet and Chilled and slice 2 (the world half) 2026-09-23, Crisis split to [#1094](https://github.com/Phaazoid/Godoiosis/issues/1094)
+2026-09-22 for Wet and Chilled and slice 2 (the world half) 2026-09-23, Crisis split to [#1094](https://github.com/Phaazoid/Godoiosis/issues/1094) and BUILT 2026-12-26
 (see `presentation-effects.md` → *A unit WEARS its element state*) —
 makes the sprite itself wear its status, the channel that keeps
 states readable when [#350](https://github.com/Phaazoid/Godoiosis/issues/350)'s toggle hides the
@@ -3061,8 +3061,10 @@ hover states-row is the only marker today, and a battle-long no-safety-net state
 per unit or a generic one). "It should be very obvious a unit is in crisis mode." Scoped as the
 third consumer of [#358](https://github.com/Phaazoid/Godoiosis/issues/358)'s effect stack, then
 split out of that ticket at its grill (2026-09-22) as
-[#1094](https://github.com/Phaazoid/Godoiosis/issues/1094). The stack now exists; the one constraint
-already found is that Crisis cannot be a red TINT, since an enemy already wears one.
+[#1094](https://github.com/Phaazoid/Godoiosis/issues/1094). The one constraint found
+on the way was that Crisis cannot be a red TINT, since an enemy already wears one. **BUILT 2026-12-26:**
+glowing veins that beat, in the colour of the unit's main element. → `presentation-effects.md`, *A unit
+in CRISIS shows glowing veins*.
 
 *Authored by Claude (Opus 4.8) at @Phaazoid's direction, 2026-06-26.*
 

@@ -27,7 +27,7 @@ Seen in the real game. The first three were set aside for a use by the dev on 20
 
 ## Things that happen to a unit
 
-Browser sketches drawn for Crisis. [Open the page](https://claude.ai/artifact/28g15Eu7uUWq7mR7BY7cjX) to change the colour, ground and unit, or open [the file](source/crisis-sketches.html) in a browser. Number 8, Heartbeat veins, is taken: it is the pick for Crisis ([#1094](https://github.com/Phaazoid/Godoiosis/issues/1094)).
+Browser sketches drawn for Crisis. [Open the page](https://claude.ai/artifact/28g15Eu7uUWq7mR7BY7cjX) to change the colour, ground and unit, or open [the file](source/crisis-sketches.html) in a browser. Number 8, Heartbeat veins, is in the game: it is how a unit in Crisis looks ([#1094](https://github.com/Phaazoid/Godoiosis/issues/1094)).
 
 | **1. Lit from inside** | **2. Lifted** | **3. Everyone before them** |
 |---|---|---|
