@@ -169,6 +169,17 @@ const STORM := [Fall.RAIN, Fall.AURORA]               # the strikes beyond the b
 @export var light_pulse := 0.25             # 0..1: how far the light and the curtains swell and ebb
 @export var light_elevation := 40.0         # degrees above the horizon the light comes in at
 
+@export_group("Ball lightning")
+@export var orbs := 0.0                     # balls of lightning loose over the board, per hundred cells of it
+@export var orb_end := BallLightning.End.POP
+@export var orb_speed := 0.3                # world units a second an orb makes on its own
+@export var orb_wind := 0.5                 # the share of the board's wind that carries it
+@export var orb_height := 1.5               # world units over the ground
+@export var orb_life := 16.0                # seconds, on average
+@export var orb_size := 1.35                # times a globe's own art size
+@export var orb_light := 1.6                # the glow each throws on the ground and the units
+@export var orb_light_range := 2.8          # world units that glow reaches
+
 @export_group("Motes")
 @export var mote_shape := MoteShape.DOTS
 @export var mote_rate := 0.15               # motes born per cell of the board per second
@@ -244,7 +255,25 @@ const ROWS: Array[Dictionary] = [
 	{"prop": "bolt_height", "label": "Bolt height", "min": 4.0, "max": 120.0, "step": 1.0, "fall": STORM,
 		"tip": "How far above the board a bolt starts."},
 	{"prop": "bolt_element", "label": "Bolt colour", "options": ELEMENT_NAMES, "fall": STORM,
-		"tip": "Whose colour a bolt's glow takes: a thunderstorm's is Shock, an aetheric storm's Aether."},
+		"tip": "Whose colour a bolt's glow and the ball lightning take: a thunderstorm's is Shock, an aetheric storm's Aether."},
+	{"prop": "orbs", "label": "Ball lightning", "min": 0.0, "max": 6.0, "step": 0.1, "fall": STORM,
+		"tip": "How many balls of lightning are loose over every hundred cells of the board. Looks only: they hit nobody. Never fewer than one, nor more than 16. 0 is none."},
+	{"prop": "orb_end", "label": "Orb end", "options": ["Fade", "Pop"], "fall": STORM,
+		"tip": "How an orb goes. The photosensitivity setting makes every one of them fade."},
+	{"prop": "orb_speed", "label": "Orb speed", "min": 0.0, "max": 4.0, "step": 0.05, "fall": STORM,
+		"tip": "How fast an orb moves on its own, cells a second."},
+	{"prop": "orb_wind", "label": "Orb wind share", "min": 0.0, "max": 2.0, "step": 0.05, "fall": STORM,
+		"tip": "The share of the board's wind an orb is carried by."},
+	{"prop": "orb_height", "label": "Orb height", "min": 0.05, "max": 4.0, "step": 0.05, "fall": STORM,
+		"tip": "How high over the ground an orb floats, in cells."},
+	{"prop": "orb_life", "label": "Orb life", "min": 2.0, "max": 60.0, "step": 0.5, "fall": STORM,
+		"tip": "Seconds an orb lasts, on average."},
+	{"prop": "orb_size", "label": "Orb size", "min": 0.4, "max": 2.5, "step": 0.05, "fall": STORM,
+		"tip": "Times a globe's own size, about a third of a cell across."},
+	{"prop": "orb_light", "label": "Orb light", "min": 0.0, "max": 6.0, "step": 0.05, "fall": STORM,
+		"tip": "How brightly an orb lights the ground and the units near it."},
+	{"prop": "orb_light_range", "label": "Orb light reach", "min": 0.5, "max": 6.0, "step": 0.1, "fall": STORM,
+		"tip": "How far that light reaches, in cells."},
 	{"prop": "flake_sway", "label": "Flake sway", "min": 0.0, "max": 3.0, "step": 0.05, "fall": FLAKES,
 		"tip": "How far a flake wanders side to side as it falls, cells a second."},
 	{"prop": "flake_swirl", "label": "Swirl", "min": 0.0, "max": 8.0, "step": 0.05, "fall": FLAKES,
