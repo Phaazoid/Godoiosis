@@ -2,7 +2,7 @@
 
 **Status: an idea wall plus two locked decisions.** *(It has outgrown the name: the Decisions section below now holds twenty-six built or ruled sections and most of this file, and the idea wall is the four Tiers after it.)* Solicited by the dev on 2026-08-12, the day Stage 0 (#203) passed its GO gate: *"a full thought experiment, all ideas on the wall."* Nothing below the Decisions section is a commitment — it is the candidate pool for #176's stage 5 and beyond *([#176](https://github.com/Phaazoid/Godoiosis/issues/176) closed 2026-10-08; an idea from the pool is now filed as its own issue when it is taken up, as #551 and #1460 are)*, kept so it can't evaporate from chat. The look-dev scene (`Scenes/LookDev/LookDev.tscn`) is the standing playground where any of it gets prototyped before it's real — and since #212 (2026-08-15) the **Moods tab** in the dev-tools window tunes the *shipping* view live, so a value on this wall can be judged on a real board rather than in the diorama. **It is a playground, not a scratch scene ([#393](https://github.com/Phaazoid/Godoiosis/issues/393), 2026-08-19)** — seven presentation suites *(nine now, plus a law test)* fixture on it, `Battle3D.tscn` loads its MeshLibrary, and `BoardMirror`/`BoardOverlays` read textures out of `Art/LookDev/`, so it is edited with the same care as shipping code. Its four moods stopped being a second copy at the same time: `look_dev.gd` held them as a hardcoded `PRESETS` table, seeded from the same values four of the twelve `LookPreset` files now carry, and it resolves them by NAME through `LookKnobs` instead.
 
-**Canon checked through #1489 (2026-10-24); #1509 (a drawn weather leaves the look preset alone) folded in 2026-10-27; #894 (the ground ghost over the aim fill) folded in 2026-10-30; #1601 (a cancelled first aim takes its ground ghosts) folded in 2026-11-03; #1315 (meshlib item ids are stable by name) folded in 2026-11-05; #1506 (a body the ice holds, drawn frozen into it) folded in 2026-11-07; #1660 (the snows' rules) folded in 2026-11-11; #1660 slice 2 (the wind a rule beside its look) folded in 2026-11-12; #1657 (drowning becomes its own state) folded in 2026-11-12; #1319 slice 8 (Smoked on every list of a unit's states) folded in 2026-11-30; #965 (a Wounded unit bleeds) folded in 2026-12-25; #1630 + #584 (frozen tiles get their own ice) folded in 2026-12-25.**
+**Canon checked through #1489 (2026-10-24); #1509 (a drawn weather leaves the look preset alone) folded in 2026-10-27; #894 (the ground ghost over the aim fill) folded in 2026-10-30; #1601 (a cancelled first aim takes its ground ghosts) folded in 2026-11-03; #1315 (meshlib item ids are stable by name) folded in 2026-11-05; #1506 (a body the ice holds, drawn frozen into it) folded in 2026-11-07; #1660 (the snows' rules) folded in 2026-11-11; #1660 slice 2 (the wind a rule beside its look) folded in 2026-11-12; #1657 (drowning becomes its own state) folded in 2026-11-12; #1319 slice 8 (Smoked on every list of a unit's states) folded in 2026-11-30; #965 (a Wounded unit bleeds) folded in 2026-12-25; #1538 and #1460 (ozone and heat haze on crisp tiles) folded in 2026-12-26; #1630 + #584 (frozen tiles get their own ice) folded in 2026-12-25.**
 
 ---
 
@@ -1390,9 +1390,9 @@ is a Game-tab row on a **Gas** tab; what one GAS looks like is its `GasLook` und
   overlaps or renumbering pinned ones.
 - **A tear-out's diorama carries its gas**: a lifted region reads the same field at the stage offset,
   only from the cells that went up. Gas on cells IN FLIGHT is hidden until they land.
-- **Ozone (Thunder until #1335) has one CPU flash schedule** per 2x2 cluster, and a bolt belongs to a STRIKE, not a cell:
-  each cluster's glow point is where the volume lights and the one bolt stands, so the two cannot
-  drift apart. Under photosensitivity every cloud holds a steady dim glow and the bolts never show.
+- **Ozone (Thunder until #1335) has one CPU flash schedule** per 2x2 cluster, and its arcs belong to a STRIKE, not a cell:
+  the schedule that lights the film also lights the arcs and throws the motes, so they cannot
+  drift apart. Under photosensitivity the film holds a steady dim glow and no arc or mote ever shows.
 - **Frost's sparkle is the pixel snow.** The volume's own glints (a distance-to-the-ray test per
   falling grid cell) were deleted with their two knobs and `GasLook.sparkle`.
 - **3D only, declared** (#292's ledger): the flat 2D view has no drawing of gas at all, and the mirror
@@ -1410,9 +1410,9 @@ is a Game-tab row on a **Gas** tab; what one GAS looks like is its `GasLook` und
 
 What headless tests can see is the CPU half: the uniform block against the shader's own declaration,
 the dispatch rectangles, the region boxes, the board textures against the store, the floor's
-vertices on a corner cell, the puff counts per mix, one bolt per strike under its glow, the haze's
+vertices on a corner cell, the puff counts per mix, a strike's arcs on its own tiles, the haze's
 lower boxes, and the real key showing the floor and fading the cloud. Nothing rendered. Not built
-here: a hovered unit shining through the gas, a live per-gas tuning page.
+here: a hovered unit shining through the gas, a live tuning page for the cloud gases' looks.
 
 **A tile-card line for gas, and room for eight kinds** (#1324 slice 5, 2026-10-21). The tile card's
 **Air** section names each gas on the cell with its level and what it does to the air, then the cell's
@@ -1438,10 +1438,9 @@ ignition puts thick smoke on its cell. Three presentation pieces came with it, a
 **Alt's outline draws a spreading fire's smoke.** The round now runs the gas before the tiles, so
 `GasField.next_round` (the outline) already holds the smoke the fire front will give off this round.
 
-**Ozone wears the old Thunder look** (#1335, 2026-10-22). `Gas.Kind.THUNDER` was renamed `OZONE` and
-`GasLooks/THUNDER.tres` moved to `OZONE.tres` unchanged: its glow and pixel lightning now read as the
-charge a strike leaves. Every shock hit leaves thin ozone on the cells it struck and the cells its current
-ran through, ghosted before Execute with the kind's puff like any deposit. A first pass, for the dev to tune.
+**Ozone took the old Thunder look** (#1335, 2026-10-22; replaced by #1538, below). `Gas.Kind.THUNDER` was
+renamed `OZONE` and `GasLooks/THUNDER.tres` moved to `OZONE.tres`. Every shock hit leaves thin ozone on the cells it struck and the cells its current
+ran through, ghosted before Execute with the kind's puff like any deposit.
 
 **A hit that shoves blows the gas, and Alt outlines from where it lands** (#1332, 2026-10-22; the rule is
 deep-alchemy.md -> *What is built*). No new art: a push is a cleared tile plus an ordinary deposit, so
@@ -1460,18 +1459,42 @@ stranding move draws (dev, 2026-10-23: the same red), on hover, selection, both 
 either side.
 
 **Heat haze takes the eighth and last slot** (#1427, 2026-10-23; the rule is deep-alchemy.md -> *What is
-built*). `GasLooks/HEAT_HAZE.tres` is a first pass for the dev to tune in the inspector:
-- **Volume:** a faint, warm, fast-rising plume, with an amber albedo, `extinction` 1.6 (steam's is 5), a
-  tall thin column, almost no floor pool and a dim warm emission.
-- **Pixel art:** PLUME puffs, a WAVES floor, a WISP extra, `soft`, a quick boil and sway.
-
-A render probe confirmed it draws: cream-amber puffs that grow with the level. It reads as a warm
-cloud rather than a shimmer. A refractive shimmer would be a screen-space shader of its own and is not
-built: [#1460](https://github.com/Phaazoid/Godoiosis/issues/1460), open.
+built*). Its first look was a faint warm cloud, replaced by #1460, below.
 
 No shader changed: the per-kind arrays were already eight wide. Every kind is now spent, so
 `tests/law/test_gas_look_coverage.gd` also reds a kind count past the cells texture's one-byte mask,
 which a ninth kind would overflow.
+
+**Ozone and heat haze are drawn on the ground, not as clouds** ([#1538](https://github.com/Phaazoid/Godoiosis/issues/1538),
+[#1460](https://github.com/Phaazoid/Godoiosis/issues/1460), BUILT 2026-12-26). The dev picked both from mocks
+(2026-12-25): ozone the crackle, "a little bit of motes" added; heat haze the ripple, plus crisp tiles and
+rising curls, because he could not tell which tiles the ripple covered.
+- **The tile film** (`gas_film.gdshader`, `GasMirror._build_film`): the gas's colour laid on exactly the cells it
+  holds, stronger as it thickens, with a line round the outside of the patch only. It is the fog floor's
+  mesh, so slopes, sunken water and a tear-out come with it, and it sorts under every marking. Two film
+  gases on one cell blend, and take turns along a shared line in dashes.
+- **The film carries the gas's own faint marks** (`film_marks`: waves for heat, zigzags for ozone, the held-Alt
+  floor's patterns through one shared `gas_pattern.gdshaderinc`). They were not in the mock. On Level 1's
+  grass a real attack range and a flat thin haze come out nearly the same tan, so no colour could keep them
+  apart; no range has a pattern. Zero leaves the film plain.
+- **Heat curls**: `curls` per level on each tile. One straight strand is drawn, and the shader bows it by a
+  slow sine, so it can curve but never zigzag.
+- **Arcs and motes**: `arcs` per level at each strike, on that strike's own tiles, each throwing `motes` sparks.
+  `motes_idle` is the share that also wink between strikes: few, or it looks like frost's snow.
+- **The shimmer** (`GasShimmerEffect`, `gas_shimmer.glsl`) runs in two halves, because what must stay still is
+  drawn between them. GROUND bends the bare board before the transparent pass; the engine then draws the
+  film, the markings and the sprites; STANDING bends only what stands above the ground, by the offsets
+  GROUND kept. **Health readouts are left out by where they stand** (`GasMirror.readouts_source`). Curls, arcs and
+  motes (`gas_spark.gdshader`, the puffs' second pass) have no depth of their own, so they stay crisp too.
+- **GROUND must refuse a pixel that is not drawn yet.** A sprite's depth is in the buffer before its colour is,
+  and a flower tuft's lowest pixels sit too low to count as standing: the first build smeared black beside
+  each tuft. It also never drags ground across a ledge.
+- **A film gas has no cloud and no puffs** (`extinction` 0, `puffs` off): it is never marched, and a cloud sharing
+  its cell looks exactly as it would alone.
+- **Cost, 1080p, thick haze seen close: about 1.2 to 1.6 ms for the shimmer** in most readings (they ranged
+  from nothing to 2.2), and about 0.1 ms zoomed out. That is close to what a steam cloud costs, and ozone alone
+  costs a few tenths. Another session was using the card, so read these as rough.
+- **Every value is a slider** (`GasLook.ROWS`, on the Air & gas page). **Look again with `tools/gas_look_probe/`.**
 
 ### Weather: rain and the storm ([#1260](https://github.com/Phaazoid/Godoiosis/issues/1260), BUILT 2026-10-08)
 
@@ -1805,7 +1828,7 @@ Proven Squeenix-style ingredients Stage 0 didn't include. All stage-5 material.
 
 - **Decals as persistent battle scars**: scorch after a fire, frost creep for CHILLED, footprints in mud/snow lasting the mission. Cheap, stateful storytelling. **The first Decal shipped as #358's damp blot**, and any other takes its ground-only cull mask (`BoardOverlays.GROUND_RENDER_LAYER`) for the same reason -- see *A unit WEARS its element state*.
 - **SSR so FROZEN water is literally a mirror** — beauty that *communicates the state*.
-- Heat-haze distortion above fire and torches (screen-texture displacement). *(A refractive pass is filed for gas as [#1460](https://github.com/Phaazoid/Godoiosis/issues/1460), open.)*
+- Heat-haze distortion above fire and torches (screen-texture displacement). *(Built for the heat haze GAS by [#1460](https://github.com/Phaazoid/Godoiosis/issues/1460), `GasShimmerEffect`; fire and torches have none.)*
 - Wind sway on foliage sprites — gusts synced to the *Gust* carving. **The sway is BUILT by [#1286](https://github.com/Phaazoid/Godoiosis/issues/1286) off the board's wind** (*Weather: wind*); the sync to the *Gust* carving is not.
 - Drifting cloud shadows (animated fog-density or projected noise). **BUILT by [#1286](https://github.com/Phaazoid/Godoiosis/issues/1286) (2026-10-10)** as a full-screen pass darkening the ground under drifting noise (`cloud_shadow.gdshader`); see *Weather: wind*.
 - Hovered-unit rim light replacing the 2D modulate highlight.

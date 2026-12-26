@@ -10,7 +10,7 @@ extends Node
 #   mode=map     prints the board's terrain, heights and holes
 #   mode=board   one 3x2 patch per `gas` entry in a row ("A+B:1" lays both), quiet and mid-strike.
 #                also: look=Night, ranges=1 (a real move range and a real attack range beside them),
-#                safe=1 (Photosensitivity), alt=1 (the held floor key), motion=1 (a run of frames), units=0
+#                ice=1 (freezes the patches' water), safe=1 (Photosensitivity), alt=1 (the held floor key), motion=1 (a run of frames), units=0
 #                set=OZONE/film/0.6;HEAT_HAZE/film_color/ff8030 tries values in memory
 #   mode=shock   a real Shock Rod volley, battle zoom and all
 #   mode=cost    GPU milliseconds with and without each part
@@ -162,6 +162,13 @@ func _mode_board() -> void:
 		all.append_array(cells)
 		if _args.get("units", "1") == "1":
 			_spawn("Rebecca" if i % 2 == 0 else "Aldin", cells[1], Team.Faction.PLAYER)
+	if _args.has("ice"):
+		for cell: Vector2i in all:
+			if _game._board().terrain_kind_at(cell) == Terrain.Kind.WATER:
+				var effect := ResolvedCellEffect.new()
+				effect.cell = cell
+				effect.states_added.assign([Terrain.TileState.FROZEN])
+				_game.terrain_states.apply(effect)
 	var ranged: Unit = null
 	if _args.has("ranges"):
 		ranged = _spawn("Ross", _cell_arg("mover", at + Vector2i(1, 4)), Team.Faction.PLAYER)
