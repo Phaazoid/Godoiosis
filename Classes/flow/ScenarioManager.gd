@@ -443,13 +443,15 @@ func capture_entry(unit: Unit, authored := false) -> ScenarioUnitEntry:
 		entry.capture_unit_state(unit)
 	return entry
 
-func load_scenario(path: String):
+# False when the file would not load, and the board is then untouched.
+func load_scenario(path: String) -> bool:
 	var scenario: ScenarioData = ContentRepair.load_tolerant(path)
 	if scenario == null:
 		push_error("Could not load scenario at %s" % path)
-		return
+		return false
 
 	apply_scenario(scenario, path)
+	return true
 
 # Rebuild the board from a snapshot. path is the file this board answers to ("" = none).
 func apply_scenario(scenario: ScenarioData, path := "") -> void:
