@@ -16,9 +16,9 @@
 # Two consequences of applying a WHOLE mood, both #253's own ruling arriving here:
 #   - a mood key RESTORES an ingredient you toggled off (F then 1 brings fog back), because a
 #     mood you cannot fully re-enter is not a mood;
-#   - `opening_view_cells` has no home in this scene (the rig never frames here, it free-roams),
-#     so that one knob is silently skipped -- the tolerance LookKnobs.write already gives a
-#     knob whose NODE is missing, one level down.
+#   - `opening_view_cells` has no home in this scene (the rig never frames here, it free-roams), nor
+#     do the three dust-mote rows (battle3d builds DustMotes in code, over a board and its weather,
+#     #551), so those four knobs are silently skipped -- the tolerance LookKnobs.write already has.
 #
 # Keys: 1-4 moods (Day/Sunset/Night/Overcast) - Q/E orbit - wheel zoom - WASD pan
 #       R reset cam - F fog - G glow - C depth of field - V vignette - T torch - H help
