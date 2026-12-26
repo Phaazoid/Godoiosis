@@ -465,6 +465,19 @@ const KNOBS: Array[Dictionary] = [
 		"tip": "How far a corner puff sits toward a neighbouring cell WITHOUT gas, in cells. Small keeps the puffs inside the cell's own border so the edge of the gas stays legible."},
 	{"group": "Gas: puffs and floor", "node": "GasMirror", "prop": "forecast_width", "label": "Next-round outline width", "min": 0.5, "max": 8.0, "step": 0.5,
 		"tip": "How wide next round's outline is while the floor key is held, in art pixels (a cell is 32) for each level of steam -- so thick steam next round draws three times as bold as thin."},
+
+	# --- Dust motes ---
+	# What ONE mote is (#551). How many, how bright and what colour is a board's own, so those three are Look rows.
+	{"group": "Dust motes", "node": "DustMotes", "prop": "mote_size", "label": "Mote size", "min": 1.0, "max": 6.0, "step": 0.5,
+		"tip": "How big a dust mote is, in art pixels (a cell is 32). None of these five shows anything until the board's Mood has some: Moods, Fog & DoF, Mote density."},
+	{"group": "Dust motes", "node": "DustMotes", "prop": "forward_glow", "label": "Forward glow", "min": 0.0, "max": 0.95, "step": 0.01,
+		"tip": "How much brighter a mote gets when it hangs between you and the sun. 0 lights every mote the same from any side; high makes a backlit board sparkle and one lit from behind you nearly bare."},
+	{"group": "Dust motes", "node": "DustMotes", "prop": "mote_height", "label": "Mote height", "min": 0.2, "max": 6.0, "step": 0.1,
+		"tip": "How far over the ground motes hang, at most, in cells. The same number of motes fills the taller air, so higher is also thinner."},
+	{"group": "Dust motes", "node": "DustMotes", "prop": "drift", "label": "Mote drift", "min": 0.0, "max": 0.5, "step": 0.01,
+		"tip": "How fast a mote wanders, in cells a second at most. The board's wind adds a little of its own. 0 hangs them still on a calm board."},
+	{"group": "Dust motes", "node": "DustMotes", "prop": "mote_life", "label": "Mote life", "min": 1.0, "max": 30.0, "step": 0.5,
+		"tip": "How many seconds a mote hangs before it has faded out and another has faded in elsewhere. The number in the air stays the same; short makes them come and go faster."},
 ]
 
 # Board-markup values that are NOT node properties (#212 slice 2, moved here whole by #373). A
@@ -2005,6 +2018,7 @@ const GROUP_TABS: Dictionary[String, String] = {
 	"Camera handling": "Camera",
 	"Playback framing": "Playback",
 	"World": "World",
+	"Dust motes": "World",
 	# Water took its OWN sub-tab once every dial went per type (#552): twenty-one rows under the prop
 	# lamps on World is a scroll rather than a panel. Two groups into one tab, and since a group draws
 	# its own heading inside a tab it reads as Water (deep) / Water (shallow) -- which is also why the

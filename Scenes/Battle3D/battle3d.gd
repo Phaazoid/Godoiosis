@@ -129,6 +129,7 @@ var _gas: GasMirror = null
 var _veins: VeinMirror = null
 var _weather: WeatherMirror = null
 var _wind: WindMirror = null
+var _dust_motes: DustMotes = null
 # Which grid VERTEX the pointer is nearest (#427 slice 4). Stored beside the cell rather than derived
 # from it: it changes as the cursor crosses the MIDDLE of a cell, so the cell early-out below would
 # freeze it for the whole tile.
@@ -263,6 +264,13 @@ func _ready() -> void:
 	_wind.weather = _weather
 	_wind.stands_down = func() -> bool: return view == View.FLAT_2D
 	add_child(_wind)
+	# The dust hanging in a clear board's air (#551), how much of it the board's Mood says. Named, because
+	# LookKnobs and GameKnobs rows address it.
+	_dust_motes = DustMotes.new()
+	_dust_motes.name = "DustMotes"
+	_dust_motes.weather = _weather
+	_dust_motes.stands_down = func() -> bool: return view == View.FLAT_2D
+	add_child(_dust_motes)
 	var dev_overlay: Node = _main.get_node_or_null("DevOverlay")
 	if dev_overlay is Window:
 		(dev_overlay as Window).visible = false
@@ -365,6 +373,7 @@ func _on_board_loaded() -> void:
 	clear_keyframes()
 	rebuild()
 	_apply_board_look()   # before fit_camera: the preset carries pitch/FOV, which framing reads
+	_dust_motes.redeal()
 	fit_camera()
 	_pointer_cell = BoardSpace.NO_CELL
 	_overlays.clear(BoardOverlays.Layer.HOVER)
@@ -890,6 +899,8 @@ func _cover_effects(board: AABB) -> void:
 		_weather.cover(board)
 	if _wind != null:
 		_wind.cover(board)
+	if _dust_motes != null:
+		_dust_motes.cover(board)
 	_unit_mirror.cover_status(board)
 
 

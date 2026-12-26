@@ -111,6 +111,9 @@ const SPECK_RENDER_PRIORITY := FOG_CARD_RENDER_PRIORITY + 1
 # only, so the two never draw together.
 const AURORA_RENDER_PRIORITY := CLOUD_RENDER_PRIORITY - 1
 const MOTE_RENDER_PRIORITY := SPECK_RENDER_PRIORITY
+# The dust hanging in clear air (#551) does draw beside the wind's specks, so it has a slot of its own:
+# over them, and under every piece of markup and every unit, so no mote ever covers either.
+const DUST_RENDER_PRIORITY := SPECK_RENDER_PRIORITY + 1
 # The ice on frozen cells (#1630) is the board's own surface, so it draws first of everything see-through:
 # the aurora's light, the clouds' shadows, the fog, the gas and every piece of markup lie over it.
 const ICE_RENDER_PRIORITY := AURORA_RENDER_PRIORITY - 1

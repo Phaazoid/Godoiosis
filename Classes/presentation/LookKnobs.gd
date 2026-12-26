@@ -117,6 +117,15 @@ const KNOBS: Array[Dictionary] = [
 	{"group": "Fog", "node": "WorldEnvironment", "prop": "environment:volumetric_fog_anisotropy", "label": "Fog anisotropy", "min": -0.9, "max": 0.9, "step": 0.01,
 		"tip": "Which way the fog throws light. Positive scatters it forward, so a bright haze gathers around whatever is lighting it; negative scatters back toward the source; 0 scatters evenly in all directions."},
 
+	# --- Dust motes ---
+	# How much dust a board's air holds (#551). What a mote IS -- size, drift, life -- is the Game tab's.
+	{"group": "Dust motes", "node": "DustMotes", "prop": "density", "label": "Mote density", "min": 0.0, "max": 8.0, "step": 0.1,
+		"tip": "Motes in the air over each tile. 0 is none, and costs nothing. 1 is sparse, 3 medium, 8 thick.\n\nThey are lit by the sun and go dark in shadow, so they read best under a LOW sun; on a bright day they mix with the flowers in the grass. They draw under a clear sky only, and only in the 3D view."},
+	{"group": "Dust motes", "node": "DustMotes", "prop": "brightness", "label": "Mote brightness", "min": 0.0, "max": 3.0, "step": 0.01,
+		"tip": "How strongly a mote catches the light on it. It multiplies the sun's own energy, so a night Mood's motes stay faint until this is raised."},
+	{"group": "Dust motes", "node": "DustMotes", "prop": "tint", "label": "Mote tint",
+		"tip": "The dust's own colour, on top of the colour of the light. Warm reads as dust, green as pollen, pale blue as frost."},
+
 	# --- Camera framing ---
 	# FRAMING only: how the board is composed, which is mood and travels with a preset. How the
 	# camera DRAGS -- zoom limits, pan speed, smoothing, orbit sensitivity -- left for GameKnobs

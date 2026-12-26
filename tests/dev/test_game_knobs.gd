@@ -24,8 +24,8 @@ extends GdUnitTestSuite
 # SCENE_PATH stays a STRING: the knob-coverage law below reads the .tscn as TEXT. The scene is
 # preloaded separately because a per-test load() reloads the 5 MB mesh library every case (#621).
 const SCENE_PATH := "res://Scenes/Battle3D/Battle3D.tscn"
-# Knob nodes battle3d BUILDS in _ready rather than the scene authoring them (#508's GasMirror).
-const BUILT_IN_CODE := ["GasMirror"]
+# Knob nodes battle3d BUILDS in _ready rather than the scene authoring them (#508's GasMirror, #551's DustMotes).
+const BUILT_IN_CODE := ["GasMirror", "DustMotes"]
 const SCENE: PackedScene = preload("res://Scenes/Battle3D/Battle3D.tscn")
 const H := preload("res://tests/support/squad_fixtures.gd")   # the guard-link sweep case needs units
 

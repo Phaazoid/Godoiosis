@@ -1,6 +1,6 @@
-[gd_resource type="Resource" script_class="LookPreset" format=3]
+[gd_resource type="Resource" script_class="LookPreset" format=3 uid="uid://br0xcfgsmtcqy"]
 
-[ext_resource type="Script" path="res://Classes/presentation/LookPreset.gd" id="1_anlc1"]
+[ext_resource type="Script" uid="uid://c2kkh85l4j1q0" path="res://Classes/presentation/LookPreset.gd" id="1_anlc1"]
 
 [resource]
 script = ExtResource("1_anlc1")
@@ -17,10 +17,13 @@ values = {
 "CameraRig|fit_margin_cells": 1.0,
 "CameraRig|focus_band_far": 4.0,
 "CameraRig|focus_band_near": 5.0,
+"DustMotes|brightness": 0.5,
+"DustMotes|density": 0.0,
+"DustMotes|tint": Color(1, 0.9, 0.72, 1),
 "Sun|directional_shadow_max_distance": 100.0,
 "Sun|light_color": Color(1, 0.88, 0.45, 1),
 "Sun|light_energy": 1.8,
-"Sun|rotation_degrees:x": -33.999992,
+"Sun|rotation_degrees:x": -33.999985,
 "Sun|rotation_degrees:y": -69.99999,
 "Sun|shadow_bias": 0.1,
 "Sun|shadow_enabled": true,
