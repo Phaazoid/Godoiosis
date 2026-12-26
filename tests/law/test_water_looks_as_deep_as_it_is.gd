@@ -286,6 +286,11 @@ const SHOCK_GLOBALS := ["water_shock_mask", "water_shock_age", "water_shock_life
 # because every water cell dips by the one amount (dev ruling, 2026-10-08). Closed, both directions.
 const BASIN_GLOBALS := ["water_basin_drop"]
 
+# ICE data: the FIFTH declared exemption (#584). Which cells are frozen, over the board mask's own rect: a
+# state something else put on the water, so it names neither type and nobody tunes it. Closed, both
+# directions.
+const ICE_GLOBALS := ["water_ice_mask"]
+
 # PHASE globals: the ones that set WHERE a wave is rather than how strong it is. Interpolating one
 # across the depth seam is #646, and the closed list is the BOARD_GLOBALS shape for the same reason
 # -- the suffix check below catches a renamed or duplicated wave knob, but a NEW kind of phase knob
@@ -324,8 +329,8 @@ func test_every_water_knob_is_spelled_the_same_in_all_three_places() -> void:
 	for name in declared:
 		# Board data and event data are both spelled in TWO of the three places -- no knob row,
 		# because nobody tunes the shape of the board and the shock's own values live on the effect.
-		# ...and so is the basin drop, which is derived from a static knob.
-		if not BOARD_GLOBALS.has(name) and not SHOCK_GLOBALS.has(name) and not BASIN_GLOBALS.has(name):
+		# ...and so are the basin drop, which is derived from a static knob, and the ice's mask.
+		if not (BOARD_GLOBALS + SHOCK_GLOBALS + BASIN_GLOBALS + ICE_GLOBALS).has(name):
 			tunable.append(name)
 
 	var rows: Dictionary[String, bool] = {}
@@ -363,6 +368,7 @@ func test_no_water_uniform_is_ambiguous_about_its_type() -> void:
 	var shared_side: Array[String] = []
 	var shock_side: Array[String] = []
 	var basin_side: Array[String] = []
+	var ice_side: Array[String] = []
 	for name in _declared_globals():
 		if BOARD_GLOBALS.has(name):
 			board_side.append(name)
@@ -375,6 +381,9 @@ func test_no_water_uniform_is_ambiguous_about_its_type() -> void:
 			continue
 		if BASIN_GLOBALS.has(name):
 			basin_side.append(name)
+			continue
+		if ICE_GLOBALS.has(name):
+			ice_side.append(name)
 			continue
 		var deep := name.begins_with("water_deep_")
 		var shallow := name.begins_with("water_shallow_")
@@ -411,6 +420,10 @@ func test_no_water_uniform_is_ambiguous_about_its_type() -> void:
 			"the basin exemption is declared as %s and the shader's is %s -- a value a dev tunes " \
 			% [BASIN_GLOBALS, basin_side] + "belongs on a knob row, not in here") \
 			.contains_exactly_in_any_order(BASIN_GLOBALS)
+	assert_array(ice_side).override_failure_message(
+			"the ice exemption is declared as %s and the shader's is %s -- a value a dev tunes " \
+			% [ICE_GLOBALS, ice_side] + "belongs on a knob row, not in here") \
+			.contains_exactly_in_any_order(ICE_GLOBALS)
 
 
 # A DECLARED uniform is not a READ one, and a knob wired to a uniform nobody samples is a slider

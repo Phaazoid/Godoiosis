@@ -346,3 +346,7 @@ water_shallow_bank_wobble={
 "type": "float",
 "value": 0.55
 }
+water_ice_mask={
+"type": "sampler2D",
+"value": ""
+}

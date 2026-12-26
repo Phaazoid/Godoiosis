@@ -1500,20 +1500,20 @@ func test_terrain_icons_mirror_with_the_standing_state_exception() -> void:
 		Vector2i(1, 1): [Terrain.TileState.FROZEN],
 		Vector2i(2, 1): [Terrain.TileState.BURNING],
 		Vector2i(4, 1): [Terrain.TileState.COVER],
+		Vector2i(6, 1): [Terrain.TileState.SCORCHED],
 	})
 	_om().redraw_terrain_live(game.terrain_states)
 	await _settle()
-	# FROZEN mirrors as a flat icon; a state whose art draws OBJECTS does NOT — BoardMirror
-	# stands its 3D form on the cell instead (the flame + light IS fire; the mud bumps ARE cover,
-	# #326).
+	# SCORCHED mirrors as a flat icon; a state BoardMirror draws a 3D form of does NOT (the flame +
+	# light IS fire; the mud bumps ARE cover, #326; the ice IS frozen, #1630).
 	var fire: Texture2D = OverlayManager.TERRAIN_STATE_ICONS[Terrain.TileState.BURNING]
-	var ice: Texture2D = OverlayManager.TERRAIN_STATE_ICONS[Terrain.TileState.FROZEN]
+	var scorch: Texture2D = OverlayManager.TERRAIN_STATE_ICONS[Terrain.TileState.SCORCHED]
 	var live := _overlays.markers_of(BoardOverlays.Layer.TERRAIN)
 	assert_int(live.size()).override_failure_message(
 			"a state with a standing 3D form is also lying flat on the tile").is_equal(1)
-	assert_that(live[0]["texture"]).is_equal(ice)
-	# The PREVIEW keeps both: a pending ignite or Burrow has no 3D preview, so the ghosted
-	# icon is the only warning the player gets.
+	assert_that(live[0]["texture"]).is_equal(scorch)
+	# The PREVIEW keeps fire and cover: a pending ignite or Burrow has no 3D preview, so the ghosted
+	# icon is the only warning the player gets. A pending freeze has one (test_ice_surface).
 	_om().show_terrain_preview([
 		{"cell": Vector2i(3, 1), "state": Terrain.TileState.BURNING},
 		{"cell": Vector2i(5, 1), "state": Terrain.TileState.COVER},
