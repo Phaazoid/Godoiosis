@@ -19,6 +19,7 @@
 #     held system still carries the authored births;
 #   - a flake is born under its look's ceiling and lives only to land, so zooming out stops stretching its
 #     life, and the fade rows reach the draw (#1305);
+#   - a storm look with ball lightning draws it, one without draws none, and leaving clears it (#1308);
 #   - a tear-out's flight re-places its own cells in the ground mask and never walks the whole board, and
 #     a sky nothing reads builds no mask at all (#1562).
 extends GdUnitTestSuite
@@ -144,6 +145,7 @@ func test_every_weather_shader_parses_and_declares_what_the_mirror_sets() -> voi
 		mirror._embers.process: ["mask", "mask_origin", "cell_size", "box_min", "box_max", "keep", "rise", "wander",
 				"wind", "height"],
 		mirror._embers.draw: ["tint", "texel", "shape"],
+		mirror._orbs._material: ["quad_pixels", "texel", "radius", "still", "clock"],
 		BoardMirror.sway_material(art, false): sway,
 		BoardMirror.sway_material(art, true): sway,
 	}
@@ -1192,6 +1194,66 @@ func test_a_look_off_the_storm_falls_never_strikes() -> void:
 			.is_true()
 	assert_float(off_flash).override_failure_message("a storm drawn as snow still flashes").is_equal(0.0)
 	assert_bool(off_light).override_failure_message("a storm drawn as snow still lights the board").is_false()
+
+
+# ---- Ball lightning (#1308) --------------------------------------------------------------------
+
+# The STORM part's, gated by the look's own count: drawn at a count, none at 0 and none on a fall that is
+# no storm, and leaving the storm eases them out and takes the lights with them. Set on the look here, so
+# which weather the dev gives them to is never pinned.
+func test_a_storm_look_with_orbs_draws_them_and_leaving_it_clears_them() -> void:
+	var mirror := _mirror()
+	var look := WeatherLook.for_kind(Weather.Kind.THUNDERSTORM)
+	assert_bool(WeatherLook.STORM.has(look.fall)).override_failure_message("fixture: the thunderstorm is no storm").is_true()
+	var was := [look.orbs, look.fall]
+	var orbs := mirror._orbs
+	var shown := func() -> int: return orbs._bodies.multimesh.visible_instance_count
+	look.orbs = 0.0
+	_scene.game.scenario_manager.current_weather = Weather.Kind.THUNDERSTORM
+	mirror._process(look.grade_fade + 0.1)
+	var none: int = shown.call()
+	look.orbs = 2.0
+	mirror._process(0.016)
+	mirror._process(look.grade_fade + 0.1)
+	var some: int = shown.call()
+	var lights := orbs._lights.size()
+	look.fall = WeatherLook.Fall.SNOW
+	mirror._process(look.grade_fade + 0.1)
+	var off_storm: int = shown.call()
+	look.fall = was[1]
+	mirror._process(0.016)
+	mirror._process(look.grade_fade + 0.1)
+	_scene.game.scenario_manager.current_weather = Weather.Kind.CLEAR
+	mirror._process(look.grade_fade * 0.25)
+	var easing: int = shown.call()
+	mirror._process(look.grade_fade + 0.1)
+	var gone: int = shown.call()
+	var lights_left := orbs._lights.size()
+	look.orbs = was[0]
+	assert_int(none).override_failure_message("a look with no orbs drew some").is_equal(0)
+	assert_int(some).override_failure_message("a storm look with orbs drew none").is_greater(0)
+	assert_int(lights).override_failure_message("the orbs light nothing").is_greater(0)
+	assert_int(off_storm).override_failure_message("a storm drawn as snow kept its orbs").is_equal(0)
+	assert_int(easing).override_failure_message("leaving the storm popped its orbs out rather than easing them").is_greater(0)
+	assert_int(gone).override_failure_message("the orbs outlived their weather").is_equal(0)
+	assert_int(lights_left).override_failure_message("the orbs' lights outlived their weather").is_equal(0)
+
+
+# An orb is never drawn over a unit, and never takes a decal. Every node it draws with, its lights aside.
+func test_the_orbs_sort_under_the_units_and_off_the_ground_layer() -> void:
+	var orbs := _mirror()._orbs
+	var asked := 0
+	for node in orbs.find_children("*", "GeometryInstance3D", true, false):
+		var drawn := node as GeometryInstance3D
+		var material: Material = drawn.material_override
+		if material == null:
+			material = (drawn as MultiMeshInstance3D).multimesh.mesh.surface_get_material(0)
+		asked += 1
+		assert_int(material.render_priority).override_failure_message("%s sorts over the units" % drawn) \
+				.is_less(BoardOverlays.UNIT_RENDER_PRIORITY)
+		assert_int(drawn.layers & BoardOverlays.GROUND_RENDER_LAYER).override_failure_message(
+				"%s is on the ground's layer, so a decal would paint it" % drawn).is_equal(0)
+	assert_int(asked).override_failure_message("fixture: the orbs draw with nothing").is_greater(0)
 
 
 # ---- The ground mask under a tear-out (#1562) -----------------------------------------------------
