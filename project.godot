@@ -310,6 +310,10 @@ water_shock_mask={
 "type": "sampler2D",
 "value": ""
 }
+water_ice_mask={
+"type": "sampler2D",
+"value": ""
+}
 water_shock_age={
 "type": "float",
 "value": -1.0

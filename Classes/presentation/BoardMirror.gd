@@ -383,6 +383,15 @@ var basin_drop_pushed := 0.0
 # The board mask as last pushed. Kept because a headless ImageTexture reads back only the FIRST image
 # it was ever given, so a test asking the texture would be green on a mask that stopped updating.
 var water_mask_built: Image
+# Where that mask lies, and how many have been pushed: what the ice's own mask is painted over, and what
+# tells it the board under it was redrawn (#1630).
+var _water_mask_rect := Rect2i()
+var _water_masks_pushed := 0
+# The ice on frozen cells, and its mask as last pushed (kept as water_mask_built is, for a test to read).
+var ice: IceSurface
+var ice_mask_built: Image
+var _ice_mask := ImageTexture.new()
+var _ice_seen: Array = []
 # The tear-out's second lattice (#521): same mesh library, same cell_size, same cell coordinates,
 # and a NODE transform carrying the staged offset. A staged cell's column is written here and
 # cleared from `board`, leaving the socket the exit will thud back into. Null outside Battle3D --
@@ -521,6 +530,9 @@ func _flame_animating() -> bool:
 # that is not alight — the cost is proportional to burning cells, which is normally none.
 func _ready() -> void:
 	_push_all_water()
+	ice = IceSurface.new()
+	add_child(ice)
+	_push_ice_mask([], [])
 
 
 func _process(delta: float) -> void:
@@ -1589,7 +1601,7 @@ func _rebuild_water_mask(grid: TileMapLayer, heights: BoardHeights) -> void:
 	if rect.size.x <= 0 or rect.size.y <= 0:
 		# An empty board still owes the shader a DEFINED mask. An unset sampler reads as white,
 		# which would mean "every cell is water" -- and therefore no shore anywhere.
-		_push_mask(Image.create(1, 1, false, Image.FORMAT_RGBA8), Vector4(0.0, 0.0, 1.0, 1.0))
+		_push_mask(Image.create(1, 1, false, Image.FORMAT_RGBA8), Rect2i(0, 0, 1, 1))
 		return
 	var w := rect.size.x
 	var h := rect.size.y
@@ -1659,7 +1671,7 @@ func _rebuild_water_mask(grid: TileMapLayer, heights: BoardHeights) -> void:
 			image.set_pixel(x, y, Color(r, _deepness_at(wet, depth, w, h, x, y), b, float(bank) / 255.0))
 	# A 2D cell's y IS the world z (BoardSpace.flat), and a cell is one world unit across, so the
 	# used rect doubles as the world rect with no conversion.
-	_push_mask(image, Vector4(rect.position.x, rect.position.y, rect.size.x, rect.size.y))
+	_push_mask(image, rect)
 
 
 # G, and the DILATE that makes it usable. A water cell carries its own encoded depth; a LAND cell
@@ -1750,19 +1762,65 @@ func _bank_bits_at(grid: TileMapLayer, heights: BoardHeights, cell: Vector2i) ->
 	return bits
 
 
-func _push_mask(image: Image, rect: Vector4) -> void:
+func _push_mask(image: Image, rect: Rect2i) -> void:
 	water_mask_built = image
+	_water_mask_rect = rect
+	_water_masks_pushed += 1
 	# set_image unconditionally rather than branching to the cheaper ImageTexture.update() when the
 	# size happens to match. Two code paths for an operation that runs when TERRAIN IS EDITED buys
 	# nothing measurable, and only one of them would ever be exercised by a board that never
 	# changes shape.
 	_water_mask.set_image(image)
 	_push_water(&"water_board_mask", _water_mask)
-	_push_water(&"water_board_mask_rect", rect)
+	_push_water(&"water_board_mask_rect",
+			Vector4(rect.position.x, rect.position.y, rect.size.x, rect.size.y))
 	# Travels WITH the mask rather than from _push_all_water: it is how to decode this picture, and
 	# a mask pushed before its scale would be decoded through a zero.
 	_push_water(&"water_board_shore_range", SHORE_RANGE)
 	_push_water(&"water_board_mask_range", MASK_RANGE)
+
+
+# THE ICE (#1630, #584): which cells are frozen, and which a queued freeze would freeze. OverlayMirror's
+# poll calls this every frame; it builds only when the cells, or something the ice is laid on, have
+# moved, and otherwise only follows a tile in flight. Each store it is drawn through is gated on that
+# store's own version: the heights, the staging, the basin, and the water mask it is painted over.
+#
+# A column the camera has hidden (#1132) takes its ice with it, and keeps its place in the mask, so its
+# neighbours grow no rim where it stood.
+func show_ice(heights: BoardHeights, frozen: Array[Vector2i], queued: Array[Vector2i],
+		queued_lift: float) -> void:
+	var seen := [frozen, queued, queued_lift, _hidden_columns, _water_masks_pushed,
+			heights.dirty.version if heights != null else 0, BoardSpace.staging_version, BoardSpace.basin_version]
+	if seen == _ice_seen:
+		ice.follow()
+		return
+	_ice_seen = seen.duplicate(true)
+	# A queued freeze over ice already standing changes nothing, so it draws nothing.
+	var fresh: Array[Vector2i] = []
+	for cell in queued:
+		if not frozen.has(cell) and not fresh.has(cell):
+			fresh.append(cell)
+	_push_ice_mask(frozen, fresh)
+	ice.lay(ice.standing, _uncovered(frozen), IceSurface.LIFT, heights)
+	ice.lay(ice.planned, _uncovered(fresh), queued_lift, heights)
+
+
+func _uncovered(cells: Array[Vector2i]) -> Array[Vector2i]:
+	return cells.filter(func(cell: Vector2i) -> bool: return not is_column_hidden(cell))
+
+
+# RED frozen, GREEN about to be, one texel a cell, over the board mask's own rect -- one picture of where
+# the cells are, the shock's way. The water shader reads the red and holds that cell's water still.
+func _push_ice_mask(frozen: Array[Vector2i], queued: Array[Vector2i]) -> void:
+	var size := _water_mask_rect.size.max(Vector2i.ONE)
+	var image := Image.create(size.x, size.y, false, Image.FORMAT_RG8)
+	for cell in frozen + queued:
+		if _water_mask_rect.has_point(cell):
+			var at := cell - _water_mask_rect.position
+			image.set_pixelv(at, Color(1.0, 0.0, 0.0) if frozen.has(cell) else Color(0.0, 1.0, 0.0))
+	ice_mask_built = image
+	_ice_mask.set_image(image)
+	_push_water(&"water_ice_mask", _ice_mask)
 
 
 # WHERE A SHOCK'S CURRENT IS RUNNING, as a picture the water shader can read (#887).

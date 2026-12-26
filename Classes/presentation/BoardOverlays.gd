@@ -111,6 +111,9 @@ const SPECK_RENDER_PRIORITY := FOG_CARD_RENDER_PRIORITY + 1
 # only, so the two never draw together.
 const AURORA_RENDER_PRIORITY := CLOUD_RENDER_PRIORITY - 1
 const MOTE_RENDER_PRIORITY := SPECK_RENDER_PRIORITY
+# The ice on frozen cells (#1630) is the board's own surface, so it draws first of everything see-through:
+# the aurora's light, the clouds' shadows, the fog, the gas and every piece of markup lie over it.
+const ICE_RENDER_PRIORITY := AURORA_RENDER_PRIORITY - 1
 
 
 # A full-screen pass over the board (the fog's, the clouds', the aurora's): a 2x2 quad its shader's
@@ -1586,7 +1589,7 @@ func _surface_mesh(corners: Vector4i) -> Mesh:
 # The four corners in PlaneMesh's own frame: u east across the cell, v south down it, which is the
 # frame Terrain.height_at_uv answers in. Measured off PlaneMesh rather than assumed, so a bent quad
 # and a flat one carry the same art the same way up.
-const _QUAD_UVS: Array[Vector2] = [
+const QUAD_UVS: Array[Vector2] = [
 	Vector2(0.0, 0.0),   # NW
 	Vector2(1.0, 0.0),   # NE
 	Vector2(1.0, 1.0),   # SE
@@ -1599,29 +1602,33 @@ func _build_bent_mesh(shape: Vector4i) -> ArrayMesh:
 	var verts := PackedVector3Array()
 	var uvs := PackedVector2Array()
 	var normals := PackedVector3Array()
-	for uv in _QUAD_UVS:
+	for uv in QUAD_UVS:
 		verts.append(Vector3(
 			(uv.x - 0.5) * BoardSpace.CELL_SIZE,
 			(Terrain.height_at_uv(shape, uv.x, uv.y) - centre) * BoardSpace.ROW_HEIGHT,
 			(uv.y - 0.5) * BoardSpace.CELL_SIZE))
 		uvs.append(uv)
 		normals.append(Vector3.UP)   # unshaded markup: declared to match PlaneMesh, never lit
-	# The diagonal joins the two EQUAL corners, exactly as height_at_uv splits -- so the drawn quad
-	# and the queried surface cannot disagree. Winding replicates PlaneMesh's for each case, which is
-	# what keeps the face pointing up; the vertex ORDER is the whole of it, since a bent quad is two
-	# triangles and the wrong pair would tent the wrong way.
-	var index := PackedInt32Array([0, 1, 2, 0, 2, 3])   # NW-SE split: (NW,NE,SE) + (NW,SE,SW)
-	if shape.y == shape.w:
-		index = PackedInt32Array([2, 3, 1, 3, 0, 1])    # NE-SW split: (SE,SW,NE) + (SW,NW,NE)
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = verts
 	arrays[Mesh.ARRAY_TEX_UV] = uvs
 	arrays[Mesh.ARRAY_NORMAL] = normals
-	arrays[Mesh.ARRAY_INDEX] = index
+	arrays[Mesh.ARRAY_INDEX] = fold_index(shape)
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	return mesh
+
+
+# The two triangles of a cell's quad over QUAD_UVS, shared with the ice (IceSurface). The diagonal joins
+# the two EQUAL corners, exactly as height_at_uv splits -- so the drawn quad and the queried surface
+# cannot disagree. Winding replicates PlaneMesh's for each case, which is what keeps the face pointing
+# up; the vertex ORDER is the whole of it, since a bent quad is two triangles and the wrong pair would
+# tent the wrong way.
+static func fold_index(corners: Vector4i) -> PackedInt32Array:
+	if corners.y == corners.w:
+		return PackedInt32Array([2, 3, 1, 3, 0, 1])   # NE-SW split: (SE,SW,NE) + (SW,NW,NE)
+	return PackedInt32Array([0, 1, 2, 0, 2, 3])       # NW-SE split: (NW,NE,SE) + (NW,SE,SW)
 
 
 # Per-sort spacing keeps coplanar stacked fills apart; render_priority (set at
