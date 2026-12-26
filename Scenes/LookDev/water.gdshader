@@ -200,6 +200,12 @@ const float ROW_HEIGHT = 0.5;
 // COUNT rather than a distance field, and interpolating a category between two cells gives a hop
 // that never happened. Zero means the current never came to that cell.
 global uniform sampler2D water_shock_mask : filter_nearest, repeat_disable;
+
+// THE ICE (#584): RED is 1 where a cell is FROZEN, over the board mask's own rect. That water stops: its
+// clocks do, and the moving light on it goes. BoardMirror._push_ice_mask paints it, and the ice drawn over the
+// top (ice_surface.gdshader) reads the same picture.
+global uniform sampler2D water_ice_mask : filter_nearest, repeat_disable;
+
 // Seconds since the strike, pushed per frame by the effect's own clock -- so the crawl freezes
 // under a hitstop exactly as the bolts do, rather than running on a clock of its own.
 global uniform float water_shock_age;
@@ -281,6 +287,17 @@ float wave(vec2 p, float t, float scale) {
 // seam, buys nothing measurable here and trades it for divergence.
 float wave_at(vec2 p, float ts, float td, float d) {
 	return mix(wave(p, ts, water_shallow_wave_scale), wave(p, td, water_deep_wave_scale), d);
+}
+
+
+// 1 where the cell under this point is frozen, else 0.
+float held_by_ice(vec2 p) {
+	ivec2 texel = ivec2(floor(p) - water_board_mask_rect.xy);
+	ivec2 size = textureSize(water_ice_mask, 0);
+	if (texel.x < 0 || texel.y < 0 || texel.x >= size.x || texel.y >= size.y) {
+		return 0.0;
+	}
+	return step(0.5, texelFetch(water_ice_mask, texel, 0).r);
 }
 
 
@@ -410,8 +427,11 @@ void fragment() {
 		vec2 cell_px = floor(world_pos.xz * PIXELS_PER_CELL);
 		vec2 p = cell_px * px;
 		// Each type's own clock, never a blend of the two -- see wave_at.
-		float ts = TIME * water_shallow_wave_speed;
-		float td = TIME * water_deep_wave_speed;
+		// Under ice there is no clock at all, so everything below that moves stands still.
+		float held = held_by_ice(p + vec2(px * 0.5));
+		float clock = TIME * (1.0 - held);
+		float ts = clock * water_shallow_wave_speed;
+		float td = clock * water_deep_wave_speed;
 
 		// The surface's wave field, read once here and reused by the bands and the highlight below,
 		// because the submerged bank bends its view through the same field before those go on.
@@ -429,7 +449,7 @@ void fragment() {
 		// two lines down, so it has no business reading deep's speed -- and a blended one chirps
 		// the caustic net across the seam exactly as it did the bands.
 		bed += vec3(caustic(p, ts * CAUSTIC_SPEED, water_shallow_caustics_scale)
-				* water_shallow_caustics);
+				* water_shallow_caustics * (1.0 - held));
 		// Seen THROUGH the water, so the water tints it. Without this the bed reads as painted on
 		// the surface rather than lying beneath it.
 		vec3 through = bed * base;
@@ -465,7 +485,7 @@ void fragment() {
 		// never modulate it, or the bed reads as noise painted across the highlights. Two hard
 		// thresholds rather than a gradient, which is how pixel water reads.
 		float tone = step(0.20, w) * 0.45 + step(0.72, w) * 0.55;
-		col += base * tone * band_contrast;
+		col += base * tone * band_contrast * (1.0 - held);
 
 		// The cell seam. A lake driven off world position erases the grid, and the hover bracket is
 		// then the only thing saying where a tile ends -- so the surface draws its own boundary.

@@ -518,6 +518,7 @@ const ARC_LIGHTNING_SCRIPT := "res://Classes/presentation/ArcLightning.gd"
 const SHOCK_SPARKS_SCRIPT := "res://Classes/presentation/ShockSparks.gd"
 const STATUS_LOOK_SCRIPT := "res://Classes/presentation/StatusLook.gd"
 const VEIN_LOOK_SCRIPT := "res://Classes/presentation/VeinLook.gd"
+const ICE_SURFACE_SCRIPT := "res://Classes/presentation/IceSurface.gd"
 
 const CLASS_KNOBS: Array[Dictionary] = [
 	# --- Player settings the dev authors the DEFAULT for (#394) ---
@@ -1312,6 +1313,44 @@ const CLASS_KNOBS: Array[Dictionary] = [
 		"min": 0.0, "max": 1.0, "step": 0.01,
 		"tip": "How far that copy of the body leans from its own colours to the Ice colour."},
 
+	# --- THE ICE ON FROZEN TILES (#1630) --------------------------------------------------------
+	#
+	# Statics on IceSurface, pushed by its poll, so no arm sweeps. Outside the Water groups on purpose: those
+	# are held to the water shader's own globals, and most of these draw on ground as well.
+	{"group": "Ice surface", "label": "Ice colour", "static": "ice_tint", "script": ICE_SURFACE_SCRIPT,
+		"tip": "The body of the ice: what clear ice over water is tinted, and the wash of frost over ground."},
+	{"group": "Ice surface", "label": "White", "static": "ice_white", "script": ICE_SURFACE_SCRIPT,
+		"tip": "The ice's brightest colour: the broken rim, the cracks' lit edge, the glints and the thick rime."},
+	{"group": "Ice surface", "label": "Dark", "static": "ice_dark", "script": ICE_SURFACE_SCRIPT,
+		"tip": "The shadow under a crack, and a touch of it in the frost on ground."},
+	{"group": "Ice surface", "label": "Clarity", "static": "ice_clarity", "script": ICE_SURFACE_SCRIPT,
+		"min": 0.0, "max": 1.0, "step": 0.01,
+		"tip": "How clear the ice over water is. 1 leaves only the cracks and the rim; 0 hides the water."},
+	{"group": "Ice surface", "label": "Cloudiness", "static": "ice_cloudiness", "script": ICE_SURFACE_SCRIPT,
+		"min": 0.0, "max": 1.0, "step": 0.01,
+		"tip": "How much of the ice over water is clouded with pale patches. 0 is clean glass."},
+	{"group": "Ice surface", "label": "Cracks", "static": "ice_cracks", "script": ICE_SURFACE_SCRIPT,
+		"min": 0.0, "max": 1.0, "step": 0.01,
+		"tip": "The share of the ice's crack lines that are drawn. 0 is unbroken."},
+	{"group": "Ice surface", "label": "Frost on ground", "static": "ice_frost", "script": ICE_SURFACE_SCRIPT,
+		"min": 0.0, "max": 1.0, "step": 0.01,
+		"tip": "How thick the frost over frozen ground is. Low is a blue wash the tile's art shows through; high is nearly solid white."},
+	{"group": "Ice surface", "label": "Rim width", "static": "ice_rim_width", "script": ICE_SURFACE_SCRIPT,
+		"min": 0.0, "max": 8.0, "step": 0.1,
+		"tip": "How wide the white edge is where ice meets what is not frozen, in art pixels (32 to a tile)."},
+	{"group": "Ice surface", "label": "Roughness", "static": "ice_roughness", "script": ICE_SURFACE_SCRIPT,
+		"min": 0.0, "max": 1.0, "step": 0.01,
+		"tip": "How dull the ice is. Low gives the sun a tight, bright highlight; 1 is as matt as stone."},
+	{"group": "Ice surface", "label": "Shine", "static": "ice_shine", "script": ICE_SURFACE_SCRIPT,
+		"min": 0.0, "max": 1.0, "step": 0.01,
+		"tip": "How strongly the ice catches light at all. 0 has no highlight, whatever the roughness."},
+	{"group": "Ice surface", "label": "Glow", "static": "ice_glow", "script": ICE_SURFACE_SCRIPT,
+		"min": 0.0, "max": 1.5, "step": 0.01,
+		"tip": "How much of its own colour the ice gives off, so it still reads on a night board. Too much washes it out by day."},
+	{"group": "Ice surface", "label": "Queued freeze", "static": "ice_queued", "script": ICE_SURFACE_SCRIPT,
+		"min": 0.1, "max": 1.0, "step": 0.01,
+		"tip": "How solid the ice a queued freeze would leave is drawn. 1 looks the same as ice already there."},
+
 	# --- MATERIA VEINS (#696) ------------------------------------------------------------------
 	#
 	# The crystals VeinMirror grows along a vein and the stain under it. Read by the mirror's poll every
@@ -1974,8 +2013,7 @@ const GROUP_TABS: Dictionary[String, String] = {
 	"Water (shallow)": "Water",
 	"Water (shared)": "Water",
 	"Water basin": "Water",
-	# Elemental VFX, not just fire (#420). Ice draws as a flat Layer.TERRAIN icon with no 3D effect
-	# and so has nothing to put here yet; Cover arrives with fire because #326 ruled it the same
+	# Elemental VFX, not just fire (#420). Cover arrives with fire because #326 ruled it the same
 	# kind of thing -- a terrain STATE whose art draws objects. A new element is one line.
 	"Fire: the flames": "Elemental",
 	"Fire: light and glow": "Elemental",
@@ -1999,6 +2037,7 @@ const GROUP_TABS: Dictionary[String, String] = {
 	"Chilled around a unit": "Elemental",
 	"Wounded on a unit": "Elemental",
 	"Frozen in the ice": "Elemental",
+	"Ice surface": "Elemental",
 	# A materia vein (#696), beside the other things an element looks like on the board.
 	"Veins: colours": "Elemental",
 	"Veins: crystals": "Elemental",
@@ -2354,6 +2393,19 @@ static func read_static(name: String) -> Variant:
 		"in_ice_glow": return StatusLook.in_ice_glow
 		"in_ice_body_alpha": return StatusLook.in_ice_body_alpha
 		"in_ice_body_tint": return StatusLook.in_ice_body_tint
+		# The ice on frozen tiles (#1630).
+		"ice_tint": return IceSurface.ice_tint
+		"ice_white": return IceSurface.ice_white
+		"ice_dark": return IceSurface.ice_dark
+		"ice_clarity": return IceSurface.ice_clarity
+		"ice_cloudiness": return IceSurface.ice_cloudiness
+		"ice_cracks": return IceSurface.ice_cracks
+		"ice_frost": return IceSurface.ice_frost
+		"ice_rim_width": return IceSurface.ice_rim_width
+		"ice_roughness": return IceSurface.ice_roughness
+		"ice_shine": return IceSurface.ice_shine
+		"ice_glow": return IceSurface.ice_glow
+		"ice_queued": return IceSurface.ice_queued
 		# A materia vein (#696). Read every frame by VeinMirror's poll, so no arm sweeps.
 		"vein_fire_color": return VeinLook.vein_fire_color
 		"vein_water_color": return VeinLook.vein_water_color
@@ -3006,6 +3058,43 @@ static func write_static(host: Node3D, name: String, value: Variant) -> void:
 			return
 		"in_ice_body_tint":
 			StatusLook.in_ice_body_tint = value
+			return
+		# The ice on frozen tiles (#1630): IceSurface.follow reads them every frame.
+		"ice_tint":
+			IceSurface.ice_tint = value
+			return
+		"ice_white":
+			IceSurface.ice_white = value
+			return
+		"ice_dark":
+			IceSurface.ice_dark = value
+			return
+		"ice_clarity":
+			IceSurface.ice_clarity = value
+			return
+		"ice_cloudiness":
+			IceSurface.ice_cloudiness = value
+			return
+		"ice_cracks":
+			IceSurface.ice_cracks = value
+			return
+		"ice_frost":
+			IceSurface.ice_frost = value
+			return
+		"ice_rim_width":
+			IceSurface.ice_rim_width = value
+			return
+		"ice_roughness":
+			IceSurface.ice_roughness = value
+			return
+		"ice_shine":
+			IceSurface.ice_shine = value
+			return
+		"ice_glow":
+			IceSurface.ice_glow = value
+			return
+		"ice_queued":
+			IceSurface.ice_queued = value
 			return
 		# A materia vein (#696): VeinMirror's poll compares VeinLook.key() every frame and rebuilds.
 		"vein_fire_color":

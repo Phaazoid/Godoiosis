@@ -44,7 +44,7 @@ const TERRAIN_STATE_ICONS: Dictionary = {
 	Terrain.TileState.FROZEN: preload("res://Art/Icons/TerrainIcons/Ice.png"),
 	Terrain.TileState.COVER: preload("res://Art/Icons/TerrainIcons/Cover.png"),
 	# SCORCHED is FLAT art on purpose (#890) -- it is not in OverlayMirror.STANDING_STATES, so the
-	# diorama mirrors this icon onto the cell for free, the way FROZEN's frost does. Placeholder.
+	# diorama mirrors this icon onto the cell for free. Placeholder.
 	Terrain.TileState.SCORCHED: preload("res://Art/Icons/TerrainIcons/Scorched.png"),
 	# The ground reactions' states (#1635), flat like SCORCHED. Placeholder art.
 	Terrain.TileState.QUICKLIME: preload("res://Art/Icons/TerrainIcons/Quicklime.png"),

@@ -32,7 +32,7 @@ class SpyMirror extends BoardMirror:
 	# is the exact bug these cases exist to catch.
 	var mask_image: Image
 
-	func _push_mask(image: Image, rect: Vector4) -> void:
+	func _push_mask(image: Image, rect: Rect2i) -> void:
 		mask_image = image
 		super(image, rect)
 

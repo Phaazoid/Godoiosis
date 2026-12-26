@@ -11,7 +11,7 @@ config_version=5
 [application]
 
 config/name="Iosis"
-config/version="0.372.0"
+config/version="0.373.1"
 run/main_scene="res://Scenes/Battle3D/Battle3D.tscn"
 config/features=PackedStringArray("4.7", "Mobile")
 config/icon="res://icon.svg"
@@ -345,4 +345,8 @@ water_deep_bank_wobble={
 water_shallow_bank_wobble={
 "type": "float",
 "value": 0.55
+}
+water_ice_mask={
+"type": "sampler2D",
+"value": ""
 }
