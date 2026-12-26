@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Heat haze tile sketches</title>
+<meta name="claude:search" content="Six quick animated pixel-art sketches of a shimmering heat haze on a tactical game board, comparing ways to show exactly which tiles the gas covers and how thick it is. Switch the ground and camera distance, or reveal the real tiles to check your guess.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500&family=Figtree:wght@400;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#17121d);--ink:light-dark(#1d1426,#f1ebf6);--soft:light-dark(#5d5168,#b7abc4);--bar:light-dark(#4a2410,#4a2410);--line:light-dark(#d9d0e2,#3b3047)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
+header,main{padding-inline:max(2.5vw,16px)}
+header{padding-block:22px 14px}
+h1{font:500 clamp(32px,4.5vw,48px)/1.05 "Pixelify Sans",monospace;margin:0 0 6px}
+header p{margin:0;max-width:66ch;color:var(--soft)}
+nav{position:sticky;top:0;z-index:2;background:var(--bar);color:#fff;display:flex;flex-wrap:wrap;gap:6px 18px;padding:8px max(2.5vw,16px)}
+fieldset{border:0;margin:0;padding:0;display:flex;align-items:center;gap:2px}
+nav button{font:600 14px Figtree,system-ui,sans-serif;color:#ffe9d2;background:none;border:0;border-radius:4px;padding:0 11px;height:40px;cursor:pointer}
+nav button[aria-pressed=true]{background:#ffe9d2;color:#4a2410}
+nav button:focus-visible{outline:2px solid #fff;outline-offset:1px}
+h2{font:500 26px/1.1 "Pixelify Sans",monospace;margin:30px 0 2px}
+h2+p{margin:0 0 12px;color:var(--soft);max-width:70ch}
+.g{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px 12px}
+@media(max-width:980px){.g{grid-template-columns:repeat(2,minmax(0,1fr))}}
+figure{margin:0}
+canvas{display:block;width:100%;aspect-ratio:132/92;image-rendering:pixelated}
+figcaption{padding-top:7px;font-size:15px;line-height:1.4;color:var(--soft)}
+figcaption b{display:block;color:var(--ink);font-size:17px;font-weight:600}
+main{padding-bottom:48px}
+main{padding-top:20px}</style></head><body>
+<header><h1>Heat haze: which tiles is it on?</h1>
+<p>Rough browser sketches, not the game. Every picture has the same haze, on the same eleven tiles, some thin, some medium, some thick. Guess the tiles, then press Show the real tiles.</p></header>
+<nav id="bar"></nav><main><div class="g" id="m"></div></main>
+<script>
+{
+const SP={"Swordsman": {"w": 24, "h": 21, "src": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABgAAAAVCAYAAABc6S4mAAAB/ElEQVR4nGNkIAz+YxFjJEIfQYVgg+snzAJz3BysGZTlZBk27z/KkBrsSZIl2Az+P8vR63/9hFn/dTk5/yeUNoLp2Wu3g2kcvsIKWNANn+XoxaCmJMmwQEiOgeHpc7CgvLQkw1kGBoYnjx+T7FombILx27fD2UHtExkaC9IYci0cwbRxTgVJFjBicz0IOMydC6YPJCczKJmaMtw7fRpMg4BcRga6XqKDCA5ABt+6Bwmid69egWmQJQLy8iT5AMMCkKEgX4AMmrd4IQPDUQaGXVfOgeXcdIwYZtTUUR4HMHD852+GYA5WOB/EVooIINsCRuRIPrX/BMO7/dsZkjashSsAsfnU9FDUEgLYFILTuIaFMYbE90fPGR4+e0aSBRiGgzIVKIOB2MbOdv8nrNj8/+iFq/9fvPv0HyZPSkZDSabIEvJSUgyFfTMZ7P7PBvP5BQQZwnruM5zde4gkHzAhG/5g81KGT7cugQ0X0VQBS3zXbAcb/kKyjAGmBlacEOuD/0/u3mWQUVaGaWawTy9lcIxOR1FoYGzEsGnHfgb/VwfB/PxtZ4n2CciC/8c3b4a5ChzusLA3drYDYxAbhCd6GYPVzF6+Bq6eKEvQsVNCERgzQPkqlqEo8h1LNoItfPXxC0kWwS1EMpwBzQIYoIpFDESAgbWI7BxJwCI4AAC4tg3Map4xxgAAAABJRU5ErkJggg=="}, "Soldier": {"w": 17, "h": 21, "src": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABEAAAAVCAYAAACg/AXsAAABwklEQVR4nGNkIAz+I7EZsSlgImSAU0w2Q0JpIzYDiTLk/9ELVxnkJMUYHj1/BRaAGobVIKwGzF67HWQIGCeUNoL5IHEQG90gbC75n9/UiyIgLy0JpkFeI8k7V65eY7h29xEYg8Dy9VsY9i2ZilUtC7ILYIyPn78w8PPygA26fOseLnswXAI24OSBfWAOKCBBBoEMeL16JhjDAEgO6i2UcAEH1MkD+/7LS0mBohSOQeIgkCQp8v/TrUtgDI12jMCFG7Bx3iyYJJi/b/Z0uGZkjG4ALAWCDGDIq2lgyPOWYnj38hFD66ZX8ERmbWHGcPTEKTCdGuyJrA/FELBBvakmcAPSFRQYdvz6xeAYnQ43CGQASHzmgwcoetHzwn8QAVIIAiDFzlLcDCpsomC+hoQEQ+GJExh6MdJJQmkjg0nvdLArYAaANIPwjRcvGOSlpDCSP9bEdvTEKTBtYcLNIKL3jYHV4C8YB+Q4YlOONWv/R07ioAz4eGkXmB0xeQ0sYHHpRYBgV1dwNKYrKIAxLNp9pKTANFQea7KHaWZABqDADXZ1ZVi7ezc2i0DijHAnYTOAWAAPWJCJ5BiA4hJkQIyrkC0FAAEs8zZebvxYAAAAAElFTkSuQmCC"}, "Armored Axeman": {"w": 19, "h": 19, "src": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABMAAAATCAYAAAByUDbMAAAByElEQVR4nJ1Tz0sCURCeFY+G9MvQciUiUEsIvHjpYlf/BIkgOkl46hx5i/AknSSIKDpJF8FTXkSQMDBSk+wHaWIYHUzpujHTvsfb1XLpg2Heezvz7Tcz70nwPyjCWmIL0y+BehPPCdFYHDrdPohnZtBCwaBurw+NdocfZk8PKSG04oF06U7Z2NmD5SUv1J9fiNBmteB3yawnwiCEtVLlpMFwBAnpPBiOkC9XqjyREZr1RN4FmQdhAu6YyonJKfhS974xi64oXc9em02oPjbgL9jHtSRiPC/z9v6JvO+zB+cXaVrLdhtYUYHQv7PE/s9CLRersVktfKrYULJoLK6ZYjAcIWP70IpHM10hHhgbJmikc0UAfAg4gPW1VTi5zPE8gWPk3RownbIB8J6J6lCFO+AH2b0IjVodaoVrMAKzeFERxwe7RMxKdUx7iIx+Vs4aItWUg8NIpjJKvlQhb7RMk5oMyVQGXA4HL5fdOfR4jjFGyiTkC1fkW+03sof2B0CxDO/tFhiFpHqSzlRhv1yzdphzOklZrnhDQ1EfOgy7DgimTLw3hKNkgvzm1jZ75AMxo6C4A34y1vSZeZk3fdQAhpKJT0YkG0X0DXWH/dCbP24sAAAAAElFTkSuQmCC"}};
+const W=132,H=92,TW=18,TH=12,X0=3,Y0=7;
+const GAS=[[2,2,1],[3,2,1],[1,3,1],[2,3,2],[3,3,3],[4,3,1],[2,4,3],[3,4,3],[4,4,2],[5,4,1],[3,5,1]];
+const UN=[['Swordsman',9,18,5,2],['Armored Axeman',6,19,2,3],['Soldier',9,18,4,4],['Armored Axeman',6,19,1,5]];
+const GR={Grass:[[92,150,74],[82,136,66],1],Night:[[44,44,64],[35,35,54],.42],'Pale stone':[[206,208,200],[186,190,184],1]};
+const INK=[204,96,40],MID=[255,170,86],HI=[255,240,208];
+const LOOK=[['Ripple alone','As in the game mock: a soft warm film and the shimmer.'],['Heat curls','Small curls of hot air rise from each tile. One is thin, two medium, three thick.'],['Crisp warm tiles','The warm film fills whole tiles exactly, with a faint glowing edge round the outside. Thicker is stronger.'],['Low puffs','A small see-through puff per level, kept at foot height so units stay clear.'],['Baked ground','The tiles themselves look dried out and cracked. Thicker has more cracks.'],['Crisp tiles and curls','Both together: the film shows where, the curls show how thick.']];
+const S={Ground:'Grass',Camera:'Near'};let real=false;
+const h=(a,b=0)=>{const s=Math.sin(a*127.1+b*311.7)*43758.5453;return s-Math.floor(s)};
+const cl=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
+const lv=new Map(GAS.map(g=>[g[0]+','+g[1],g[2]]));
+const cell=(x,y)=>lv.get(Math.floor((x-X0)/TW)+','+Math.floor((y-Y0)/TH))||0;
+const soft=new Float32Array(W*H),col=new Float32Array(W*H);
+for(let y=0;y<H;y++)for(let x=0;x<W;x++){let s=0,n=0;for(let b=-7;b<=7;b+=2)for(let a=-9;a<=9;a+=2){const k=1-Math.hypot(a/10,b/8);if(k>0){s+=k*cell(x+a,y+b);n+=k}}soft[y*W+x]=s/n;let m=0;for(let d=0;d<18;d++){const c=cell(x,y+d);if(c&&d<9+c*3)m=Math.max(m,c*(1-d/30))}col[y*W+x]=m}
+let B,un;const put=(x,y,c,a=1,under=false)=>{x=Math.round(x);y=Math.round(y);if(x<0||y<0||x>=W||y>=H||a<=0)return;const i=y*W+x;if(under&&un[i])return;for(let k=0;k<3;k++)B[i*4+k]+=(c[k]-B[i*4+k])*a};
+function scene(t){const G=GR[S.Ground],a=new Uint8ClampedArray(W*H*4),u=new Uint8Array(W*H);
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=(y*W+x)*4,r=Math.floor((y+2)/5),e=(y+2)%5===0||(x+r*7)%14===0,c=S.Ground==='Grass'?(h(x>>1,y>>1)>.88?G[1]:G[0]):(e?G[1]:G[0]);a[i]=c[0];a[i+1]=c[1];a[i+2]=c[2];a[i+3]=255}
+ for(const[n,cx,ft,c,r]of UN){const s=SP[n],ox=Math.round(X0+(c+.5)*TW-cx),oy=Y0+(r+1)*TH-3-ft;for(let x=-8;x<=8;x++)for(let y=-2;y<=1;y++)if((x/8)**2+(y/2)**2<=1){const i=((oy+ft+y)*W+ox+cx+x)*4;for(let k=0;k<3;k++)a[i+k]*=.65}
+  for(let y=0;y<ft;y++)for(let x=0;x<s.w;x++){const j=(y*s.w+x)*4;if(s.d[j+3]<128)continue;const X=ox+x,Y=oy+y;if(X<0||Y<0||X>=W||Y>=H)continue;const i=Y*W+X;a[i*4]=s.d[j]*G[2];a[i*4+1]=s.d[j+1]*G[2];a[i*4+2]=s.d[j+2]*Math.min(1,G[2]*1.2);u[i]=1}}
+ un=new Uint8Array(W*H);
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){const m=col[y*W+x],i=y*W+x;let sx=x,sy=y;if(m>0){sx=x+Math.round(m*.62*(Math.sin(y*.55-t*5.2+x*.05)+.5*Math.sin(y*.23-t*3.1+x*.16)));sy=y+Math.round(m*.26*Math.sin(x*.4+t*3.7+y*.2));sx=cl(sx,0,W-1);sy=cl(sy,0,H-1)}const j=sy*W+sx;un[i]=u[j];for(let k=0;k<4;k++)B[i*4+k]=a[j*4+k]}}
+const film=()=>{for(let y=0;y<H;y++)for(let x=0;x<W;x++){const s=soft[y*W+x];if(s>.05)put(x,y,MID,cl(s*.13,0,.34))}};
+const crisp=(t,line=1)=>{for(let y=0;y<H;y++)for(let x=0;x<W;x++){const c=cell(x,y);if(!c)continue;put(x,y,MID,[0,.2,.35,.5][c],true);
+  if(line&&(!cell(x-1,y)||!cell(x+1,y)||!cell(x,y-1)||!cell(x,y+1)))put(x,y,[255,190,112],.5+.22*Math.sin(t*2.4+(x+y)*.12),true)}};
+const curls=t=>{for(const[c,r,l]of GAS)for(let n=0;n<l;n++){const q=(t*.42+h(c*7+n,r))%1,bx=X0+(c+.5)*TW+(n-(l-1)/2)*5.4,by=Y0+(r+1)*TH-3-(n%2)*2-q*5;for(let j=0;j<13;j++){const a=Math.sin(q*3.14)*(1-j/15)*.85,x=bx+Math.sin(j*.42-t*2.2+c+n)*1.5;put(x+1,by-j,INK,a*.6);put(x,by-j,HI,a)}}};
+const puffs=t=>{for(const[c,r,l]of GAS)for(let n=0;n<l;n++){const x=X0+(c+.5)*TW+(n-(l-1)/2)*5.2+Math.sin(t*1.3+c+n*2)*.9,y=Y0+(r+1)*TH-4-(n%2)*3+Math.sin(t*2+n+r)*.6;for(let b=-3;b<=2;b++)for(let a=-4;a<=4;a++){const d=(a/4.3)**2+(b/3)**2;if(d<=1)put(x+a,y+b,b===2||d>.8?INK:b<-1?HI:MID,d>.8?.62:.55)}}};
+const baked=()=>{for(let y=0;y<H;y++)for(let x=0;x<W;x++){const c=cell(x,y);if(!c)continue;put(x,y,[214,176,120],.42+.12*c,true)}
+ for(const[c,r,l]of GAS)for(let n=0;n<l*2;n++){let x=X0+c*TW+2+h(c*3+n,r)*(TW-4),y=Y0+r*TH+2+h(r*5+n,c)*(TH-4),a=h(n+c,r+3)*6.28;for(let j=0;j<7+l;j++){if(cell(x,y)&&Math.floor((x-X0)/TW)===c&&Math.floor((y-Y0)/TH)===r)put(x,y,[92,50,28],.9,true);a+=(h(j+n,c+r)-.5)*1.4;x+=Math.cos(a);y+=Math.sin(a)*.7}}};
+const DRAW=[film,(t)=>{film();curls(t)},t=>crisp(t),t=>{film();puffs(t)},baked,t=>{crisp(t);curls(t)}];
+const tiles=()=>{for(const[c,r]of GAS){const x=X0+c*TW,y=Y0+r*TH;for(let i=0;i<=TW;i++)for(const e of[0,TH])put(x+i,y+e,[255,255,255],1);for(let i=0;i<=TH;i++)for(const e of[0,TW])put(x+e,y+i,[255,255,255],1)}};
+const m=document.getElementById('m');
+m.innerHTML=LOOK.map((l,i)=>`<figure><canvas width="${W}" height="${H}" role="img" aria-label="${l[0]}: ${l[1]}"></canvas><figcaption><b>${i+1}. ${l[0]}</b>${l[1]}</figcaption></figure>`).join('');
+const C=[...m.querySelectorAll('canvas')].map(c=>({c,x:c.getContext('2d')}));
+const mk=()=>{const c=document.createElement('canvas');c.width=W;c.height=H;return[c,c.getContext('2d')]};const[tmp,tx]=mk();
+let ready=false;
+function draw(t){C.forEach((q,i)=>{const im=tx.createImageData(W,H);B=im.data;scene(t);DRAW[i](t);if(real)tiles();tx.putImageData(im,0,0);const far=S.Camera==='Far';q.x.imageSmoothingEnabled=true;const G=GR[S.Ground][0];
+  if(far){if(q.c.width!==W*3){q.c.width=W*3;q.c.height=H*3}q.x.fillStyle=`rgb(${G})`;q.x.fillRect(0,0,W*3,H*3);q.x.drawImage(tmp,W*.75,H*.75,W*1.5,H*1.5)}else{if(q.c.width!==W){q.c.width=W;q.c.height=H}q.x.drawImage(tmp,0,0)}})}
+let on=!matchMedia('(prefers-reduced-motion: reduce)').matches,t=.9,last=0,acc=0;
+const bar=document.getElementById('bar'),O={Ground:Object.keys(GR),Camera:['Near','Far']};
+bar.innerHTML=Object.entries(O).map(([k,v])=>`<fieldset aria-label="${k}">${v.map(o=>`<button data-k="${k}" data-v="${o}" id="${(k+o).replace(/\W/g,'')}">${o}</button>`).join('')}</fieldset>`).join('')+'<button id="real"></button><button id="play"></button>';
+const sync=()=>{bar.querySelectorAll('[data-k]').forEach(b=>b.setAttribute('aria-pressed',S[b.dataset.k]===b.dataset.v));const r=document.getElementById('real');r.textContent='Show the real tiles';r.setAttribute('aria-pressed',real);document.getElementById('play').textContent=on?'Pause':'Play'};
+bar.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.id==='play'){on=!on;if(on){last=performance.now();requestAnimationFrame(tick)}}else if(b.id==='real')real=!real;else S[b.dataset.k]=b.dataset.v;sync();if(ready)draw(t)});
+function tick(n){if(!on)return;const d=Math.min(.1,(n-last)/1000);last=n;t+=d;acc+=d;if(acc>.045){acc=0;draw(t)}requestAnimationFrame(tick)}
+window.still=x=>{on=false;t=x;sync();draw(x)};sync();
+Promise.all(Object.values(SP).map(s=>new Promise(r=>{const i=new Image;i.onload=()=>{const c=document.createElement('canvas');c.width=s.w;c.height=s.h;const x=c.getContext('2d');x.drawImage(i,0,0);s.d=x.getImageData(0,0,s.w,s.h).data;r()};i.src=s.src}))).then(()=>{ready=true;draw(t);if(on){last=performance.now();requestAnimationFrame(tick)}});
+}
+</script></body></html>

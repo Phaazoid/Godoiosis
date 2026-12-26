@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Crisis look sketches</title>
+<meta name="claude:search" content="Twelve quick animated pixel-art sketches of a status look for a tactical RPG character on the brink of death, in three families: Avatar State, berserker rage and should already be dead. Switch the ground, colour, unit and camera distance to compare them side by side.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500&family=Figtree:wght@400;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#17121d);--ink:light-dark(#1d1426,#f1ebf6);--soft:light-dark(#5d5168,#b7abc4);--bar:light-dark(#2b1740,#2b1740);--line:light-dark(#d9d0e2,#3b3047)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
+header,main{padding-inline:max(2.5vw,16px)}
+header{padding-block:22px 14px}
+h1{font:500 clamp(32px,4.5vw,48px)/1.05 "Pixelify Sans",monospace;margin:0 0 6px}
+header p{margin:0;max-width:66ch;color:var(--soft)}
+nav{position:sticky;top:0;z-index:2;background:var(--bar);color:#fff;display:flex;flex-wrap:wrap;gap:6px 18px;padding:8px max(2.5vw,16px)}
+fieldset{border:0;margin:0;padding:0;display:flex;align-items:center;gap:2px}
+nav button{font:600 14px Figtree,system-ui,sans-serif;color:#e6d9f5;background:none;border:0;border-radius:4px;padding:0 11px;height:40px;cursor:pointer}
+nav button[aria-pressed=true]{background:#e6d9f5;color:#2b1740}
+nav button:focus-visible{outline:2px solid #fff;outline-offset:1px}
+h2{font:500 26px/1.1 "Pixelify Sans",monospace;margin:30px 0 2px}
+h2+p{margin:0 0 12px;color:var(--soft);max-width:70ch}
+.g{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px 12px}
+@media(max-width:980px){.g{grid-template-columns:repeat(2,minmax(0,1fr))}}
+figure{margin:0}
+canvas{display:block;width:100%;aspect-ratio:56/49;image-rendering:pixelated}
+figcaption{padding-top:7px;font-size:15px;line-height:1.4;color:var(--soft)}
+figcaption b{display:block;color:var(--ink);font-size:17px;font-weight:600}
+main{padding-bottom:48px}
+</style></head><body>
+<header><h1>Crisis, twelve ways</h1>
+<p>Rough browser sketches, not the game. None of them wraps the unit in a shell. Judge the idea, not the finish, and mix them freely.</p></header>
+<nav id="bar"></nav>
+<main id="m"></main>
+<script>
+{
+const SP={"Swordsman": {"w": 24, "h": 21, "src": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABgAAAAVCAYAAABc6S4mAAAB/ElEQVR4nGNkIAz+YxFjJEIfQYVgg+snzAJz3BysGZTlZBk27z/KkBrsSZIl2Az+P8vR63/9hFn/dTk5/yeUNoLp2Wu3g2kcvsIKWNANn+XoxaCmJMmwQEiOgeHpc7CgvLQkw1kGBoYnjx+T7FombILx27fD2UHtExkaC9IYci0cwbRxTgVJFjBicz0IOMydC6YPJCczKJmaMtw7fRpMg4BcRga6XqKDCA5ABt+6Bwmid69egWmQJQLy8iT5AMMCkKEgX4AMmrd4IQPDUQaGXVfOgeXcdIwYZtTUUR4HMHD852+GYA5WOB/EVooIINsCRuRIPrX/BMO7/dsZkjashSsAsfnU9FDUEgLYFILTuIaFMYbE90fPGR4+e0aSBRiGgzIVKIOB2MbOdv8nrNj8/+iFq/9fvPv0HyZPSkZDSabIEvJSUgyFfTMZ7P7PBvP5BQQZwnruM5zde4gkHzAhG/5g81KGT7cugQ0X0VQBS3zXbAcb/kKyjAGmBlacEOuD/0/u3mWQUVaGaWawTy9lcIxOR1FoYGzEsGnHfgb/VwfB/PxtZ4n2CciC/8c3b4a5ChzusLA3drYDYxAbhCd6GYPVzF6+Bq6eKEvQsVNCERgzQPkqlqEo8h1LNoItfPXxC0kWwS1EMpwBzQIYoIpFDESAgbWI7BxJwCI4AAC4tg3Map4xxgAAAABJRU5ErkJggg=="}, "Armored Axeman": {"w": 19, "h": 19, "src": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABMAAAATCAYAAAByUDbMAAAByElEQVR4nJ1Tz0sCURCeFY+G9MvQciUiUEsIvHjpYlf/BIkgOkl46hx5i/AknSSIKDpJF8FTXkSQMDBSk+wHaWIYHUzpujHTvsfb1XLpg2Heezvz7Tcz70nwPyjCWmIL0y+BehPPCdFYHDrdPohnZtBCwaBurw+NdocfZk8PKSG04oF06U7Z2NmD5SUv1J9fiNBmteB3yawnwiCEtVLlpMFwBAnpPBiOkC9XqjyREZr1RN4FmQdhAu6YyonJKfhS974xi64oXc9em02oPjbgL9jHtSRiPC/z9v6JvO+zB+cXaVrLdhtYUYHQv7PE/s9CLRersVktfKrYULJoLK6ZYjAcIWP70IpHM10hHhgbJmikc0UAfAg4gPW1VTi5zPE8gWPk3RownbIB8J6J6lCFO+AH2b0IjVodaoVrMAKzeFERxwe7RMxKdUx7iIx+Vs4aItWUg8NIpjJKvlQhb7RMk5oMyVQGXA4HL5fdOfR4jjFGyiTkC1fkW+03sof2B0CxDO/tFhiFpHqSzlRhv1yzdphzOklZrnhDQ1EfOgy7DgimTLw3hKNkgvzm1jZ75AMxo6C4A34y1vSZeZk3fdQAhpKJT0YkG0X0DXWH/dCbP24sAAAAAElFTkSuQmCC"}, "Werebear": {"w": 19, "h": 17, "src": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABMAAAARCAYAAAA/mJfHAAAB+UlEQVR4nGNkwA/+I7EZ0cQY0RUz4TNI38SOYcKkGcgG/wcxktLy0C0CAxZ8zjI2MmAQEeJhkFfWZRAQFGTg5OJm+P7tK8O8WZOwqmfE5zKYIcamlmCB58+fgWlJSSmGedM7CelHNUzfxO6/hZ0nzHv/PQNiwRjZy8SEGTi8QN7S0tYDC+Tq8YBpdydrOJtYw+BAUkyYISmznOGOUiDYoC0zZjMop/QweAbEgi1FVovLz2BFMNcJComABY30deEKWhvLMMzAZtj/NGttBgVZGYZrV+4zXOaQQJH8+vkXw52bJ7DqZcFlEAhkT5nOYOngDE5r8gqKDBrqagw7d+5kmDKVAWTgf3QDmdC9NuvoVbCLtAPjGV69fAmW2LnvKMPDB/fh7DsQl8H0/MfIIirqFgyqmqpgzvYNi+E2gFy68/57Bmd/cIAzXLt6ieHEoe0MWNQzwl3GzcsGT5CwwAdhkEGherIMezciLMCmHgSYYK4CxRoMgKL94plDDLo/XjDYCvEw2CbmM6xYtpjB30GfwZH5I1zd+3dv4OpB5qBEwLMnD8EK3rx8D+aDYhIUe1yTWsH8fW944S6CAVAWA+mDuQwM+ptKwK4D0SLiggzHD+wF82GBzcfLAxYHuRgUPiBLYA6Y0VOPYsH/BbNmgWMGnUZWg5RPselhAAAXt8h+G5un9wAAAABJRU5ErkJggg=="}};
+const W=56,H=49,GY=44,CX=27;
+const UNITS={Swordsman:{s:SP['Swordsman'],eyes:[[8,8],[11,8]],feet:18,cx:9,chest:[9,12],hands:[[4,13],[13,14]]},
+ Axeman:{s:SP['Armored Axeman'],eyes:[[5,7],[8,7]],feet:19,cx:6,chest:[7,12],hands:[[2,13],[11,11]]}};
+const PAL={Violet:{hi:[242,222,255],mid:[186,98,255],lo:[86,30,156]},'White-blue':{hi:[255,255,255],mid:[126,222,255],lo:[28,92,170]},Crimson:{hi:[255,226,214],mid:[255,52,70],lo:[128,10,30]}};
+const GR={Grass:[[92,150,74],[82,136,66],1],Night:[[40,40,60],[33,33,52],.36],'Pale stone':[[206,208,200],[186,190,184],1]};
+const FAM=[
+['Avatar State','A power much bigger than the unit has taken over. In the show, this is also the one time the Avatar can be killed for good.',[
+ ['Lit from inside','The lines of the body and the eyes light up, like the Avatar’s tattoos.'],
+ ['Lifted','The unit leaves the ground, eyes blazing, and the ground comes up with it.'],
+ ['Everyone before them','Past selves flicker in behind the unit.'],
+ ['The wrong shadow','Something much larger stands behind the unit.']]],
+['Berserker rage','The body is being pushed too hard, and it shows.',[
+ ['Blackout','The person is gone. Only a dark shape and burning eyes are left.'],
+ ['Boiling over','Shaking, steaming, cracking the ground underfoot.'],
+ ['Scribbled rage','Angry pen strokes that never hold still.'],
+ ['Heartbeat veins','Veins spread from the chest with every beat.']]],
+['Should already be dead','The hit killed them. They just haven’t fallen yet.',[
+ ['Cracked open','The body has split, and light leaks out.'],
+ ['Soul coming loose','The soul keeps pulling free and snapping back.'],
+ ['On strings','The body is limp. Something else is holding it up.'],
+ ['Coming apart','The unit blows away like ash, then pulls itself together.']]]];
+const S={Ground:'Grass',Colour:'Violet',Unit:'Swordsman',Side:'Player',Camera:'Near'};
+const OPT={Ground:Object.keys(GR),Colour:Object.keys(PAL),Unit:Object.keys(UNITS),Side:['Player','Enemy'],Camera:['Near','Far']};
+const h=(a,b=0)=>{const s=Math.sin(a*127.1+b*311.7)*43758.5453;return s-Math.floor(s)};
+const mix=(a,b,k)=>[a[0]+(b[0]-a[0])*k,a[1]+(b[1]-a[1])*k,a[2]+(b[2]-a[2])*k];
+const cl=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
+const lum=c=>c[0]*.3+c[1]*.59+c[2]*.11;
+const beat=t=>{const p=t%1.15;return Math.max(Math.exp(-(((p-.1)/.07)**2)),.75*Math.exp(-(((p-.36)/.08)**2)))};
+let buf,U,P,G,amb;
+const put=(x,y,c,a=1)=>{x=Math.round(x);y=Math.round(y);if(x<0||y<0||x>=W||y>=H||a<=0)return;const i=(y*W+x)*4;buf[i]+=(c[0]-buf[i])*a;buf[i+1]+=(c[1]-buf[i+1])*a;buf[i+2]+=(c[2]-buf[i+2])*a};
+const line=(x0,y0,x1,y1,c,a=1)=>{const n=Math.max(1,Math.ceil(Math.max(Math.abs(x1-x0),Math.abs(y1-y0))));for(let i=0;i<=n;i++)put(x0+(x1-x0)*i/n,y0+(y1-y0)*i/n,c,a)};
+const ox=()=>CX-U.cx,oy=()=>GY-U.feet;
+const at=(x,y)=>x<0||y<0||x>=U.s.w||y>=U.s.h?null:U.px[y*U.s.w+x];
+const base=c=>{let r=c;if(S.Side==='Enemy')r=[c[0]*1,c[1]*.5,c[2]*.5];return amb<1?[r[0]*amb,r[1]*amb,r[2]*amb*1.25]:r};
+function body(o={}){const dx=o.dx||0,dy=o.dy||0;for(const p of U.list){let c=base(p.c),a=o.a??1;if(o.f){const r=o.f(c,p);if(!r)continue;c=r;if(r[3]!==undefined)a*=r[3]}put(ox()+p.x+dx,oy()+p.y+dy,c,a)}}
+const shadow=(w=9,a=.35)=>{for(let y=-2;y<=2;y++)for(let x=-w;x<=w;x++)if((x/w)**2+(y/2.4)**2<=1)put(CX+x,GY+y-1,[12,10,24],a)};
+const eyes=(dx=0,dy=0,k=1,bloom=1)=>{for(const[e,f]of U.eyes){const x=ox()+e+dx,y=oy()+f+dy;put(x,y,P.hi,k);put(x,y-1,P.hi,k*.8);if(bloom)for(const[a,b]of[[-1,0],[1,0],[0,1],[-1,-1],[1,-1],[0,-2]])put(x+a,y+b,P.mid,k*.55)}};
+const grey=(c,k)=>{const l=lum(c);return mix(c,[l,l,l],k)};
+const LOOK=[
+t=>{shadow();const p=.72+.28*Math.sin(t*2.4);for(let y=-3;y<=3;y++)for(let x=-13;x<=13;x++){const d=(x/13)**2+(y/3.4)**2;if(d<1)put(CX+x,GY+y-1,P.mid,.32*(1-d)*p)}
+ body({f:(c,q)=>q.seam?mix(P.mid,P.hi,cl(p*Math.sin(t*3-q.y*.45))):mix([c[0]*.42,c[1]*.42,c[2]*.42],P.lo,.3)});eyes(0,0,1)},
+t=>{const up=9+1.6*Math.sin(t*1.9);shadow(6,.28);
+ for(let i=0;i<16;i++){const q=(t*.32+h(i))%1,x=CX+(h(i,3)-.5)*34,y=GY+2-q*30-(h(i,5)*3),a=q<.15?q/.15:cl((1-q)*2.5),s=h(i,9)>.6;const c=base(mix(G[1],[60,50,56],.6));put(x,y,c,a);if(s){put(x+1,y,c,a);put(x,y+1,mix(c,[0,0,0],.4),a);put(x+1,y+1,mix(c,[0,0,0],.4),a)}put(x,y-1,P.mid,a*.7)}
+ for(let i=0;i<7;i++){const a=t*3.2+i*.9,x=Math.cos(a)*15,y=Math.sin(a)*3;put(CX+x,GY-1+y,P.mid,.6);put(CX+Math.cos(a-.12)*15,GY-1+Math.sin(a-.12)*3,P.mid,.35)}
+ body({dy:-up,f:(c,q)=>mix(c,P.hi,q.y>12?.28:.1)});eyes(0,-up,1);
+ for(const[e,f]of U.eyes)for(let j=1;j<6;j++)put(ox()+e+Math.sin(t*4+j*.6)*j*.25,oy()+f-up-1-j,P.mid,.75-j*.13)},
+t=>{shadow(13);const off=[[-13,-5],[13,-5],[-7,-11],[7,-11],[0,-16]];off.forEach((o,i)=>{const k=cl(.5+.75*Math.sin(t*1.5-i*1.25)),a=.18+.6*k;body({dx:o[0],dy:o[1],a,f:(c,q)=>q.edge?P.mid:mix(P.lo,P.mid,cl(lum(c)/300))});for(const[e,f]of U.eyes)put(ox()+e+o[0],oy()+f+o[1],P.hi,a+.2)});body();eyes(0,0,1,0)},
+t=>{const b=SP.Werebear,k=2.2,sw=Math.sin(t*1.3)*1.6,bh=Math.round(b.h*k),bw=Math.round(b.w*k),X=CX-bw/2,Y=GY-bh-3-Math.sin(t*1.7)*1.1;
+ for(let y=0;y<bh;y++)for(let x=0;x<bw;x++){const u=Math.floor(x/k),v=Math.floor(y/k);if(!BEAR[v*b.w+u])continue;const e=!BEAR[v*b.w+Math.floor((x+1)/k)]||!BEAR[v*b.w+Math.floor((x-1)/k)]||!(BEAR[Math.floor((y-1)/k)*b.w+u])||x===0||x===bw-1;const lean=sw*(1-y/bh),fade=cl((bh-y)/9);put(X+x+lean,Y+y,e?P.lo:[16,8,28],(e?.95:.84)*(.35+.65*fade))}
+ const g=.7+.3*Math.sin(t*2.2);for(const u of[10,13]){const x=X+u*k+sw,y=Y+5*k;for(let i=0;i<3;i++)for(let j=0;j<2;j++)put(x+i,y+j,i===1?P.hi:P.mid,g)}
+ shadow(8,.5);body()},
+t=>{shadow();const dx=Math.round(Math.sin(t*2.1)*2);
+ body({dx,f:(c,q)=>q.edge?mix([20,8,30],P.lo,.85):lum(c)>195*amb&&q.x>12?mix(c,P.lo,.3):[13,6,20]});
+ U.eyes.forEach(([e,f],n)=>{for(let j=13;j>0;j--){const px=Math.sin((t-j*.05)*2.1)*2,x=ox()+e+px-j*(n?.55:1),y=oy()+f-j*(n?.95:.5)+Math.sin(t*7-j*.7)*.7;put(x,y,j<5?P.hi:P.mid,1-j*.07);if(j<7)put(x,y-1,P.mid,.8-j*.08)}
+  const x=ox()+e+dx,y=oy()+f;put(x,y,P.hi);put(x+(n?1:-1),y,P.hi);put(x+(n?1:-1),y-1,P.hi);put(x,y+1,P.mid,.8)})},
+t=>{const c=t%1.9,st=c<.16?-4*Math.sin(c/.16*3.14):0,hit=Math.exp(-Math.max(0,c-.16)*3.2)*(c>.16?1:0);
+ for(let r=0;r<7;r++){let x=CX,y=GY-1,a=r*.9+.35;for(let s=0;s<10;s++){a+=(h(r,s)-.5)*.9;const nx=x+Math.cos(a)*2,ny=y+Math.sin(a)*.95;line(x,y,nx,ny,mix([20,10,24],P.mid,.25+.75*hit),.9);x=nx;y=ny}}
+ shadow(8,.3);const j=Math.floor(t*16),dx=(h(j)<.5?-1:1)*(h(j,4)<.55?1:0);
+ body({dx,dy:st,f:(q)=>mix(q,P.mid,.2+.25*hit)});eyes(dx,st,.9,0);
+ for(let i=0;i<9;i++){const q=(t*.85+i/9)%1,sd=i%2?1:-1,x=CX+sd*(5+q*9)+Math.sin(i+t*2)*1.2,y=GY-11-q*18,r=1.2+q*2.6;for(let a=-4;a<=4;a++)for(let b=-4;b<=4;b++)if(a*a+b*b<=r*r)put(x+a,y+b,[236,230,244],.42*(1-q))}},
+t=>{shadow();const f=Math.floor(t*7);
+ for(let i=0;i<U.rim.length;i++){const q=U.rim[i],k=h(i,f);if(k<.62)continue;const n=3+Math.floor((k-.62)*20),a=Math.atan2(q.y-9,q.x-U.cx)+(h(i,f+9)-.5)*.9;let x=ox()+q.x,y=oy()+q.y;if(y>GY-1)continue;const ex=x+Math.cos(a)*n,ey=Math.min(GY,y+Math.sin(a)*n);line(x,y,ex,ey,h(i,f+3)>.45?P.mid:[18,8,26],.95)}
+ body({f:(c,q)=>q.edge?(h(q.x*7+q.y,f)>.5?[16,8,22]:P.mid):c});
+ for(let s=0;s<3;s++){const y=oy()+4+h(s,f)*11,x=ox()+2+h(s,f+2)*4;line(x,y,x+6+h(s,f+5)*4,y-3+h(s,f+6)*6,s?[18,8,26]:P.hi,.85)}},
+t=>{shadow();const b=beat(t),p=t%1.15;for(const q of U.list){put(ox()+q.x,oy()+q.y,base(mix(q.c,[60,40,70],.22)))}
+ if(b>.45)for(const q of U.rim)put(ox()+q.x,oy()+q.y,P.mid,.85*b);
+ for(const v of U.veins){const w=Math.exp(-((v.d-p*26)**2)/16)+.6*Math.exp(-((v.d-(p-.27)*26)**2)/16);put(ox()+v.x,oy()+v.y,mix(P.mid,P.hi,cl(w)),.62+.38*cl(w))}
+ const[a,c]=U.chest;for(const[x,y]of[[0,0],[1,0],[0,1],[-1,0],[0,-1]])put(ox()+a+x,oy()+c+y,P.hi,.45+.55*b)},
+t=>{shadow();const g=.65+.35*Math.sin(t*2.2);
+ body({f:(c,q)=>{if(q.crack===2)return mix(P.mid,P.hi,.45+.55*g);if(q.crack===1)return mix(c,P.mid,.42*g+.1);if(q.chip>.86)return null;return grey(c,.35)}});
+ for(const q of U.list){if(q.crack!==2||h(q.x,q.y)>.45)continue;const n=2+3*g,s=q.x<U.cx?-1:1;for(let j=1;j<n;j++)put(ox()+q.x+s*j,oy()+q.y-j*.7,P.mid,.42*(1-j/n))}
+ let i=0;for(const q of U.list)if(q.chip>.86){i++;const s=q.x<U.cx?-1:1,d=3+2.4*Math.sin(t*.9+i)+h(i)*4;put(ox()+q.x+s*d,oy()+q.y-d*.5+Math.sin(t*1.6+i*2)*.8,base(grey(q.c,.35)));put(ox()+q.x+s*(d-1),oy()+q.y-d*.5+Math.sin(t*1.6+i*2)*.8,P.mid,.8)}},
+t=>{const c=t%3,k=c<2.3?1-(1-c/2.3)**2:cl(1-(c-2.3)/.14),e=k*13,dx=e*.62+Math.sin(t*5)*k*.7,dy=-e;shadow();
+ body({f:c=>grey(mix(c,[40,36,52],.35*k),.75*k+.2)});
+ for(const[x,y]of[[U.chest[0],U.chest[1]],[U.chest[0]-3,U.chest[1]+2],[U.chest[0]+3,U.chest[1]+1]]){const n=Math.ceil(e);for(let j=0;j<=n;j++){const q=n?j/n:0;put(ox()+x+dx*q+Math.sin(q*6+t*6)*.8,oy()+y+dy*q,P.mid,.75)}}
+ body({dx,dy,a:.35+.45*k,f:(c,q)=>q.edge?P.mid:mix(P.mid,P.hi,cl(lum(c)/190))})},
+t=>{const n=Math.floor(t*2.2),q=t*2.2-n,ease=Math.min(1,q*4),A=i=>[Math.round((h(i)-.5)*6),-3-Math.round(h(i,2)*4)],a=A(n),b=A(n+1),dx=a[0]+(b[0]-a[0])*ease,dy=a[1]+(b[1]-a[1])*ease,tilt=(h(n+1,7)-.5)*.42*ease+(h(n,7)-.5)*.42*(1-ease);
+ shadow(7,.3);const pos=(x,y)=>[ox()+x+dx+(10-y)*tilt,oy()+y+dy+Math.sin(tilt)*(x-U.cx)];
+ const pts=[[U.cx-1,1],...U.hands,[U.cx-4,16],[U.cx+3,16]];pts.forEach((p,i)=>{const[x,y]=pos(p[0],p[1]);line(CX-10+i*5+dx*.3,0,x,y,i%2?P.mid:P.hi,.85)});
+ for(const p of U.list){const[x,y]=pos(p.x,p.y);const c=grey(base(p.c),.55);put(x,y,mix(c,[30,26,40],.15))}
+ pts.forEach(p=>{const[x,y]=pos(p[0],p[1]);put(x,y,P.hi);put(x+1,y,P.mid,.7)});for(const[e,f]of U.eyes){const[x,y]=pos(e,f);put(x,y,[14,8,20]);put(x,y-1,[14,8,20])}},
+t=>{shadow(8,.28);const k=.5+.5*Math.sin(t*1.5-1.2),cut=k*.72;
+ for(const q of U.list){const o=.62*(1-(q.x+ (18-q.y)*.7)/30)+.38*h(q.x,q.y),v=cut-o-.12;if(v<=0){const near=v>-.09;put(ox()+q.x,oy()+q.y,near?mix(base(q.c),P.mid,.75):base(q.c));continue}
+  const d=v*30,a=cl(1.15-v*1.15);put(ox()+q.x+d*(.9+h(q.x,q.y+3)*.5),oy()+q.y-d*(.25+h(q.y,q.x)*.6)+Math.sin(d*.5+q.y)*1.2,v<.2?P.hi:P.mid,a)}}
+];
+function prep(u){const s=u.s,x=u.c.getContext('2d').getImageData(0,0,s.w,s.h).data;u.px=[];for(let i=0;i<s.w*s.h;i++)u.px.push(x[i*4+3]>128?[x[i*4],x[i*4+1],x[i*4+2]]:null);
+ const a=(X,Y)=>X<0||Y<0||X>=s.w||Y>=s.h?null:u.px[Y*s.w+X];u.list=[];u.rim=[];
+ const N=[[1,0],[-1,0],[0,1],[0,-1]];
+ const ck=new Set();for(const[sx,sy,a0,n]of[[u.cx+3,2,2.0,9],[u.cx,9,.45,7],[u.cx-1,9,2.6,8],[u.cx,10,1.3,8]]){let X=sx,Y=sy,A=a0;for(let i=0;i<n;i++){ck.add(Math.round(X)+','+Math.round(Y));A=a0+(h(i,sx*3+sy)-.5)*2.1;X+=Math.cos(A);Y+=Math.sin(A)}}
+ for(let Y=-1;Y<=s.h;Y++)for(let X=-1;X<=s.w;X++){const c=a(X,Y);if(!c){if(N.some(([p,q])=>a(X+p,Y+q)))u.rim.push({x:X,y:Y});continue}
+  const edge=N.some(([p,q])=>!a(X+p,Y+q)),k=ck.has(X+','+Y)?2:N.some(([p,q])=>ck.has((X+p)+','+(Y+q)))?1:0;
+  u.list.push({x:X,y:Y,c,edge,seam:!edge&&lum(c)<46,crack:k,chip:k===2?0:h(X*3+1,Y*5)*((edge&&Y<15)?1:.8)})}
+ u.veins=[];const seen=new Set();for(let r=0;r<9;r++){let X=u.chest[0],Y=u.chest[1],A=r*.698;for(let d=0;d<13;d++){A=r*.698+(h(r,d)-.5)*1.7;X+=Math.cos(A);Y+=Math.sin(A);const p=Math.round(X),q=Math.round(Y),i=p+','+q;if(!a(p,q))break;if(!seen.has(i)){seen.add(i);u.veins.push({x:p,y:q,d:d+1})}}}}
+let BEAR=[];const cells=[];
+const m=document.getElementById('m');let n=0;
+m.innerHTML=FAM.map(f=>`<h2>${f[0]}</h2><p>${f[1]}</p><div class="g">${f[2].map(l=>`<figure><canvas width="${W}" height="${H}" role="img" aria-label="${l[0]}: ${l[1]}"></canvas><figcaption><b>${++n}. ${l[0]}</b>${l[1]}</figcaption></figure>`).join('')}</div>`).join('');
+document.querySelectorAll('canvas').forEach((c,i)=>cells.push({c,x:c.getContext('2d'),i}));
+const tmp=document.createElement('canvas');tmp.width=W;tmp.height=H;const tx=tmp.getContext('2d');const gnd=tmp.cloneNode();const gx=gnd.getContext('2d');
+function draw(t){U=UNITS[S.Unit];P=PAL[S.Colour];G=GR[S.Ground];amb=G[2];
+ for(const q of cells){const im=tx.createImageData(W,H);buf=im.data;for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=(y*W+x)*4,r=Math.floor(y/7),e=y%7===0||(x+r*9)%18===0,c=S.Ground==='Grass'?(h(x>>1,y>>1)>.86?G[1]:G[0]):(e?G[1]:G[0]);buf[i]=c[0];buf[i+1]=c[1];buf[i+2]=c[2];buf[i+3]=255}
+  const far=S.Camera==='Far';if(far)gx.putImageData(im,0,0);LOOK[q.i](t+q.i*.37);tx.putImageData(im,0,0);
+  const k=far?3:1;if(q.c.width!==W*k){q.c.width=W*k;q.c.height=H*k}
+  q.x.imageSmoothingEnabled=false;if(far){for(let a=0;a<3;a++)for(let b=0;b<3;b++)q.x.drawImage(gnd,a*W,b*H);q.x.drawImage(tmp,W,H)}else q.x.drawImage(tmp,0,0)}}
+let on=!matchMedia('(prefers-reduced-motion: reduce)').matches,t=.9,last=0,acc=0,ready=false;
+const bar=document.getElementById('bar');
+bar.innerHTML=Object.entries(OPT).map(([k,v])=>`<fieldset aria-label="${k}">${v.map(o=>`<button data-k="${k}" data-v="${o}" id="${(k+o).replace(/\W/g,'')}">${o}</button>`).join('')}</fieldset>`).join('')+'<button id="play"></button>';
+const sync=()=>{bar.querySelectorAll('[data-k]').forEach(b=>b.setAttribute('aria-pressed',S[b.dataset.k]===b.dataset.v));document.getElementById('play').textContent=on?'Pause':'Play'};
+bar.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.id==='play'){on=!on;if(on){last=performance.now();requestAnimationFrame(tick)}}else S[b.dataset.k]=b.dataset.v;sync();if(ready)draw(t)});
+function tick(n){if(!on)return;const d=Math.min(.1,(n-last)/1000);last=n;t+=d;acc+=d;if(acc>.045){acc=0;draw(t)}requestAnimationFrame(tick)}
+window.still=x=>{on=false;t=x;sync();draw(x)};
+sync();
+Promise.all(Object.values(SP).map(s=>new Promise(r=>{const i=new Image;i.onload=()=>{s.c=document.createElement('canvas');s.c.width=s.w;s.c.height=s.h;s.c.getContext('2d').drawImage(i,0,0);r()};i.src=s.src}))).then(()=>{for(const u of Object.values(UNITS)){u.c=u.s.c;prep(u)}const b=SP.Werebear,d=b.c.getContext('2d').getImageData(0,0,b.w,b.h).data;for(let i=0;i<b.w*b.h;i++)BEAR.push(d[i*4+3]>128);ready=true;draw(t);if(on){last=performance.now();requestAnimationFrame(tick)}});
+}
+</script></body></html>

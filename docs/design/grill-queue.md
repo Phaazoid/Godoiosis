@@ -68,7 +68,7 @@ This began as a sweep on 2026-12-26, after several picks turned out to be left o
 
 ### Needs a real talk
 
-- **What Crisis looks like, [#1094](https://github.com/Phaazoid/Godoiosis/issues/1094)** (2026-12-25). Twelve sketches are with him and codev.
+- **What Crisis looks like, [#1094](https://github.com/Phaazoid/Godoiosis/issues/1094)** (2026-12-26). Both picked sketch 8, "Heartbeat veins", to be adjusted first. Waiting on the settings they choose, on [this page](https://claude.ai/artifact/4otcHmNuH8MHC8shC3NrnA).
 - **The November review's open calls,** below. Suggested: one sitting, a theme at a time.
 - **Battle-zoom animation, [#603](https://github.com/Phaazoid/Godoiosis/issues/603) and [#635](https://github.com/Phaazoid/Godoiosis/issues/635).** Five forks.
 - **Thunderstorm strikes, [#1271](https://github.com/Phaazoid/Godoiosis/issues/1271).** Six questions.
