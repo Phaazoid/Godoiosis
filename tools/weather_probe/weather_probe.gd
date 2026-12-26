@@ -19,6 +19,8 @@ extends Node
 #   - that each AURORA strength (#1298) changes more of the board than the one below it, leaves the HUD
 #     alone and, zoomed out with its grade and strikes held off, leaves the void past the edge untouched
 #     (its curtains skip the sky and its motes die over the void), and what it costs the GPU;
+#   - that a storm's BALL LIGHTNING (#1308) draws: the pixels round each orb in view change when the orbs
+#     are hidden, by more than they do on their own;
 #   - that each SAND and ASH strength (#1302) changes more of the board than the one below it and leaves
 #     the HUD alone; that, zoomed out with the grade held and the falling specks or ash off (they fill the
 #     view by design), the grit, dust, drift, soot and embers leave the void untouched; and how much the
@@ -84,6 +86,7 @@ func _ready() -> void:
 	failures += await _fog()
 	failures += await _wind()
 	failures += await _aurora()
+	failures += await _ball_lightning()
 	failures += await _sand()
 	failures += await _ash()
 	failures += await _zoom()
@@ -378,6 +381,46 @@ func _aurora_void() -> int:
 	_game.scenario_manager.current_weather = Weather.Kind.CLEAR
 	rig.set_zoom(opening)
 	return failures
+
+
+# Ball lightning (#1308) on the fog's board, with the aurora hidden, the strikes off and the wind calm so
+# little else moves: round every orb in view, the frame with the orbs against the one without, over how
+# far two frames without them differ.
+func _ball_lightning() -> int:
+	var mirror: WeatherMirror = _scene._weather
+	var look := WeatherLook.for_kind(Weather.Kind.AETHERIC_STORM)
+	var held := [look.orbs, look.orb_life, look.lightning]
+	look.orbs = 3.0
+	look.orb_life = 60.0
+	look.lightning = false
+	mirror.aurora().visible = false
+	_game.scenario_manager.current_weather = Weather.Kind.AETHERIC_STORM
+	await _wait(look.grade_fade + 1.5)
+	var camera := get_viewport().get_camera_3d()
+	var with_orbs := await _grab("ball_lightning")
+	var spots: Array[Rect2i] = []
+	var frame := Rect2i(Vector2i.ZERO, with_orbs.get_size())
+	for orb in mirror._orbs._orbs:
+		var at := Vector3(orb.at.x, orb.y, orb.at.y)
+		if orb.wait <= 0.0 and camera.is_position_in_frustum(at):
+			spots.append(Rect2i(Vector2i(camera.unproject_position(at)) - Vector2i(24, 24), Vector2i(48, 48)).intersection(frame))
+	mirror._orbs.visible = false
+	var without := await _grab("ball_lightning_hidden")
+	var later := await _grab("ball_lightning_hidden_later")
+	mirror._orbs.visible = true
+	mirror.aurora().visible = true
+	look.orbs = held[0]
+	look.orb_life = held[1]
+	look.lightning = held[2]
+	_game.scenario_manager.current_weather = Weather.Kind.CLEAR
+	var drawn := 0
+	for spot in spots:
+		var moved := _diff(with_orbs.get_region(spot), without.get_region(spot), 0.05)
+		var idle := _diff(without.get_region(spot), later.get_region(spot), 0.05)
+		if moved > idle + 40:
+			drawn += 1
+	print("  ball lightning: %d orb(s) in view, %d drawn" % [spots.size(), drawn])
+	return 0 if spots.size() > 0 and drawn == spots.size() else 1
 
 
 const SANDS: Array[Weather.Kind] = [Weather.Kind.DUST, Weather.Kind.SANDSTORM, Weather.Kind.DUST_WALL]

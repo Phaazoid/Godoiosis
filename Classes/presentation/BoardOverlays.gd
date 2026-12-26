@@ -1136,10 +1136,40 @@ static func add_beam_strip(mesh: ImmediateMesh, points: PackedVector3Array,
 		widths := PackedFloat32Array()) -> bool:
 	if points.size() < 2:
 		return false
+	mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
+	_add_ribbon(mesh, points, tint, dist_start, widths)
+	mesh.surface_end()
+	return true
+
+
+# MANY ribbons as ONE surface, a tint each (#1308's pops). The vertex either side of each gap is added
+# twice, which joins the ribbons with triangles of no area. False, and no surface, when no line has two
+# points.
+static func add_beam_strips(mesh: ImmediateMesh, lines: Array[PackedVector3Array], tints: Array[Color]) -> bool:
+	var end := Vector3.INF
+	for i in lines.size():
+		if lines[i].size() < 2:
+			continue
+		var joined := end != Vector3.INF
+		if joined:
+			mesh.surface_add_vertex(end)   # the last vertex again: its colour, normal and UVs are still set
+		else:
+			mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
+		_add_ribbon(mesh, lines[i], tints[i], 0.0, PackedFloat32Array(), joined)
+		end = lines[i][-1]
+	if end == Vector3.INF:
+		return false
+	mesh.surface_end()
+	return true
+
+
+# One ribbon's vertices, into the surface already begun. `joined` adds its first one twice, to follow
+# another ribbon.
+static func _add_ribbon(mesh: ImmediateMesh, points: PackedVector3Array, tint: Color, dist_start: float,
+		widths: PackedFloat32Array, joined := false) -> void:
 	var tangents := beam_tangents(points)
 	var last := float(points.size() - 1)
 	var travelled := dist_start
-	mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
 	for i in points.size():
 		# UV.x is the position along the beam, UV.y the side flag the shader remaps to -1/+1.
 		var along := float(i) / last
@@ -1152,13 +1182,13 @@ static func add_beam_strip(mesh: ImmediateMesh, points: PackedVector3Array,
 		mesh.surface_set_uv(Vector2(along, 0.0))
 		mesh.surface_set_uv2(measure)
 		mesh.surface_add_vertex(points[i])
+		if joined and i == 0:
+			mesh.surface_add_vertex(points[0])
 		mesh.surface_set_color(tint)
 		mesh.surface_set_normal(tangents[i])
 		mesh.surface_set_uv(Vector2(along, 1.0))
 		mesh.surface_set_uv2(measure)
 		mesh.surface_add_vertex(points[i])
-	mesh.surface_end()
-	return true
 
 
 # A bolt's ribbon instance under `parent`: an ImmediateMesh add_beam_strip fills, worn with the sight

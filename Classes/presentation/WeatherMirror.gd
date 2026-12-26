@@ -29,6 +29,8 @@ class_name WeatherMirror
 #   - AURORA (#1298): AuroraLights, a child this node builds and drives -- glowing curtains on the
 #     ground, the aurora's own light and rising motes, easing in and out with the weather. An Aetheric
 #     Storm's discharges are THE STORM above, its corona in the look's bolt_element.
+#   - BALL LIGHTNING (#1308): BallLightning, a child this node builds and drives -- a few loose globes over
+#     the board, for any look that draws THE STORM and asks for some.
 #   - SAND and ASH (#1302) draw no part of their own but the grit: sand is the snow's flakes (as specks),
 #     cover and drift in sand, the fog's pass and cards as dust, and GRIT (sand_grit.gdshader), streaks
 #     flying along the wind over the board; ash is the flakes, a soot cover and caps, and embers -- a
@@ -112,6 +114,7 @@ var _puddles: Decal
 var _snow_cover: Decal
 var _caps: Decal
 var _bolts: StormBolts
+var _orbs: BallLightning
 var _aurora: AuroraLights
 var _grade: WeatherGrade
 var _side: DirectionalLight3D
@@ -194,6 +197,9 @@ func _ready() -> void:
 	_caps.albedo_mix = 1.0
 	_bolts = StormBolts.new()
 	add_child(_bolts)
+	_orbs = BallLightning.new()
+	_orbs.weather = self
+	add_child(_orbs)
 	_grade = WeatherGrade.new()
 	add_child(_grade)
 	_side = DirectionalLight3D.new()
@@ -270,6 +276,7 @@ func _process(delta: float) -> void:
 	if _look != null:
 		_sync_mask()
 	_aurora.drive(_look if _auroring() else null, delta)
+	_orbs.drive(_look if _draws(WeatherLook.STORM) and _look.orbs > 0.0 else null, delta)
 	if _look == null:
 		return
 	if _raining():
