@@ -1,0 +1,105 @@
+// A unit in Crisis (#1094 MOCK): a light round the body, laid over the sprite as its material_overlay.
+// Drawn on the art's own texel grid in the open sheet round the body, off StatusArt's field. Unshaded
+// and past the fog, so a dark board or bad weather cannot dim it; blended OVER the board rather than
+// added to it, so a pale one cannot wash it out.
+shader_type spatial;
+render_mode blend_mix, depth_draw_never, cull_disabled, unshaded, fog_disabled, shadows_disabled;
+
+#include "res://Classes/presentation/sprite_material.gdshaderinc"
+
+uniform sampler2D crisis_field : filter_nearest, repeat_disable;
+uniform float crisis = 0.0;
+uniform int crisis_look = 0;
+uniform float status_time = 0.0;
+uniform float status_seed = 0.0;
+uniform vec4 crisis_hue : source_color = vec4(0.54, 0.12, 0.98, 1.0);
+uniform vec4 crisis_light : source_color = vec4(0.86, 0.62, 1.0, 1.0);
+uniform vec4 crisis_deep : source_color = vec4(0.23, 0.04, 0.46, 1.0);
+uniform vec4 crisis_dark : source_color = vec4(0.09, 0.02, 0.17, 1.0);
+
+// StatusArt.FIELD_SCALE.
+const float FIELD_SCALE = 32.0;
+const float MIDDLE = 32.0;
+const float SHEET = 64.0;
+
+float crisis_hash(vec2 p) {
+	return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
+}
+
+float crisis_noise(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(crisis_hash(i), crisis_hash(i + vec2(1.0, 0.0)), f.x),
+			mix(crisis_hash(i + vec2(0.0, 1.0)), crisis_hash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+
+// 1. Hoops of light climb the body at a steady pace and lift off it, thinning out.
+vec4 rising(vec2 texel, float out_d, float lift, bool body) {
+	float off = texel.x - MIDDLE;
+	float at = fract((texel.y - off * off * 0.022 + status_time * 5.5) / 10.0 + status_seed);
+	float band = 0.5 + 0.5 * cos((at - 0.5) * 6.2832);
+	band *= band;
+	vec3 hue = mix(crisis_hue.rgb, crisis_light.rgb, smoothstep(0.35, 1.0, band));
+	if (body) {
+		return vec4(hue, 0.05 + 0.42 * band);
+	}
+	if (lift < 0.5 || out_d < 5.0) {
+		return vec4(hue, (0.3 + 0.7 * band) * (1.0 - smoothstep(1.6, 5.0, out_d)));
+	}
+	float wide = 1.0 - smoothstep(8.0, 13.5, abs(off));
+	return vec4(hue, max(0.0, 1.0 - lift / 16.0) * band * wide * 0.95);
+}
+
+// 2. The silhouette runs outward in three rings, each with a dark edge. 4. The same through a veil.
+vec4 echo(vec2 texel, float out_d, bool veiled) {
+	float light = 0.0;
+	float dark = 0.0;
+	for (int k = 0; k < 3; k++) {
+		float at = fract(status_time * 0.4 + status_seed + float(k) / 3.0);
+		float r = 1.0 + at * 10.0;
+		float left = min((1.0 - at) * 1.5, 1.0);
+		light = max(light, (1.0 - smoothstep(0.5, 1.1, abs(out_d - r))) * left);
+		dark = max(dark, (1.0 - smoothstep(0.6, 1.2, abs(out_d - r - 1.4))) * left);
+	}
+	vec3 c = mix(crisis_deep.rgb, mix(crisis_hue.rgb, crisis_light.rgb, 0.5), light);
+	float under = veiled ? 0.97 * (1.0 - smoothstep(4.5, 9.5, out_d)) : dark * 0.85;
+	// The sheet ends at the feet, so the rings thin out toward the ground instead of stopping dead.
+	float foot = mix(1.0, smoothstep(0.0, 7.0, SHEET - texel.y - 1.0), smoothstep(1.5, 6.0, out_d));
+	return vec4(c, max(under, light * 0.97) * foot);
+}
+
+// 3. A churning near-black shell with a thin bright edge.
+vec4 shroud(vec2 texel, float out_d) {
+	float churn = crisis_noise(texel * 0.15 + vec2(0.32, 0.5) * status_time + status_seed * 40.0) * 0.8
+			+ crisis_noise(texel * 0.32 + vec2(-0.45, 0.3) * status_time + status_seed * 90.0) * 0.2;
+	float shell = 2.2 + churn * 5.6;
+	if (out_d > shell + 1.05) {
+		return vec4(0.0);
+	}
+	if (out_d > shell) {
+		return vec4(mix(crisis_hue.rgb, crisis_light.rgb, 0.55), 1.0);
+	}
+	// A dim line against the body, so a dark unit is not lost in its own shroud.
+	return vec4(out_d < 1.2 ? mix(crisis_dark.rgb, crisis_hue.rgb, 0.4) : crisis_dark.rgb, 0.985);
+}
+
+void vertex() {
+	MODELVIEW_MATRIX = VIEW_MATRIX * sprite_billboard(MAIN_CAM_INV_VIEW_MATRIX, MODEL_MATRIX);
+	MODELVIEW_MATRIX[3].z += 0.01;   // a hair nearer than the sprite it lies on
+}
+
+void fragment() {
+	vec2 size = vec2(textureSize(texture_albedo, 0));
+	vec2 texel = floor(UV * size);
+	vec4 room = texture(crisis_field, (texel + 0.5) / size) * FIELD_SCALE;
+	bool body = texture(texture_albedo, UV).a >= 0.5;
+	vec4 paint = vec4(0.0);
+	if (crisis_look == 1) {
+		paint = rising(texel, room.r, room.g, body);
+	} else if (!body) {
+		paint = crisis_look == 3 ? shroud(texel, room.r) : echo(texel, room.r, crisis_look == 4);
+	}
+	ALBEDO = paint.rgb;
+	ALPHA = clamp(paint.a * crisis, 0.0, 1.0) * COLOR.a;
+}
