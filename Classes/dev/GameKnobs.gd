@@ -2393,7 +2393,6 @@ static func read_static(name: String) -> Variant:
 		"in_ice_glow": return StatusLook.in_ice_glow
 		"in_ice_body_alpha": return StatusLook.in_ice_body_alpha
 		"in_ice_body_tint": return StatusLook.in_ice_body_tint
-		# A materia vein (#696). Read every frame by VeinMirror's poll, so no arm sweeps.
 		# The ice on frozen tiles (#1630).
 		"ice_tint": return IceSurface.ice_tint
 		"ice_white": return IceSurface.ice_white
@@ -2407,6 +2406,7 @@ static func read_static(name: String) -> Variant:
 		"ice_shine": return IceSurface.ice_shine
 		"ice_glow": return IceSurface.ice_glow
 		"ice_queued": return IceSurface.ice_queued
+		# A materia vein (#696). Read every frame by VeinMirror's poll, so no arm sweeps.
 		"vein_fire_color": return VeinLook.vein_fire_color
 		"vein_water_color": return VeinLook.vein_water_color
 		"vein_earth_color": return VeinLook.vein_earth_color

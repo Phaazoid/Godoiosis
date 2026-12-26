@@ -310,10 +310,6 @@ water_shock_mask={
 "type": "sampler2D",
 "value": ""
 }
-water_ice_mask={
-"type": "sampler2D",
-"value": ""
-}
 water_shock_age={
 "type": "float",
 "value": -1.0
@@ -349,4 +345,8 @@ water_deep_bank_wobble={
 water_shallow_bank_wobble={
 "type": "float",
 "value": 0.55
+}
+water_ice_mask={
+"type": "sampler2D",
+"value": ""
 }
