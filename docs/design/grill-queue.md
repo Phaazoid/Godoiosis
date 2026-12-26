@@ -25,7 +25,6 @@ This began as a sweep on 2026-12-26, after several picks turned out to be left o
 
 ### Quick — about a minute each
 
-- **Stage-edge barrier, [#877](https://github.com/Phaazoid/Godoiosis/issues/877)** (2026-11-03). What does an invisible wall at a stage's edge look like? [Mock](https://claude.ai/artifact/XxTcU31x2dC4juTvi6hSDZ), eight picks and a plan. Suggested: take all eight.
 - **After a move, [#421](https://github.com/Phaazoid/Godoiosis/issues/421)** (2026-08-20). Should the action menu open by itself? Suggested: yes, with a setting to turn it off.
 - **Pause menu order, [#724](https://github.com/Phaazoid/Godoiosis/issues/724).** Suggested: both exits together at the bottom.
 - **Queue progress, [#462](https://github.com/Phaazoid/Godoiosis/issues/462)** (indicator ruled 2026-08-21, its look never picked). Suggested: mark the playing row and dim the finished ones. The queue groups by section and plays in another order, so the mark may jump.
