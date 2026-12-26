@@ -29,10 +29,15 @@ extends Node
 #     camera's box and stalls no frame past ZOOM_STALL_MS, and that switching from one snow to another
 #     starts the new one already falling (the held flakes' restart replays a lifetime);
 #   - that zoomed out to the widest, the falling flakes stay around the board (#1305): as many on screen
-#     as at the opening shot, within COVER_KEPT.
+#     as at the opening shot, within COVER_KEPT;
+#   - that the DUST MOTES of a clear board (#551) draw, more of the board changed the denser they are, with
+#     the HUD and the void past the edge untouched and the middle of every unit unmoved, and what they cost
+#     the GPU at 1080p.
 #
-#     godot --path . res://tools/weather_probe/weather_probe.tscn
+#     godot --path . res://tools/weather_probe/weather_probe.tscn [-- only=motes]
 #
+# `only=` runs one check: rain, ground, storm, snow, veil, fog, wind, aurora, ball_lightning, sand, ash,
+# zoom, switch_fills, zoomed_out_cover or motes. Add --audio-driver Dummy to run it silent.
 # It needs a real window, prints one verdict line per check, and saves each frame to
 # user://weather_probe/ for an eye check. It writes nothing under res://.
 
@@ -63,6 +68,12 @@ func _process(delta: float) -> void:
 
 
 func _ready() -> void:
+	# Before the game loads: a probe leaves the player's settings, telemetry and saves alone.
+	PlayerSettings.persistence_enabled = false
+	TelemetryStore.persistence_enabled = false
+	ReleaseNotes.persistence_enabled = false
+	Experiments.persistence_enabled = false
+	ScenarioManager.save_dir = OUT_DIR + "/saves/"
 	DirAccess.make_dir_recursive_absolute(OUT_DIR)
 	get_tree().root.size = Vector2i(1280, 720)
 	_scene = (load("res://Scenes/Battle3D/Battle3D.tscn") as PackedScene).instantiate() as Node3D
@@ -78,20 +89,19 @@ func _ready() -> void:
 	await _wait(2.0)
 	var baseline := _diff(clear, await _grab("clear_later"))
 	print("  baseline: %d px differ between two clear frames" % baseline)
-	failures += await _rain(clear, baseline)
-	failures += await _ground(clear)
-	failures += await _storm()
-	failures += await _snow(clear)
-	failures += await _veil()
-	failures += await _fog()
-	failures += await _wind()
-	failures += await _aurora()
-	failures += await _ball_lightning()
-	failures += await _sand()
-	failures += await _ash()
-	failures += await _zoom()
-	failures += await _switch_fills()
-	failures += await _zoomed_out_cover()
+	var checks: Dictionary[String, Callable] = {"rain": _rain.bind(clear, baseline), "ground": _ground.bind(clear),
+			"storm": _storm, "snow": _snow.bind(clear), "veil": _veil, "fog": _fog, "wind": _wind, "aurora": _aurora,
+			"ball_lightning": _ball_lightning, "sand": _sand, "ash": _ash, "zoom": _zoom,
+			"switch_fills": _switch_fills, "zoomed_out_cover": _zoomed_out_cover, "motes": _motes}
+	var only := ""
+	for arg in OS.get_cmdline_user_args():
+		only = arg.trim_prefix("only=") if arg.begins_with("only=") else only
+	if only != "" and not checks.has(only):
+		print("  no check named '%s'" % only)
+		failures += 1
+	for check: String in checks:
+		if only == "" or only == check:
+			failures += await checks[check].call()
 	_game.scenario_manager.current_weather = Weather.Kind.CLEAR
 	_game.scenario_manager.current_wind = Wind.Kind.CALM
 	print("WEATHER PROBE: %s" % ("OK" if failures == 0 else "%d CHECK(S) FAILED" % failures))
@@ -635,6 +645,118 @@ func _held_amounts(mirror: WeatherMirror) -> Array[int]:
 	for system: GPUParticles3D in [mirror._rain, mirror._splash, mirror._snow, mirror._drift, wind._specks]:
 		amounts.append(system.amount if system.emitting else -1)
 	return amounts
+
+
+const MOTE_DENSITIES: Array[float] = [1.0, 3.0, 8.0]
+
+
+# The dust in a clear board's air (#551), on the fog's board: each density changes more of it than the one
+# below, against how much a mote-less board moves on its own. The dust sorts under the units, so the middle
+# of each sprite must hold even with the thickest dust in front of it. Then the void, zoomed out.
+func _motes() -> int:
+	_game.scenario_manager.current_weather = Weather.Kind.CLEAR
+	_game.scenario_manager.current_wind = Wind.Kind.CALM
+	await _open(FOG_MISSION)
+	var dust: DustMotes = _scene.get_node("DustMotes")
+	var authored := dust.density
+	dust.density = 0.0
+	await _wait(1.0)
+	var clear := await _grab("motes_none")
+	var hearts := _unit_hearts()
+	var baseline := _lum_changed(clear, await _grab("motes_none_later"))
+	var failures := 0
+	var last := baseline
+	for density: float in MOTE_DENSITIES:
+		dust.density = density
+		await _wait(1.0)
+		var frame := await _grab("motes_%d" % int(density))
+		_save_zoom(frame, "motes_%d_zoom" % int(density))
+		var changed := _lum_changed(clear, frame)
+		var hud := _hud_moved(clear, frame)
+		var on_units := 0
+		for at: Vector2i in hearts:
+			if absf(frame.get_pixelv(at).get_luminance() - clear.get_pixelv(at).get_luminance()) > 0.04:
+				on_units += 1
+		print("  motes %.0f a cell: %d sampled px changed (none moves %d), %d HUD px moved, %d of %d unit px moved"
+				% [density, changed, baseline, hud, on_units, hearts.size()])
+		if changed <= last or hud > 0 or on_units > 0 or hearts.is_empty():
+			failures += 1
+		last = changed
+	failures += await _motes_void(dust)
+	await _motes_cost(dust)
+	dust.density = authored
+	return 0 if failures == 0 else 1
+
+
+func _motes_void(dust: DustMotes) -> int:
+	var rig: CameraRig3D = _scene._rig
+	var opening := rig._target_distance
+	dust.density = 0.0
+	rig.set_zoom(opening * 2.0)
+	await _wait(2.0)
+	var clear := await _grab("motes_none_wide")
+	var void_rect := _void_left_of_board(FOG_CLEAR_MARGIN)
+	dust.density = MOTE_DENSITIES[-1]
+	await _wait(1.0)
+	var touched := _void_touched(void_rect, clear, await _grab("motes_wide"))
+	rig.set_zoom(opening)
+	print("  motes void: %d of %d sampled px past the board's edge touched" % [touched.x, touched.y])
+	return 0 if touched.y > 0 and touched.x == 0 else 1
+
+
+# Median GPU time with no dust and with each density, taken turn about, there and back, so another program's
+# load and the card's own changes of clock land on all of them.
+func _motes_cost(dust: DustMotes) -> void:
+	var rid := get_viewport().get_viewport_rid()
+	RenderingServer.viewport_set_measure_render_time(rid, true)
+	var vsync := DisplayServer.window_get_vsync_mode()
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	get_tree().root.size = Vector2i(1920, 1080)
+	var rig: CameraRig3D = _scene._rig
+	var opening := rig._target_distance
+	for shot: Array in [["close", 7.0], ["zoomed out", rig.max_distance]]:
+		rig.set_zoom(shot[1])
+		await _wait(1.0)
+		var ms: Dictionary[float, Array] = {0.0: []}
+		for density in MOTE_DENSITIES:
+			ms[density] = []
+		for turn in 8:
+			var order := ms.keys()
+			if turn % 2 == 1:
+				order.reverse()
+			for density: float in order:
+				dust.density = density
+				for i in 12:
+					await RenderingServer.frame_post_draw
+				for i in 10:
+					await RenderingServer.frame_post_draw
+					ms[density].append(RenderingServer.viewport_get_measured_render_time_gpu(rid))
+		var line := "  motes cost, 1080p %s:" % shot[0]
+		for density: float in ms:
+			ms[density].sort()
+			line += "  %.0f a cell %.2f ms" % [density, ms[density][ms[density].size() / 2]]
+		print(line)
+	rig.set_zoom(opening)
+	get_tree().root.size = Vector2i(1280, 720)
+	DisplayServer.window_set_vsync_mode(vsync)
+
+
+# Screen pixels in the middle of each unit on screen, where its art is opaque.
+func _unit_hearts() -> Array[Vector2i]:
+	var units: UnitMirror = _scene.get_node("UnitMirror")
+	var camera := get_viewport().get_camera_3d()
+	var frame := Rect2i(Vector2i.ZERO, Vector2i(get_viewport().get_visible_rect().size)).grow(-8)
+	var hearts: Array[Vector2i] = []
+	for child in _game.units_root.get_children():
+		var unit := child as Unit
+		var sprite := units.sprite_for(unit) if unit != null else null
+		if sprite == null or not sprite.visible:
+			continue
+		var at := Vector2i(camera.unproject_position(sprite.global_position + Vector3.UP * 0.35))
+		for step: Vector2i in [Vector2i.ZERO, Vector2i(3, 0), Vector2i(-3, 0), Vector2i(0, 3), Vector2i(0, -3)]:
+			if frame.has_point(at + step):
+				hearts.append(at + step)
+	return hearts
 
 
 # Switching from one snow to another restarts the held flakes (#1304), and the restart must replay a
