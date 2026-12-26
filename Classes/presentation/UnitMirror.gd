@@ -63,7 +63,8 @@ class_name UnitMirror
 # stands in, which is _bar_anchor's own fork. It computes no rule: the states are the model's. The
 # same levels feed StatusWorld (slice 2), whatever the state throws into the world around the sprite
 # that stands for the unit. Since #965 a unit's CONDITION rides beside them on the same clock: a
-# standing Wounded unit bleeds (Unit.wears_wounded, asked here for the sprite and the bar row alike).
+# standing Wounded unit bleeds (Unit.wears_wounded, asked here for the sprite and the bar row alike),
+# and one in Crisis wears the veins this node deals it (CrisisVeins, #1094).
 
 const PIXELS_PER_CELL := float(GridUtils.TILE_SIZE)  # 16 — grid.map_to_local's metric
 
@@ -337,8 +338,13 @@ var _debris: HealthBlockDebris
 var _status: Dictionary[int, Vector4] = {}
 # What the unit's own CONDITION shows, beside the states lying on it (#965), keyed and faded like
 # _status, whose four lanes are all taken: x = Wounded, y = the spatter underfoot, which water takes
-# away. z and w are free for the next condition (Crisis, #1094).
+# away, z = Crisis (#1094). w is free for the next condition.
 var _condition: Dictionary[int, Vector4] = {}
+# The veins of every unit whose Crisis shows, and the generator that places them: its own, so a look
+# never moves the global one.
+var _veins: Dictionary[int, CrisisVeins] = {}
+var _vein_dice := RandomNumberGenerator.new()
+var _steady := false   # the player's no-flashing setting, asked once a frame
 # The one clock every status mark runs on. Advanced by the SCALED delta, so a hitstop freezes it.
 var _status_clock := 0.0
 # Which unit each pooled ghost stands in for, by slot; 0 = none (a move-hover stand-in, or a spare).
@@ -433,6 +439,7 @@ func reconcile(delta := 0.0) -> void:
 	# The digits preference (#394), asked once for the same reason as `bars` above and passed the
 	# same way -- a static read per unit would be N reads answering one question.
 	var unhovered_numbers := PlayerSettings.is_on(PlayerSettings.Setting.UNHOVERED_BAR_NUMBERS)
+	_steady = PlayerSettings.is_on(PlayerSettings.Setting.PHOTOSENSITIVITY)   # once, likewise (#1094)
 	_push_debris_knobs()
 	_settle_snow(delta)
 	var live: Dictionary[int, bool] = {}
@@ -446,6 +453,9 @@ func reconcile(delta := 0.0) -> void:
 			var sprite := UnitSprite3D.for_unit_data(unit.unit_data)
 			add_child(sprite)
 			_mirrored[id] = sprite
+			# Every way onto a board comes through here (load, deploy, spawn, rewind), so reading the
+			# art now is what keeps a Crisis from ever hitching on it (#1094).
+			CrisisVeins.prepare(sprite.standing_art(), sprite.walking_art())
 		if not _bars.has(id):
 			var bar := UnitHealthBar.new()
 			add_child(bar)
@@ -483,6 +493,7 @@ func reconcile(delta := 0.0) -> void:
 			_was_falling.erase(id)
 			_status.erase(id)
 			_condition.erase(id)
+			_veins.erase(id)
 			if _bars.has(id):
 				_bars[id].queue_free()
 				_bars.erase(id)
@@ -522,6 +533,7 @@ func _sync_status(unit: Unit, id: int, sprite: UnitSprite3D, delta: float) -> vo
 	condition.x = move_toward(condition.x, wounded, _fade_step(StatusLook.status_fade_time, delta))
 	condition.y = move_toward(condition.y, wounded if not _is_water(cell) else 0.0,
 			_fade_step(StatusLook.status_fade_time, delta))
+	condition.z = _settle_crisis(unit, id, condition.z, delta)
 	if condition == Vector4.ZERO:
 		_condition.erase(id)
 	else:
@@ -534,8 +546,27 @@ func _sync_status(unit: Unit, id: int, sprite: UnitSprite3D, delta: float) -> vo
 		var standing := _standing_sprite(unit, id, sprite)
 		if standing != null:
 			_status_world.wear(id, standing, cell, level, status_seed(id), breath, condition)
-	sprite.show_status(level.x, level.y, level.z, _status_clock, status_seed(id), condition.x)
+	sprite.show_status(level.x, level.y, level.z, _status_clock, status_seed(id), condition.x,
+			condition.z, _veins.get(id))
 	sprite.show_cap(_cap_level, _cap_color)
+
+
+# How much of its Crisis a unit shows (#1094). The veins are placed as it ENTERS one and kept until it
+# ends, so nothing on the board moves them in between. A body waiting for rescue shows none, and wears
+# the same ones again if it is brought back.
+func _settle_crisis(unit: Unit, id: int, level: float, delta: float) -> float:
+	var shown := unit.in_crisis and not unit.awaits_rescue()
+	if shown:
+		if not _veins.has(id):
+			_veins[id] = CrisisVeins.new(_mirrored[id].standing_art(), _vein_dice.randi())
+		var order := unit.affinity_order()
+		_veins[id].element = order[0] if not order.is_empty() else Elemental.Element.NONE
+	if _veins.has(id):
+		_veins[id].steady = _steady
+	level = move_toward(level, 1.0 if shown else 0.0, _fade_step(StatusLook.status_fade_time, delta))
+	if level == 0.0 and not unit.in_crisis:
+		_veins.erase(id)
+	return level
 
 
 # The board's snow, once per frame: the cap fades toward whether the weather caps units, and breath
@@ -580,7 +611,8 @@ func _sync_ghost_status() -> void:
 		var id: int = _ghost_units[i] if i < _ghost_units.size() else 0
 		var level: Vector4 = _status.get(id, Vector4.ZERO) if ghost.visible else Vector4.ZERO
 		var condition: Vector4 = _condition.get(id, Vector4.ZERO) if ghost.visible else Vector4.ZERO
-		ghost.show_status(level.x, level.y, level.z, _status_clock, status_seed(id), condition.x)
+		ghost.show_status(level.x, level.y, level.z, _status_clock, status_seed(id), condition.x,
+				condition.z, _veins.get(id))
 		# A ghost stands in for its unit, so it wears the snow; a move-hover stand-in (id 0) stays plain.
 		ghost.show_cap(_cap_level if ghost.visible and id != 0 else 0.0, _cap_color)
 
@@ -602,9 +634,15 @@ func status_level(unit: Unit) -> Vector4:
 	return _status.get(unit.get_instance_id(), Vector4.ZERO)
 
 
-# How much of its own condition a unit is showing right now (#965): x = Wounded, y = the spatter.
+# How much of its own condition a unit is showing right now (#965): x = Wounded, y = the spatter,
+# z = Crisis (#1094).
 func condition_level(unit: Unit) -> Vector4:
 	return _condition.get(unit.get_instance_id(), Vector4.ZERO)
+
+
+# The veins a unit in Crisis wears (#1094), or null while none show.
+func veins_of(unit: Unit) -> CrisisVeins:
+	return _veins.get(unit.get_instance_id())
 
 
 # Which unit a pooled ghost stands in for (#358), or 0 for none.

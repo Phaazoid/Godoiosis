@@ -1296,6 +1296,54 @@ const CLASS_KNOBS: Array[Dictionary] = [
 	{"group": "Wounded on a unit", "label": "Spatter brightness", "static": "blood_spatter_shade", "script": STATUS_LOOK_SCRIPT,
 		"min": 0.0, "max": 1.0, "step": 0.02,
 		"tip": "How bright the blood on the ground is beside the blood on the body. 1 is the same colour; lower reads as older, darker blood."},
+	# A unit in Crisis (#1094): the veins on its body. The shape rows (count, reach, wander) are read by
+	# CrisisVeins, which retraces a Crisis already under way when one moves; the rest go to the shader
+	# every frame. So no arm sweeps. The fade is the Fade time above.
+	{"group": "Crisis on a unit", "label": "Vein count", "static": "crisis_count", "script": STATUS_LOOK_SCRIPT,
+		"min": 1.0, "max": 20.0, "step": 1.0,
+		"tip": "How many veins run out from the spot where they start."},
+	{"group": "Crisis on a unit", "label": "Vein reach", "static": "crisis_reach", "script": STATUS_LOOK_SCRIPT,
+		"min": 2.0, "max": 30.0, "step": 1.0,
+		"tip": "How far a vein runs from where it starts, in texels. One that leaves the body stops there."},
+	{"group": "Crisis on a unit", "label": "Vein wander", "static": "crisis_wander", "script": STATUS_LOOK_SCRIPT,
+		"min": 0.0, "max": 4.0, "step": 0.05,
+		"tip": "How crooked a vein is. 0 runs dead straight. Too much and they knot up near the start."},
+	{"group": "Crisis on a unit", "label": "Glow between beats", "static": "crisis_rest", "script": STATUS_LOOK_SCRIPT,
+		"min": 0.0, "max": 1.0, "step": 0.01,
+		"tip": "How much of a vein shows between beats. Lower makes the beat stand out more, and the unit easier to miss while it waits."},
+	{"group": "Crisis on a unit", "label": "Beats a minute", "static": "crisis_rate", "script": STATUS_LOOK_SCRIPT,
+		"min": 20.0, "max": 120.0, "step": 1.0,
+		"tip": "How fast the heart goes. Each unit keeps its own beat, so a line of them never flashes together."},
+	{"group": "Crisis on a unit", "label": "Second thump", "static": "crisis_second", "script": STATUS_LOOK_SCRIPT,
+		"min": 0.0, "max": 1.0, "step": 0.01,
+		"tip": "How strong the second half of the thump-thump is beside the first. 0 is a single thump."},
+	{"group": "Crisis on a unit", "label": "Light speed", "static": "crisis_speed", "script": STATUS_LOOK_SCRIPT,
+		"min": 5.0, "max": 80.0, "step": 1.0,
+		"tip": "How fast the light runs out along the veins on each beat, in texels a second."},
+	{"group": "Crisis on a unit", "label": "Light length", "static": "crisis_length", "script": STATUS_LOOK_SCRIPT,
+		"min": 1.0, "max": 12.0, "step": 0.5,
+		"tip": "How much of a vein is lit at once as the light passes, in texels."},
+	{"group": "Crisis on a unit", "label": "Heart glow", "static": "crisis_heart", "script": STATUS_LOOK_SCRIPT,
+		"min": 0.0, "max": 1.0, "step": 0.01,
+		"tip": "How brightly the spot where the veins start glows. It swells on each beat."},
+	{"group": "Crisis on a unit", "label": "Outline flash", "static": "crisis_flash", "script": STATUS_LOOK_SCRIPT,
+		"min": 0.0, "max": 1.0, "step": 0.01,
+		"tip": "How strongly the body's outline lights up on a beat. 0 turns it off. With reduced flashing on, the outline stays lit and dimmer instead."},
+	{"group": "Crisis on a unit", "label": "Body darkening", "static": "crisis_dim", "script": STATUS_LOOK_SCRIPT,
+		"min": 0.0, "max": 0.8, "step": 0.01,
+		"tip": "How far the body darkens under the veins, so they stand out on pale art."},
+	{"group": "Crisis on a unit", "label": "Violet veins", "static": "crisis_violet", "script": STATUS_LOOK_SCRIPT,
+		"tip": "The veins and outline of a unit whose main element is Aether, or that has none."},
+	{"group": "Crisis on a unit", "label": "Violet light", "static": "crisis_violet_pulse", "script": STATUS_LOOK_SCRIPT,
+		"tip": "The light that runs down violet veins on a beat, and the glow where they start."},
+	{"group": "Crisis on a unit", "label": "White-blue veins", "static": "crisis_blue", "script": STATUS_LOOK_SCRIPT,
+		"tip": "The veins and outline of a unit whose main element is Water or Air."},
+	{"group": "Crisis on a unit", "label": "White-blue light", "static": "crisis_blue_pulse", "script": STATUS_LOOK_SCRIPT,
+		"tip": "The light that runs down white-blue veins on a beat, and the glow where they start."},
+	{"group": "Crisis on a unit", "label": "Crimson veins", "static": "crisis_crimson", "script": STATUS_LOOK_SCRIPT,
+		"tip": "The veins and outline of a unit whose main element is Fire or Earth."},
+	{"group": "Crisis on a unit", "label": "Crimson light", "static": "crisis_crimson_pulse", "script": STATUS_LOOK_SCRIPT,
+		"tip": "The light that runs down crimson veins on a beat, and the glow where they start."},
 	# A downed body the ice holds (#1506): FrozenInIce's ring of glass crystals and the faint copy of
 	# the body over it. Read every frame by FrozenInIce.advance, so no arm sweeps. The face colour is
 	# Ice under Element colours.
@@ -2050,6 +2098,7 @@ const GROUP_TABS: Dictionary[String, String] = {
 	"Wet around a unit": "Elemental",
 	"Chilled around a unit": "Elemental",
 	"Wounded on a unit": "Elemental",
+	"Crisis on a unit": "Elemental",
 	"Frozen in the ice": "Elemental",
 	"Ice surface": "Elemental",
 	# A materia vein (#696), beside the other things an element looks like on the board.
@@ -2398,6 +2447,23 @@ static func read_static(name: String) -> Variant:
 		"blood_spatter_size": return StatusLook.blood_spatter_size
 		"blood_spatter_darkness": return StatusLook.blood_spatter_darkness
 		"blood_spatter_shade": return StatusLook.blood_spatter_shade
+		"crisis_count": return StatusLook.crisis_count
+		"crisis_reach": return StatusLook.crisis_reach
+		"crisis_wander": return StatusLook.crisis_wander
+		"crisis_rest": return StatusLook.crisis_rest
+		"crisis_rate": return StatusLook.crisis_rate
+		"crisis_second": return StatusLook.crisis_second
+		"crisis_speed": return StatusLook.crisis_speed
+		"crisis_length": return StatusLook.crisis_length
+		"crisis_heart": return StatusLook.crisis_heart
+		"crisis_flash": return StatusLook.crisis_flash
+		"crisis_dim": return StatusLook.crisis_dim
+		"crisis_violet": return StatusLook.crisis_violet
+		"crisis_violet_pulse": return StatusLook.crisis_violet_pulse
+		"crisis_blue": return StatusLook.crisis_blue
+		"crisis_blue_pulse": return StatusLook.crisis_blue_pulse
+		"crisis_crimson": return StatusLook.crisis_crimson
+		"crisis_crimson_pulse": return StatusLook.crisis_crimson_pulse
 		"in_ice_grow_time": return StatusLook.in_ice_grow_time
 		"in_ice_size": return StatusLook.in_ice_size
 		"in_ice_face_alpha": return StatusLook.in_ice_face_alpha
@@ -3045,6 +3111,57 @@ static func write_static(host: Node3D, name: String, value: Variant) -> void:
 			return
 		"blood_spatter_shade":
 			StatusLook.blood_spatter_shade = value
+			return
+		"crisis_count":
+			StatusLook.crisis_count = int(value)
+			return
+		"crisis_reach":
+			StatusLook.crisis_reach = int(value)
+			return
+		"crisis_wander":
+			StatusLook.crisis_wander = value
+			return
+		"crisis_rest":
+			StatusLook.crisis_rest = value
+			return
+		"crisis_rate":
+			StatusLook.crisis_rate = value
+			return
+		"crisis_second":
+			StatusLook.crisis_second = value
+			return
+		"crisis_speed":
+			StatusLook.crisis_speed = value
+			return
+		"crisis_length":
+			StatusLook.crisis_length = value
+			return
+		"crisis_heart":
+			StatusLook.crisis_heart = value
+			return
+		"crisis_flash":
+			StatusLook.crisis_flash = value
+			return
+		"crisis_dim":
+			StatusLook.crisis_dim = value
+			return
+		"crisis_violet":
+			StatusLook.crisis_violet = value
+			return
+		"crisis_violet_pulse":
+			StatusLook.crisis_violet_pulse = value
+			return
+		"crisis_blue":
+			StatusLook.crisis_blue = value
+			return
+		"crisis_blue_pulse":
+			StatusLook.crisis_blue_pulse = value
+			return
+		"crisis_crimson":
+			StatusLook.crisis_crimson = value
+			return
+		"crisis_crimson_pulse":
+			StatusLook.crisis_crimson_pulse = value
 			return
 		"in_ice_grow_time":
 			StatusLook.in_ice_grow_time = value

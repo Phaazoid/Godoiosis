@@ -68,6 +68,9 @@ const PROCESS_SCOPED := [
 	"_art_top_cache",                             # UnitSprite3D: per-texture art top, keyed by path
 	"_warned_sets",                               # UnitSprite3D: which sets have already warned, keyed by path
 	"_maps_by_texture",                           # StatusArt: per-texture effect map, keyed by the sampled texture's path
+	"_bodies",                                    # CrisisVeins (#1094): what each unit picture's art was read as, keyed by path,
+	                                              #   or by instance id for art with no file. A freed id is never dealt again
+	                                              #   (Godot's ids carry a counter), so no other picture can meet its entry
 	"_art_cache", "art_version",                 # ZoneMarks (#955): generated cell art keyed by (look, mask), and the count restyle() moves
 	"_looks_by_kind",                             # GasLook (#508) and WeatherLook (#1260): each kind's loaded look, keyed by kind
 	"_icons_by_kind",                             # GasPuffArt (#508): each kind's preview ghost, keyed by Gas.Kind
