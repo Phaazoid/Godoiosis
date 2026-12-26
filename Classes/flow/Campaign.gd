@@ -60,6 +60,19 @@ func missing_missions() -> Array[String]:
 	return missing
 
 
+# Does a camp follow this step (#1730)? Never after the last mission, whatever its flag says.
+func hub_follows(step: int) -> bool:
+	return step >= 0 and step < steps.size() - 1 and steps[step] != null and steps[step].hub_after
+
+
+# Why no camp follows this step, or "" (#1754).
+func hub_block_reason(step: int) -> String:
+	if hub_follows(step):
+		return ""
+	return "No camp follows the last mission." if step == steps.size() - 1 \
+			else "Tick Hub after first: no camp follows this mission."
+
+
 # Why this campaign cannot start, or "".
 func start_block_reason() -> String:
 	if steps.is_empty():

@@ -56,7 +56,8 @@ var _phase: PreMissionPhase = PreMissionPhase.new()
 #   * OVERWRITTEN by the next commit, wherever that happens. A different mission's commit replaces
 #     it, which is why no door has to remember to clear it: mission_path below stops a buffer being
 #     read by a board it does not describe (dev, 2026-09-07: "for now, b is fine. Once we have
-#     persistent profiles, it will live in the profile").
+#     persistent profiles, it will live in the profile"). A campaign started past its first mission
+#     counts the skipped ones' commits too, and drops it (_won_through, #1754).
 #   * DROPPED by a restart taken while the phase is still OPEN, which is the player's one way back
 #     to the draw the author wrote (dev's ruling; the pause row renames itself there to say so).
 #
@@ -309,17 +310,75 @@ func begin_campaign(campaign_name: String) -> void:
 	var campaign := Campaign.resolve(campaign_name)
 	if campaign == null:
 		return
-	start_run(campaign, campaign_name)
-
-
-# The run's one entry, handed the Campaign itself (a suite builds one in memory).
-func start_run(campaign: Campaign, campaign_name := "") -> void:
-	var refusal := campaign.start_block_reason()
+	var refusal := start_run(campaign, campaign_name)
 	if refusal != "":
 		push_error("Campaign '%s': %s" % [campaign_name, refusal])
-		return
-	run = CampaignRun.new(campaign, campaign_name)
+
+
+# The run's one entry, handed the Campaign itself. The dev tools start one at a later `step` (#1754).
+# Returns why it refused, or "".
+func start_run(campaign: Campaign, campaign_name := "", step := 0) -> String:
+	var refusal := run_block_reason(campaign)
+	if refusal != "":
+		return refusal
+	run = _won_through(campaign, campaign_name, step)
 	begin_mission(run.mission_path())
+	return ""
+
+
+# Straight to the camp after `step` (#1754): no battle, results or cutscene. Returns why it refused, or "".
+func open_camp_after(campaign: Campaign, campaign_name: String, step: int) -> String:
+	var refusal := camp_block_reason(campaign, step)
+	if refusal != "":
+		return refusal
+	run = _won_through(campaign, campaign_name, step + 1)
+	_close_mission_select()
+	game.scenario_manager.clear_board()   # a camp with no finished board behind it, as resume_from_slot's
+	_open_camp()   # not awaited: the camp's answer is its own door
+	return ""
+
+
+# Why a run cannot start right now, or "". The one answer for the dev tools' greyed buttons and the act.
+func run_block_reason(campaign: Campaign) -> String:
+	if at_camp():
+		return "Leave the camp with Return to Title first."
+	# An ending still under way: its Continue is waiting (on the banner, or a cutscene, which is no card)
+	# and would carry on over the new run.
+	if game.game_state == game.GameState.MISSION_OVER:
+		return "Wait for the mission's ending to finish."
+	# MENU off the title: the pause menu locks the board a frame before its card is up.
+	if ModalLock.any_open(get_tree()) or (game.game_state == game.GameState.MENU and not mission_select_is_up()):
+		return "Close the open card first."
+	return campaign.start_block_reason()
+
+
+# Why the camp after `step` cannot open right now, or "".
+func camp_block_reason(campaign: Campaign, step: int) -> String:
+	var refusal := campaign.hub_block_reason(step)
+	return refusal if refusal != "" else run_block_reason(campaign)
+
+
+# A run as it stands once the first `count` missions are won with nobody hurt (#1754). Each is drawn and
+# closed by the calls a real victory makes, but its board is never loaded: with no deployment zone the draw
+# stands nobody, and a boundary keeps nothing of where anyone stood.
+#
+# Two steps of a played run are left out because they leave nothing here: TurnBoundary.battle_begins only
+# soaks, which the boundary forgets, and end_interval only resolves placements, which nobody made.
+func _won_through(campaign: Campaign, campaign_name: String, count: int) -> CampaignRun:
+	var won := CampaignRun.new(campaign, campaign_name)
+	var no_events: Array[Dictionary] = []   # never the log's: it still holds the last mission's
+	for i in count:
+		var phase := PreMissionPhase.new(game)
+		var scenario := ContentRepair.load_tolerant(won.mission_path()) as ScenarioData
+		if scenario != null:
+			phase.draw(scenario.roster, null, won)
+		won.note_battle_begins(phase.units)
+		won.close_mission(phase.loadout.stash, no_events)
+		for unit: Unit in phase.units:
+			unit.get_parent().remove_child(unit)
+			unit.queue_free()
+		_staged = null   # a walked mission's commit would have replaced it, and it can hold a later one's
+	return won
 
 
 func in_campaign() -> bool:

@@ -6,6 +6,9 @@ class_name CampaignTool
 # wears (Load / Update / Delete / New / name / Save As).
 # RosterTool's file half, and like it the page edits a COPY. Mission Select reads the saved files by
 # name (Campaign.saved_campaigns), so nothing here has to tell it a campaign changed.
+#
+# Play from here / Open camp on each row (#1754) run what is ON SCREEN, saved or not, from a copy.
+# MissionController owns both acts and the words for why one cannot; the buttons only show them.
 
 @onready var load_dropdown: OptionButton = %CampaignLoadDropdown
 @onready var name_input: LineEdit = %CampaignNameInput
@@ -18,12 +21,18 @@ class_name CampaignTool
 
 const NOUN := "campaign"
 const MISSING_INK := Color(1, 0.45, 0.35)
+const PLAY_TIP := "Start this campaign at this mission, as it is on screen. The missions before it count as won with nobody hurt, so the company and stash are what a real run would bring. Leaves whatever is being played."
+const CAMP_TIP := "Go straight to the camp after this mission, as the campaign is on screen: no battle, results or cutscene. Every mission up to here counts as won with nobody hurt. Leaves whatever is being played."
 
 # Always a copy with no resource_path (`load()` serves the cache); `_loaded_name` is what Update aims at.
 var current: Campaign = Campaign.new()
 var _loaded_name := ""
 var _dirty := false
 var _scenario_manager: ScenarioManager
+var game   # the Game coordinator, untyped as everywhere; null until init
+# One per row, in order; rebuilt with the rows.
+var _play_buttons: Array[Button] = []
+var _camp_buttons: Array[Button] = []
 
 
 func _ready() -> void:
@@ -31,8 +40,9 @@ func _ready() -> void:
 	_rebuild()
 
 
-func init(scenario_manager: ScenarioManager) -> void:
+func init(scenario_manager: ScenarioManager, p_game) -> void:
 	_scenario_manager = scenario_manager
+	game = p_game
 	_refresh_picker()
 
 
@@ -186,6 +196,8 @@ func _edited() -> void:
 
 
 func _rebuild() -> void:
+	_play_buttons.clear()
+	_camp_buttons.clear()
 	for child in mission_rows.get_children():
 		mission_rows.remove_child(child)
 		child.queue_free()
@@ -194,6 +206,51 @@ func _rebuild() -> void:
 		mission_rows.add_child(_mission_row(index, missing.has(current.steps[index].mission)))
 	status_label.text = current.start_block_reason()
 	_refresh_buttons()
+	refresh_run_buttons()
+
+
+# --- Play from here / Open camp (#1754) ---
+
+# Polled while the page shows, as the header's verdict buttons are: a card opening announces nothing.
+func _process(_delta: float) -> void:
+	if is_visible_in_tree():
+		refresh_run_buttons()
+
+
+func refresh_run_buttons() -> void:
+	if game == null:
+		return
+	var controller: MissionController = game.mission_controller
+	var play_refusal := controller.run_block_reason(current)
+	for step in _play_buttons.size():
+		_wear(_play_buttons[step], play_refusal, PLAY_TIP)
+		# camp_block_reason, with its run half already asked: that half looks up every mission's file.
+		var no_hub := current.hub_block_reason(step)
+		_wear(_camp_buttons[step], no_hub if no_hub != "" else play_refusal, CAMP_TIP)
+
+
+static func _wear(button: Button, refusal: String, tip: String) -> void:
+	button.disabled = refusal != ""
+	button.tooltip_text = refusal if refusal != "" else DevWidgets.wrap_tooltip(tip)
+
+
+func _on_play_pressed(step: int) -> void:
+	status_label.text = game.mission_controller.start_run(current.duplicate(true), _loaded_name, step)
+	refresh_run_buttons()
+
+
+func _on_camp_pressed(step: int) -> void:
+	status_label.text = game.mission_controller.open_camp_after(current.duplicate(true), _loaded_name, step)
+	refresh_run_buttons()
+
+
+# Greyed until refresh_run_buttons says otherwise.
+func _run_button(text: String, act: Callable) -> Button:
+	var button := Button.new()
+	button.text = text
+	button.disabled = true
+	button.pressed.connect(act)
+	return button
 
 
 # The step's interlude (#1730), from Dialogic's registry through DialogicSource, the one reader the beat
@@ -230,6 +287,9 @@ func _mission_row(index: int, missing: bool) -> HBoxContainer:
 	if missing:
 		label.add_theme_color_override("font_color", MISSING_INK)
 	row.add_child(label)
+	var play := _run_button("Play from here", _on_play_pressed.bind(index))
+	_play_buttons.append(play)
+	row.add_child(play)
 
 	# No rebuild on a toggle: which row is last, the only thing the box's state depends on, is unchanged.
 	var hub := CheckBox.new()
@@ -240,8 +300,12 @@ func _mission_row(index: int, missing: bool) -> HBoxContainer:
 			else "Open the camp between this mission and the next"
 	hub.toggled.connect(func(on: bool) -> void:
 		current.steps[index].hub_after = on
-		_mark_dirty())
+		_mark_dirty()
+		refresh_run_buttons())   # Open camp follows the box
 	row.add_child(hub)
+	var camp := _run_button("Open camp", _on_camp_pressed.bind(index))
+	_camp_buttons.append(camp)
+	row.add_child(camp)
 	row.add_child(_interlude_picker(index))
 
 	var up := Button.new()

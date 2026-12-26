@@ -22,7 +22,7 @@ func before_test() -> void:
 	await await_idle_frame()
 	tool_page = _overlay.get_node("%Campaigns")
 	_scenarios = ScenarioManager.new()
-	tool_page.init(_scenarios)
+	tool_page.init(_scenarios, null)   # no game: Play from here and Open camp are test_campaign_skip.gd's
 
 
 func after_test() -> void:

@@ -9,7 +9,7 @@ class_name CampaignRun
 # mission's authored stash is ignored (new gear arrives as rewards, #1728). The fallen's gear is lost
 # with them (#1736).
 #
-# WRITTEN ONLY AT A VICTORY (close_mission) and at the camp after one: Assignments, and the Roster screen
+# WRITTEN ONLY AT A VICTORY (close_mission; the dev window's skipped missions count as won, #1754) and at the camp after one: Assignments, and the Roster screen
 # (CampRoster.close). A defeat, a Retry or a restart touches nothing, so a retry
 # replays the mission from the run's start-of-mission state.
 #
@@ -115,12 +115,9 @@ func is_complete() -> bool:
 
 
 # Whether the hub opens before the next mission (#1730): asked after close_mission advanced index, so
-# it reads the CLEARED step. Never after the last mission, whatever its flag says.
+# it reads the CLEARED step.
 func hub_follows() -> bool:
-	if index <= 0 or is_complete():
-		return false
-	var cleared := campaign.steps[index - 1]
-	return cleared != null and cleared.hub_after
+	return campaign.hub_follows(index - 1)
 
 
 # The cleared step's interlude (#1730), asked like hub_follows: null for none, and after the last mission.

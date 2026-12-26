@@ -9,6 +9,7 @@
 extends GdUnitTestSuite
 
 const H := preload("res://tests/support/squad_fixtures.gd")
+const DIFF := preload("res://tests/support/content_diff.gd")
 const MAIN_SCENE := "res://Scenes/Main.tscn"
 const FIRST := "user://__camp_roster_1730_a.tres"
 const SECOND := "user://__camp_roster_1730_b.tres"
@@ -125,43 +126,6 @@ static func _lose(unit: Unit, slot: UnitInstance.LimbSlot) -> void:
 		unit.unit_instance.sever_next_limb()
 
 
-# --- equality by content ---------------------------------------------------------------------------
-
-# "" when the two hold the same content, else the path to the first difference.
-static func _diff(a: Variant, b: Variant, at: String) -> String:
-	if typeof(a) != typeof(b):
-		return "%s: %s became %s" % [at, a, b]
-	if a is Array:
-		if a.size() != b.size():
-			return "%s: %d entries became %d" % [at, a.size(), b.size()]
-		for i in a.size():
-			var inner := _diff(a[i], b[i], "%s[%d]" % [at, i])
-			if inner != "":
-				return inner
-		return ""
-	if a is Dictionary:
-		if a.size() != b.size():
-			return "%s: %s became %s" % [at, a, b]
-		for key: Variant in a:
-			if not b.has(key):
-				return "%s lost %s" % [at, key]
-			var inner := _diff(a[key], b[key], "%s{%s}" % [at, key])
-			if inner != "":
-				return inner
-		return ""
-	if a is Resource and b is Resource and a != b:
-		if a.get_script() != b.get_script():
-			return "%s changed class" % at
-		for property: Dictionary in a.get_property_list():
-			if property["usage"] & PROPERTY_USAGE_SCRIPT_VARIABLE:
-				var name: String = property["name"]
-				var inner := _diff(a.get(name), b.get(name), "%s.%s" % [at, name])
-				if inner != "":
-					return inner
-		return ""
-	return "" if a == b else "%s: %s became %s" % [at, a, b]
-
-
 # Every carried field of every unit, as it was.
 static func _copy_carried(run: CampaignRun) -> Dictionary:
 	var copy: Dictionary = {}
@@ -224,11 +188,11 @@ func test_opening_and_closing_with_no_edits_loses_nothing() -> void:
 	assert_array(run.carried.keys()).override_failure_message("the offer order moved").is_equal(before.keys())
 	for key: String in before:
 		for field: StringName in ScenarioUnitEntry.CARRIED_FIELDS:
-			assert_str(_diff(before[key].get(field), run.carried[key].get(field), "%s.%s" % [key, field])).is_empty()
-	assert_str(_diff(stash, run.stash, "stash")).is_empty()
+			assert_str(DIFF.between(before[key].get(field), run.carried[key].get(field), "%s.%s" % [key, field])).is_empty()
+	assert_str(DIFF.between(stash, run.stash, "stash")).is_empty()
 	assert_bool(run.owns_stash).is_true()
 	# The comparison itself can fail: two different kits read as different.
-	assert_str(_diff(before["Zed"].inventory, before["Aster"].inventory, "kits")).is_not_empty()
+	assert_str(DIFF.between(before["Zed"].inventory, before["Aster"].inventory, "kits")).is_not_empty()
 
 
 # --- what an edit reaches ---------------------------------------------------------------------------
