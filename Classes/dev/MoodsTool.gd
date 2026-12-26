@@ -37,6 +37,7 @@ const GROUP_TABS: Dictionary[String, String] = {
 	"Sky": "Lighting",
 	"Post": "Post",
 	"Fog": "Fog & DoF",
+	"Dust motes": "Fog & DoF",
 	"Depth of field": "Fog & DoF",
 	# The Effects and Markup sub-tabs are both gone, and for one reason twice: their populations
 	# were not scene mood. Effects left for the Objects tab (#272, world construction and the fire

@@ -101,6 +101,11 @@ const READ_LIVE: Dictionary[String, String] = {
 	"GasMirror:held_cloud_strength": EVERY_FRAME,
 	"GasMirror:floor_corner_radius": EVERY_FRAME,
 	"GasMirror:forecast_width": EVERY_FRAME,
+	"DustMotes:mote_size": EVERY_FRAME,
+	"DustMotes:forward_glow": EVERY_FRAME,
+	"DustMotes:mote_height": EVERY_FRAME,
+	"DustMotes:drift": EVERY_FRAME,
+	"DustMotes:mote_life": EVERY_FRAME,
 }
 
 # The declaration a setter rides, whatever comes after the default: `@export var x := 1.0: set = _f`.

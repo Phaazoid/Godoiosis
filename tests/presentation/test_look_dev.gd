@@ -188,10 +188,13 @@ func test_a_mood_key_applies_the_WHOLE_mood_to_this_scene() -> void:
 	# rename `WorldEnvironment` in LookDev.tscn and LookKnobs.write silently no-ops that whole
 	# group, while the sun alone still makes four distinct signatures.
 	#
-	# ONE knob is expected not to land, and counting them is what pins that: `opening_view_cells`
+	# FOUR knobs are expected not to land, and NAMING them is what catches a fifth: `opening_view_cells`
 	# names a property the look-dev root does not have (the rig free-roams here, it never frames),
-	# so write() no-ops on it exactly as on a missing node. Identified by its derived preset key,
-	# never by its label -- LookKnobs says the labels are the part that gets reworded.
+	# and the three dust rows name a node battle3d builds in code, since dust hangs over a board under
+	# a weather and this scene has neither (#551). write() no-ops on all four. Identified by their
+	# derived preset keys, never by label -- LookKnobs says the labels are the part that gets reworded.
+	var homeless: Array[String] = [
+		".|opening_view_cells", "DustMotes|density", "DustMotes|brightness", "DustMotes|tint"]
 	var preset := LookKnobs.resolve(_scene.PRESET_NAMES[0])
 	_scene.apply_preset(0)
 	var skipped: Array[String] = []
@@ -207,9 +210,9 @@ func test_a_mood_key_applies_the_WHOLE_mood_to_this_scene() -> void:
 			% [preset.preset_name, key, live, saved]
 		).is_true()
 	assert_array(skipped).override_failure_message(
-		"expected exactly one knob with no home in this scene, got %s -- a node renamed in "
-		% [skipped] + "LookDev.tscn drops its whole group silently, which is what this counts."
-	).is_equal([".|opening_view_cells"])
+		"expected only %s to have no home in this scene, got %s -- a node renamed in LookDev.tscn "
+		% [homeless, skipped] + "drops its whole group silently, which is what this list catches."
+	).contains_exactly_in_any_order(homeless)
 
 
 func test_dof_focus_tracks_the_camera_distance() -> void:

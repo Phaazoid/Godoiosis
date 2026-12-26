@@ -2,7 +2,7 @@
 
 **Status: LIVING LIST (created 2026-07-05 at the dev's request).** The curated queue of design decisions awaiting a grill session — *not* an exhaustive dump of every open fork (each design doc keeps its own). Claude maintains this; when a session completes, its entry moves to **Done** with the date and where the canon landed. Detailed context for the A-items: [coherence-audit-2026-07-05.md](coherence-audit-2026-07-05.md).
 
-**Canon checked through #1336 (2026-10-20); #696 (veins built) folded in 2026-11-07; #699 (built) folded in 2026-11-08; *Waiting on a pick* added 2026-12-26.**
+**Canon checked through #1336 (2026-10-20); #696 (veins built) folded in 2026-11-07; #699 (built) folded in 2026-11-08; *Waiting on a pick* added 2026-12-26; #551 (dust motes, built) folded in 2026-12-26.**
 
 ## Next up — meaty sessions
 
@@ -25,8 +25,6 @@ This began as a sweep on 2026-12-26, after several picks turned out to be left o
 
 ### Quick — about a minute each
 
-- **Dust motes, [#551](https://github.com/Phaazoid/Godoiosis/issues/551)** (asked 2026-11-03). Build the drifting dust as mocked? [Mock](https://claude.ai/artifact/VgjthNjoqeyzXakw79sz1N), four picks. Suggested: yes to all four.
-- **Stage-edge barrier, [#877](https://github.com/Phaazoid/Godoiosis/issues/877)** (2026-11-03). What does an invisible wall at a stage's edge look like? [Mock](https://claude.ai/artifact/XxTcU31x2dC4juTvi6hSDZ), eight picks and a plan. Suggested: take all eight.
 - **After a move, [#421](https://github.com/Phaazoid/Godoiosis/issues/421)** (2026-08-20). Should the action menu open by itself? Suggested: yes, with a setting to turn it off.
 - **Pause menu order, [#724](https://github.com/Phaazoid/Godoiosis/issues/724).** Suggested: both exits together at the bottom.
 - **Queue progress, [#462](https://github.com/Phaazoid/Godoiosis/issues/462)** (indicator ruled 2026-08-21, its look never picked). Suggested: mark the playing row and dim the finished ones. The queue groups by section and plays in another order, so the mark may jump.
