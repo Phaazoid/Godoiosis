@@ -545,6 +545,7 @@ func test_right_click_closes_the_card_and_keeps_your_order() -> void:
 			break
 	await _click(step)
 	assert_int(_orders(unit)).override_failure_message("precondition: no order was queued").is_equal(1)
+	game.main_action_menu.close_ring()   # the ring a queued move opens (#421), out of the way of the card
 	var empty := Vector2i(7, 4) if unit.get_projected_destination() != Vector2i(7, 4) else Vector2i(7, 3)
 	await _click(empty)
 	assert_bool(_card().is_showing_tile()).override_failure_message("precondition: no card to close").is_true()

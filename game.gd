@@ -745,7 +745,8 @@ func _click_idle(cell: Vector2i) -> void:
 		return
 	open_unit_ring(target, cell, get_viewport().get_mouse_position())
 
-# Select a unit and open its ring at `at`. Two doors: a board click, and a queue-row click (#1122).
+# Select a unit and open its ring at `at`. Its doors: a board click, a queue-row click (#1122), the
+# F / Shift+F squad cycle (#1038), and a move just queued (#421).
 # `cell` is where the cursor sits in TILE_SELECTED -- the unit's projected cell, which is what a
 # board click resolved it from.
 func open_unit_ring(unit: Unit, cell: Vector2i, at: Vector2i) -> void:
@@ -821,8 +822,8 @@ func show_selected_reach(unit: Unit) -> void:
 
 
 # THE select write point (#107) -- the selection is stored, never re-derived from a cell. Its doors:
-# a click on the board, right-click re-opening a queued move's planning, a queue-row click, and the
-# F / Shift+F squad cycle (#1038).
+# a click on the board, right-click re-opening a queued move's planning, a queue-row click, the
+# F / Shift+F squad cycle (#1038), and a move just queued (#421).
 func select_unit(unit: Unit, cell: Vector2i) -> void:
 	last_clicked_cell = cell
 	selected_unit = unit
@@ -940,14 +941,30 @@ func _click_choosing_move(cell: Vector2i) -> void:
 		overlay_manager.shake_tethers()
 		return
 	# Physical reach is the click's business; whether the SQUAD permits landing there is queue_action's.
+	var queued := false
 	if moverange.reachable.keys().has(cell) or moverange.squad_unreachable.keys().has(cell):
 		var path := route_to(unit, moverange, cell)
 		var move := MoveAction.new()
 		move.init(unit, path, GridUtils.get_terrain_icon_at_cell(grid, path.back()))
-		if squad_manager.queue_action(unit.squad, move):
+		queued = squad_manager.queue_action(unit.squad, move)
+		if queued:
 			overlay_manager.show_planned_path(unit, move)
 			overlay_manager.show_projected_unit(unit, move.destination)
 	exit_current_mode()
+	if queued:
+		_open_ring_after_move(unit)
+
+# A queued move opens that unit's ring, at the cursor and by the door a click on the unit takes (#421,
+# dev 2026-12-27: most turns want a main action next). Called after exit_current_mode, which drops the
+# selection this sets again. Not when the ring could offer no main action, as when a unit re-plans its
+# move behind an attack it already queued; not in dev mode, which is where the board then rests. Group
+# Move never comes here: several units have moved, and none of them is the one to ask about.
+func _open_ring_after_move(unit: Unit) -> void:
+	if not PlayerSettings.is_on(PlayerSettings.Setting.OPEN_MENU_AFTER_MOVE):
+		return
+	if game_state != GameState.IDLE or not main_action_menu.can_take_main_action(unit):
+		return
+	open_unit_ring(unit, unit.get_projected_destination(), get_viewport().get_mouse_position())
 
 func _click_choosing_group_move(cell: Vector2i) -> void:
 	var leader := selected_unit

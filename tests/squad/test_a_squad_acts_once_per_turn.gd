@@ -4,7 +4,7 @@
 #
 # Two holes, each its own half:
 # - A mode open when Execute was pressed outlived the pass. Its gate (MainActionMenu's
-#   _can_take_main_action) was asked when it opened, so one more click queued a second action for
+#   can_take_main_action) was asked when it opened, so one more click queued a second action for
 #   the spent squad. Execute now leaves the mode first.
 # - A member ejected from its squad got a fresh solo squad, and a fresh squad read as un-acted, so
 #   the ring offered it a whole second turn. eject carries has_acted now, and a squad is spent from

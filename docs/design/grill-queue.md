@@ -25,7 +25,6 @@ This began as a sweep on 2026-12-26, after several picks turned out to be left o
 
 ### Quick — about a minute each
 
-- **After a move, [#421](https://github.com/Phaazoid/Godoiosis/issues/421)** (2026-08-20). Should the action menu open by itself? Suggested: yes, with a setting to turn it off.
 - **Pause menu order, [#724](https://github.com/Phaazoid/Godoiosis/issues/724).** Suggested: both exits together at the bottom.
 - **Queue progress, [#462](https://github.com/Phaazoid/Godoiosis/issues/462)** (indicator ruled 2026-08-21, its look never picked). Suggested: mark the playing row and dim the finished ones. The queue groups by section and plays in another order, so the mark may jump.
 - **Path arrows, [#227](https://github.com/Phaazoid/Godoiosis/issues/227)** (**answered** 2026-08-14, never built). Flat or standing: he asked for a button to swap them. Suggested: build the switch.

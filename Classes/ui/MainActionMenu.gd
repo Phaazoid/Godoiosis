@@ -443,8 +443,9 @@ func _on_menu_cancelled(_controller) -> void:
 # ==============================================================================
 
 # Shared gate for every main-action menu entry: one main action per unit per turn, squad
-# not spent, no other squad mid-activation. Per-action requirements chain onto this.
-func _can_take_main_action(unit: Unit) -> bool:
+# not spent, no other squad mid-activation. Per-action requirements chain onto this. Public because a
+# queued move asks it too, before opening this ring by itself (game._open_ring_after_move, #421).
+func can_take_main_action(unit: Unit) -> bool:
 	return not unit.has_main_action_queued() and not unit.squad.has_acted and not game.squad_manager.is_another_squad_active(unit.squad)
 
 # Shared gate for BOTH movement entries. Same three clauses, and the main-action one carries the
@@ -458,7 +459,7 @@ func _can_take_main_action(unit: Unit) -> bool:
 # over their own queued order. Move stays a PER-UNIT question -- it must never start reading
 # squadmates, which is why #461's member clause sits on _can_group_move rather than here.
 func _can_move(unit: Unit) -> bool:
-	return _can_take_main_action(unit)
+	return can_take_main_action(unit)
 
 # Group Move asks _can_move of the whole SQUAD, not just of the leader (#461). The batch authors a
 # move for every member, and queue_action refuses a member who has locked a main -- which fires
@@ -498,24 +499,24 @@ func populate(unit: Unit) -> Array:
 	# wield-locked main lists greyed with its reason (_attack_entry). A weapon with no main attack
 	# (the #80 data-rot shape) and a rune with nothing channelable have none, so nothing lists. The
 	# DEFAULT, never get_fired_attack(), which is an aiming cursor left over from a previous aim (#102).
-	if _can_take_main_action(unit) and unit.get_default_attack() != null:
+	if can_take_main_action(unit) and unit.get_default_attack() != null:
 		options.append(ATTACK)
 
 	# A basic main action everyone has (#414) — no ability gate, no verb lock; what kit grants is the
 	# brace bonus, not the verb. Listed only when there is somebody in range to stand in front of.
-	if _can_take_main_action(unit) and not RulesService.guard_candidates(unit, game._board()).is_empty():
+	if can_take_main_action(unit) and not RulesService.guard_candidates(unit, game._board()).is_empty():
 		options.append(GUARD)
 
-	if _can_take_main_action(unit) and not RulesService.adjacent_downed_allies(unit, game.squad_manager.rescue_board(unit.squad), game.squad_manager.resolved_plan_for(unit.squad)).is_empty() and unit.can_rescue_carry():
+	if can_take_main_action(unit) and not RulesService.adjacent_downed_allies(unit, game.squad_manager.rescue_board(unit.squad), game.squad_manager.resolved_plan_for(unit.squad)).is_empty() and unit.can_rescue_carry():
 		options.append(RESCUE)
 
-	if _can_take_main_action(unit) and unit.has_transmutations():
+	if can_take_main_action(unit) and unit.has_transmutations():
 		options.append(TRANSMUTATION)
 
-	if _can_take_main_action(unit) and game.mission_controller.capturable_zone_at(unit.get_projected_destination()) != "":
+	if can_take_main_action(unit) and game.mission_controller.capturable_zone_at(unit.get_projected_destination()) != "":
 		options.append(CAPTURE)
 
-	if _can_take_main_action(unit) and unit.has_weapon_actions():
+	if can_take_main_action(unit) and unit.has_weapon_actions():
 		options.append(WEAPON_ACTION)
 
 		#Once Squad is active, squad state cannot change through actions

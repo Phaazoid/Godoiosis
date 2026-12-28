@@ -239,7 +239,7 @@ static func viewer_plans(viewer: Team.Faction, sm: SquadManager) -> Array[Resolv
 
 
 # The hypo the danger field reads wetness through: the ACTIVE squad's, i.e. the last plan. One plan,
-# because one squad holds orders at a time -- MainActionMenu._can_take_main_action refuses a squad
+# because one squad holds orders at a time -- MainActionMenu.can_take_main_action refuses a squad
 # while another is mid-activation -- so it is the viewer's whole pending turn.
 static func pending_hypo(plans: Array[ResolvedPlan]) -> Dictionary:
 	if plans.is_empty():

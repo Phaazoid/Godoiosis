@@ -7,7 +7,7 @@ its child [#49 Action Queue UX](https://github.com/Phaazoid/Godoiosis/issues/49)
 This is a *guidelines* doc, not a spec — it captures the principles we're holding the work to,
 plus the running order of the queue-UX checklist. Update it as items land.
 
-**Canon checked through #1649 (2026-11-09); only an entry trips a watch (#1654) folded in 2026-11-11; #1660 slice 2 (the wind leans on a shove) folded in 2026-11-12; #1657 (drowning becomes its own state) folded in 2026-11-12; #1319 slice 10 (two key hints in the top-right strip) folded in 2026-11-30; #1710 (an aim's squad lines take each squad's own side) folded in 2026-12-06; #965 (a Wounded unit bleeds) folded in 2026-12-25; #1094 (a unit in Crisis shows glowing veins) folded in 2026-12-26.**
+**Canon checked through #1649 (2026-11-09); only an entry trips a watch (#1654) folded in 2026-11-11; #1660 slice 2 (the wind leans on a shove) folded in 2026-11-12; #1657 (drowning becomes its own state) folded in 2026-11-12; #1319 slice 10 (two key hints in the top-right strip) folded in 2026-11-30; #1710 (an aim's squad lines take each squad's own side) folded in 2026-12-06; #965 (a Wounded unit bleeds) folded in 2026-12-25; #1094 (a unit in Crisis shows glowing veins) folded in 2026-12-26; #421 (the ring opens after a move) folded in 2026-12-28.**
 
 ## Principles
 
@@ -142,7 +142,7 @@ so a move takes its unit's main with it, move-before-main) and then opens the wa
 planning for a move row (`begin_move_planning`, where right-click's re-plan goes), the unit's ring
 for anything else, at the view's centre because that is where the camera is taking the unit. The
 spend is not a design preference but a precondition: the ring hides every main action while one is
-queued (`MainActionMenu._can_take_main_action`), so a ring opened over the live order offers only
+queued (`MainActionMenu.can_take_main_action`), so a ring opened over the live order offers only
 Inspect, and the spend must come BEFORE the ring opens because `build_tree` snapshots at open. A row
 that is not an order (`is_reorderable()` false: a counter, a watch shot, a tile hit, a sink) only
 moves the camera. **A HOLD is the exception ([#1158](https://github.com/Phaazoid/Godoiosis/issues/1158),
@@ -1584,6 +1584,21 @@ that ordering is #467's own preserved quirk — so the cancel handler structural
 from a back-out, and hanging the return there would return the camera on a dismiss as well. Pinned
 by a case that dismisses and asserts the camera did not move; a mutant that moves the call into the
 cancel handler reds exactly that one and nothing else.
+
+### It opens by itself after a move ([#421](https://github.com/Phaazoid/Godoiosis/issues/421), 2026-12-28)
+
+Most turns queue a main action straight after the move, so a move that is really queued opens that
+unit's ring at the cursor (dev, 2026-12-27). It is the click's own door, `game.open_unit_ring`, called
+from `_click_choosing_move` once `exit_current_mode` has let go of the selection, so nothing is carried
+through the `clear_selection()` that trap is about. A click that queues nothing opens nothing, and
+neither does a unit with no main action left (`MainActionMenu.can_take_main_action`, the ring's own
+gate). **Group Move does not**: several units have moved and none of them is the one to ask about.
+Right-click closes the ring and keeps the move.
+
+**The cost is the turn that only wanted to move**, and it is why this has a setting, on by default
+(*Open the action menu after a move*). The ring takes every click while it is up, so reaching the queue
+panel or Execute straight after a move takes a right-click first. A double-click gesture was the other
+candidate and was not built: nothing on screen would tell a player it is there.
 
 ## A move's markup ends with the MOVE ([#558](https://github.com/Phaazoid/Godoiosis/issues/558), FIXED 2026-08-26)
 
@@ -4142,7 +4157,7 @@ So the prediction reach (`ThreatField._threat_of`) now has four parts:
 - `game.threat_field()` therefore resolves your pending plan first, on the live board, through `AIController.viewer_plans` (`#1001`'s loop, extracted), and hands its hypo to `ThreatField.build`. `Conduction` reads wetness through that hypo exactly as a pass does.
 - `preview_turn` passes the same hypo, so the two tiers still feed the field the same inputs.
 - **It re-resolves rather than reading the plan cache, because the cache is one order stale at that moment.** `_on_unit_action_queued` and `_on_unit_action_cancelled` drop the field BEFORE `refresh_action_queue` resolves the new order, and the drop rebuilds synchronously.
-- **One plan, because one squad holds orders at a time.** `MainActionMenu._can_take_main_action` refuses a squad while another is mid-activation, so `pending_hypo` reads the active squad's plan, which `viewer_plans` resolves last.
+- **One plan, because one squad holds orders at a time.** `MainActionMenu.can_take_main_action` refuses a squad while another is mid-activation, so `pending_hypo` reads the active squad's plan, which `viewer_plans` resolves last.
 - A resolve republishes that plan's own shoves, which is what was published already, so building the field leaves the board as it found it.
 - Not mid-pass, for `refresh_action_queue`'s reason: a resolve then counts the hits that already landed twice.
 
