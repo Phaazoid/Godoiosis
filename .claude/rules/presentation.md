@@ -28,6 +28,6 @@ Long version: [`docs/architecture/presentation.md`](../../docs/architecture/pres
 
 ## Sharp edges
 
-- **A BURIED FACE IS STILL A DRAWN FACE, AND BACK-FACE CULLING IS LOAD-BEARING (#559).** A ground block's TOP face keeps its full extent, its sides start `BoardSpace.SIDE_RIM` below the surface, and `_mat()` is `CULL_BACK`, so an exposed cap opening shows the sky.
+- **A BURIED FACE IS STILL A DRAWN FACE, AND BACK-FACE CULLING IS LOAD-BEARING (#559).** A ground block's TOP face keeps its full extent, its sides start `BoardSpace.SIDE_RIM` below the surface, and `_mat()` is `CULL_BACK`, so an exposed cap opening shows the sky. **Only the block at a column's surface wears that rim of ground (#1773)**: the rows under it are `BoardMirror.buried_block_of`, so never read a tile's own item from the middle of a column.
 - **`Sprite3D.offset`'s TWO AXES DO NOT SHARE A SIGN, AND `flip_h` MOVES NO GEOMETRY.**
 - **A VERSION-GATED POLL MEANS A CONTINUOUS ANIMATION ANNOUNCES ITSELF ON DISCRETE EVENTS, NEVER PER FRAME.** Rebuilding and PLACING are different prices: between the events, re-read placement without bumping the version (`BoardMirror.reseat_cell`, #893).
