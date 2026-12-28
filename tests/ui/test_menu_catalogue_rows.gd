@@ -152,7 +152,7 @@ func _drill(controller: ActionMenuController, label: String) -> void:
 func _enter_attack_ring(unit: Unit) -> void:
 	game.main_action_menu.show_main_menu(unit, Vector2i(400, 300))
 	await await_idle_frame()
-	_drill(_controller(), MD.kit_category(game, unit))
+	_drill(_controller(), MD.kit_category())
 
 
 # ==============================================================================
@@ -352,7 +352,7 @@ func test_a_watch_attack_gets_one_reachable_row_and_no_fire_row() -> void:
 	assert_bool(_row_named(controller.level_nodes(), "Overwatch").is_empty()).override_failure_message(
 			"Overwatch took a top rung of its own -- it is a weapon action").is_true()
 
-	_drill(controller, MD.kit_category(game, watcher))
+	_drill(controller, MD.kit_category())
 	var rows: Array = controller.level_nodes()
 	var row := _row_named(rows, "Overwatch")
 	assert_bool(row.is_empty()).override_failure_message(

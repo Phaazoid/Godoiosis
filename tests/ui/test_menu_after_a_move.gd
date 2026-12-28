@@ -99,7 +99,7 @@ func test_an_attack_picked_from_that_ring_opens_aiming() -> void:
 	game._on_left_click(DEST)
 
 	var ring := MenuDrive.controller_of(game)
-	var attack := MenuDrive.first_leaf_under(ring.level_nodes(), MenuDrive.kit_category(game, unit))
+	var attack := MenuDrive.first_leaf_under(ring.level_nodes(), MenuDrive.kit_category())
 	assert_dict(attack).override_failure_message("the ring offers no attack").is_not_empty()
 	await _press(String(attack["name"]))
 

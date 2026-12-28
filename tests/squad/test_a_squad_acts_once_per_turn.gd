@@ -92,7 +92,7 @@ func _pick(action_id: int, unit: Unit) -> void:
 # The ring's first attack: a synthetic leaf, so it is found by walking the tree the ring shows.
 func _pick_first_attack(unit: Unit) -> void:
 	var controller := _open_ring(unit)
-	var leaf := MD.first_leaf_under(controller.level_nodes(), MD.kit_category(game, unit))
+	var leaf := MD.first_leaf_under(controller.level_nodes(), MD.kit_category())
 	assert_bool(leaf.is_empty()).override_failure_message("fixture: the ring offered no attack").is_false()
 	controller.cancelled.emit(controller)
 	controller.action_selected.emit(int(leaf.get("id", 0)), unit)

@@ -7,7 +7,7 @@ its child [#49 Action Queue UX](https://github.com/Phaazoid/Godoiosis/issues/49)
 This is a *guidelines* doc, not a spec — it captures the principles we're holding the work to,
 plus the running order of the queue-UX checklist. Update it as items land.
 
-**Canon checked through #1649 (2026-11-09); only an entry trips a watch (#1654) folded in 2026-11-11; #1660 slice 2 (the wind leans on a shove) folded in 2026-11-12; #1657 (drowning becomes its own state) folded in 2026-11-12; #1319 slice 10 (two key hints in the top-right strip) folded in 2026-11-30; #1710 (an aim's squad lines take each squad's own side) folded in 2026-12-06; #965 (a Wounded unit bleeds) folded in 2026-12-25; #1094 (a unit in Crisis shows glowing veins) folded in 2026-12-26; #421 (the ring opens after a move) folded in 2026-12-28.**
+**Canon checked through #1649 (2026-11-09); only an entry trips a watch (#1654) folded in 2026-11-11; #1660 slice 2 (the wind leans on a shove) folded in 2026-11-12; #1657 (drowning becomes its own state) folded in 2026-11-12; #1319 slice 10 (two key hints in the top-right strip) folded in 2026-11-30; #1710 (an aim's squad lines take each squad's own side) folded in 2026-12-06; #965 (a Wounded unit bleeds) folded in 2026-12-25; #1094 (a unit in Crisis shows glowing veins) folded in 2026-12-26; #421 (the ring opens after a move), #724 (the pause menu's order) and #1044 (the kit slice says Attack) folded in 2026-12-28.**
 
 ## Principles
 
@@ -1429,7 +1429,7 @@ board. The look was grilled against a to-scale mockup of the real ring, and five
 
 - **Form A, plain text** — `Shot 4/6`, the count after the name in the name's own colour. Pips and
   a segmented rim strip were drawn beside it; text read best at 1x and needs no new drawing.
-- **Kit rows only**, never the Weapon category slice — hovering Weapon already ghosts the kit ring
+- **Kit rows only**, never the Attack category slice — hovering it already ghosts the kit ring
   legibly, so the count is one hover away without a click.
 - **Every family's count**: Carbine rounds, Mace charge, Springspear spring (`Stab 0/1`), the
   Chemical Spitter's tank (on its main, under either form), **and the Chainsword's rev timer**.
@@ -1540,6 +1540,11 @@ than argued.
 
 ### Round 3: naming, and making the readout readable
 
+*(The kit slice's name was REVERSED on 2026-12-28, [#1044](https://github.com/Phaazoid/Godoiosis/issues/1044): it says **Attack** whatever is equipped. A
+watched new player holding a rune did not read "Rune" as the way to attack, and being found beats
+being exact. What the slice holds beyond attacks is the readout's job. The first two paragraphs
+below are the reasoning as it stood.)*
+
 **A slice is named after WHAT IT HOLDS, not after the most exciting thing in it.** Reload and Burrow
 are not attacks and most carvings are not either, so a slice called *Attack* was lying about half
 its contents at any given moment — and "Weapon Action" was both long and only half the story. The
@@ -1549,8 +1554,8 @@ floated *Channel* for the rune side and then answered himself — *"or maybe we 
 Rune and Weapon"* — which is the version that solves both complaints with one rule instead of
 mixing a verb with an object.
 
-**`MainActionMenu.category_display(group, unit)` is the ONE answer to what a slice is called**, and
-it is public for that reason: three test suites had spelled `"Attack"` themselves, and all three
+**`MainActionMenu.CATEGORIES` is the ONE answer to what a slice is called** *(`category_display`
+until #1044 took the per-unit fork out)*, and it is public for that reason: three test suites had spelled `"Attack"` themselves, and all three
 went red the moment the label moved. A label typed twice is a label that goes stale.
 
 **The readout is solid, backed, and waits.** Transparent text over a live board was the complaint

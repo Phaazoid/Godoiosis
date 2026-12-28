@@ -18,8 +18,7 @@ class_name MainActionMenu
 #   MOVE    -- Move, Group Move
 #   ATTACK  -- the equipped KIT's verbs, each by ITS OWN NAME: a weapon's main and other attacks
 #              plus its self-verbs (Reload/Rev/Burrow) and its Overwatch row (#413), or a rune's
-#              carvings. The slice is LABELLED "Weapon" or "Rune" after what is equipped, never
-#              "Attack" -- see category_display.
+#              carvings. One label whatever is equipped -- see CATEGORIES.
 #   ACT     -- the main actions that are not kit use (Guard, Rescue, Capture) plus
 #              Wait, which spends the squad's turn the same way.
 #              Labelled "Action".
@@ -85,9 +84,16 @@ enum Group { MOVE_GROUP, ATTACK_GROUP, ACT_GROUP, SQUAD_GROUP, INSPECT_GROUP, DE
 # A category is a row the player hovers, so it owes a readout like any other (#135's law reaches
 # it, pinned by tests/law/test_glossary_coverage.gd). Move / Attack / Inspect reuse the verb terms
 # of the same name; ACT and SQUAD_ACTIONS were authored for the ring.
+#
+# THE KIT SLICE IS "Attack" WHATEVER IS EQUIPPED (dev, 2026-12-28, #1044). It read "Weapon" or "Rune"
+# from #467 round 3, since Reload, Burrow and most carvings are not attacks; a new player holding a
+# rune did not read "Rune" as the way to attack. The readout names the rest of what the slice holds.
+#
+# This table is the ONE answer to what a slice is called: a test that types the label itself goes
+# stale the next time it is tuned.
 const CATEGORIES := {
 	Group.MOVE_GROUP: {"name": "Move", "term": Glossary.Term.MOVE},
-	Group.ATTACK_GROUP: {"name": "Weapon", "term": Glossary.Term.WEAPON_ACTION},
+	Group.ATTACK_GROUP: {"name": "Attack", "term": Glossary.Term.ATTACK},
 	Group.ACT_GROUP: {"name": "Action", "term": Glossary.Term.ACTION},
 	Group.SQUAD_GROUP: {"name": "Squad", "term": Glossary.Term.SQUAD_ACTIONS},
 	Group.INSPECT_GROUP: {"name": "Inspect", "term": Glossary.Term.INSPECT},
@@ -97,27 +103,18 @@ const CATEGORIES := {
 	Group.DEPLOY_GROUP: {"name": "Placement", "term": Glossary.Term.PLACEMENT},
 }
 
-# The kit slice is named after WHAT IS EQUIPPED, never after attacking (#467 round 3). It holds
-# more than attacks and always did: a weapon's Reload and Burrow are not attacks, and most carvings
-# are not either -- so "Attack" was lying about half its contents at any given moment. Naming it
-# for the object says whose verbs these are and claims nothing about what they do.
-#
-# A per-unit fork rather than a second table row, because it is ONE slice whose label depends on
-# the unit the ring belongs to; two rows would be two answers to "where do the kit's verbs go".
-const RUNE_CATEGORY := {"name": "Rune", "term": Glossary.Term.RUNE}
-
 # Display data AND print order: declaration order here IS the order within a category (Godot
 # dicts iterate in insertion order). One entry per item — nothing else to keep in sync.
 # `term` names the row's Glossary entry (#135): its short text is the row's hover tooltip.
 # `group` is which ring category the verb sits under (#467).
 # `expands` marks the ids that were only ever category headers: they contribute their CHILDREN to
 # their group rather than a row of their own, so their own `name` is never DRAWN -- it documents
-# the expander, and the slice above it is labelled by category_display instead.
+# the expander, and the slice above it is labelled by CATEGORIES instead.
 const ACTION_DATA := {
 	MOVE: {"name": "Move", "term": Glossary.Term.MOVE, "group": Group.MOVE_GROUP},
 	GROUP_MOVE: {"name": "Group Move", "term": Glossary.Term.GROUP_MOVE, "group": Group.MOVE_GROUP},
 	ATTACK: {"name": "Attack", "term": Glossary.Term.ATTACK, "group": Group.ATTACK_GROUP, "expands": true},
-	WEAPON_ACTION: {"name": "Weapon Action", "term": Glossary.Term.WEAPON_ACTION, "group": Group.ATTACK_GROUP, "expands": true},
+	WEAPON_ACTION: {"name": "Weapon Action", "term": Glossary.Term.ATTACK, "group": Group.ATTACK_GROUP, "expands": true},
 	TRANSMUTATION: {"name": "Transmutation", "term": Glossary.Term.TRANSMUTATION, "group": Group.ATTACK_GROUP, "expands": true},
 	GUARD: {"name": "Guard", "term": Glossary.Term.GUARD, "group": Group.ACT_GROUP},
 	RESCUE: {"name": "Rescue", "term": Glossary.Term.RESCUE, "group": Group.ACT_GROUP},
@@ -197,7 +194,7 @@ func build_tree(unit: Unit) -> Array:
 		var children: Array = by_group.get(group, [])
 		if children.is_empty():
 			continue
-		var category := category_display(group, unit)
+		var category: Dictionary = CATEGORIES[group]
 		# A category whose ONE child is its own verb is the same question asked twice -- Move
 		# holding nothing but Move (dev, #467 round 2: "there is no reason to put Move under
 		# Move"). Hand the child up as a terminal slice. Deliberately NOT "collapse whenever
@@ -210,15 +207,6 @@ func build_tree(unit: Unit) -> Array:
 		node["children"] = children
 		ring.append(node)
 	return ring
-
-
-# What a category slice SAYS, for this unit. Only the kit slice forks -- see RUNE_CATEGORY. Public
-# because it is the ONE answer to "what is this slice called": a test that types "Weapon" instead
-# is a second answer that goes stale the next time the label is tuned.
-func category_display(group: int, unit: Unit) -> Dictionary:
-	if group == Group.ATTACK_GROUP and unit.get_equipped_weapon() is RuneData:
-		return RUNE_CATEGORY
-	return CATEGORIES[group]
 
 
 # Two slices with one name is a bug however it arose -- and it arises HERE by construction, twice: a

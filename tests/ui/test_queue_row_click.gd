@@ -171,7 +171,7 @@ func test_clicking_an_attack_row_spends_it_and_opens_a_ring_that_offers_the_atta
 	var names: Array[String] = []
 	for node: Dictionary in rings[0]._levels[0]["nodes"]:
 		names.append(String(node.get("name", "")))
-	var kit: String = game.main_action_menu.category_display(MainActionMenu.Group.ATTACK_GROUP, attacker)["name"]
+	var kit: String = MainActionMenu.CATEGORIES[MainActionMenu.Group.ATTACK_GROUP]["name"]
 	assert_array(names).override_failure_message(
 			"the ring offers %s -- it was built before the order was spent, so it cannot requeue it" % [names]) \
 		.contains([kit])
