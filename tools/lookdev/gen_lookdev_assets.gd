@@ -699,10 +699,20 @@ func _add_tileset_items(ml: MeshLibrary, dirt_side: Material, stone_side: Materi
 	for twin: Dictionary in basin_twins:
 		_add_tile_item(ml, twin["name"], _block_mesh(twin["mat"], twin["mat"], twin["uv"]))
 
+	# THE BURIED BLOCKS (#1773), one per side material: what BoardMirror draws below a column's surface.
+	# All one material and no rim, because nothing of its top is ever seen and a rim of ground art down
+	# a wall is the bug. New names append past the highest id, so nothing moves.
+	var buried := 0
+	for side: StandardMaterial3D in [dirt_side, stone_side]:
+		_add_tile_item(ml, BoardMirror.buried_block_name(side.albedo_texture),
+				_block_mesh(side, side, Rect2(0, 0, 1, 1), Rect2(0, 0, 1, 1),
+						Vector3(1.0, BoardSpace.ROW_HEIGHT, 1.0), 0.0, 0.0))
+		buried += 1
+
 	var added := _tile_items
-	print("Tileset items: %d (%d ground + %d prop + %d rim + %d basin twin), %d new, from %s" \
-			% [added, added - props - rims * RIM_PARTS.size() - basin_twins.size(), props,
-					rims * RIM_PARTS.size(), basin_twins.size(), _new_tile_items, TILESET_PATH])
+	print("Tileset items: %d (%d ground + %d prop + %d rim + %d basin twin + %d buried), %d new, from %s" \
+			% [added, added - props - rims * RIM_PARTS.size() - basin_twins.size() - buried, props,
+					rims * RIM_PARTS.size(), basin_twins.size(), buried, _new_tile_items, TILESET_PATH])
 	if not rim_report.is_empty():
 		# The bands are MEASURED off each tile's own cut, and how deep they came out decides how
 		# much of a rim survives the merge toggle -- worth printing rather than reading back off
@@ -916,7 +926,8 @@ func _add_tile_item(ml: MeshLibrary, item_name: String, mesh: Mesh) -> void:
 # rather than the dirt under it, so a residual tie there is invisible rather than brown.
 #
 # `rim` is 0 for a PROP: it stands alone on a cell instead of tiling with neighbours, so it has no
-# border to tie at, and a zero-height rim would only add degenerate triangles.
+# border to tie at, and a zero-height rim would only add degenerate triangles. It is 0 for a BURIED
+# block too (#1773), whose top is never the surface.
 #
 # The top face keeps its FULL extent either way. Two things lean on that: BoardSpace.CELL_SIZE has
 # to keep agreeing with the authored GridMap cell_size, and _form_mesh's open shell is safe only

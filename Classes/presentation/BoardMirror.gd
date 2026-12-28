@@ -109,6 +109,13 @@ const RAMP_FILL_ITEM_NAME := "ramp_fill"
 # "_block" on purpose: the meshlib laws sort items by NAME, and a twin is a ground block, never a cap.
 const BASIN_TWIN_SUFFIX := "_basin_block"
 
+# THE BURIED BLOCK (#1773): a plain box wearing one side material all over, drawn for every row of a
+# column below its surface block. A tile's own block carries a rim of GROUND art round its top edge
+# (BoardSpace.SIDE_RIM), which is right at the surface and a flashing line at every layer under it.
+# One per side texture and named off it, because a buried top is never seen. Water has none: its rim
+# already wears the body. Ends in "_block" for the reason a twin does.
+const BURIED_BLOCK_SUFFIX := "_buried_block"
+
 # Which way the authored wedge already climbs, in board space: its high edge is at -Z, and -Z is
 # north. Every other rise is this rotated.
 const RAMP_MESH_HIGH_SIDE := Vector3(0.0, 0.0, -1.0)
@@ -376,7 +383,9 @@ var board: GridMap
 # The basin twin of each water item (#654), read off the library by name. A CACHE: rebuilt whenever
 # the library it was read from is not the one in hand.
 var _basin_twins: Dictionary[int, int] = {}
-var _basin_twin_library: MeshLibrary
+# What each item is drawn as below its column's surface (#1773), filled as it is asked. Same cache rule.
+var _buried_blocks: Dictionary[int, int] = {}
+var _twin_library: MeshLibrary
 # The basin drop last pushed to the shader (#654). battle3d reads it to re-push only when the knob
 # moved, and it is recorded IN the push so it cannot claim a value the shader was never sent.
 var basin_drop_pushed := 0.0
@@ -952,9 +961,52 @@ func floor_row_of(heights: BoardHeights) -> int:
 	return heights.lowest_elevation()
 
 
-# One cell's whole COLUMN (#273): the surface block repeated down to the shared floor, which is the
-# dev's call — BoardMirror already splits surface (top face, from atlas coords) from material (side
-# texture, from Kind), so a stack of one block already reads as a cliff face of that material.
+# The library the twins below are read off, or null with no board. Both caches are dropped if it is
+# swapped.
+func _library_of_twins() -> MeshLibrary:
+	var library: MeshLibrary = board.mesh_library if board != null else null
+	if library == null or library == _twin_library:
+		return library
+	_twin_library = library
+	_buried_blocks.clear()
+	_basin_twins.clear()
+	for id: int in library.get_item_list():
+		var twin_name := library.get_item_name(id)
+		if not twin_name.ends_with(BASIN_TWIN_SUFFIX):
+			continue
+		var base := library.find_item_by_name(twin_name.trim_suffix(BASIN_TWIN_SUFFIX))
+		if base != -1:
+			_basin_twins[base] = id
+	return library
+
+
+# An item's basin twin (#654), or the item itself when it has none -- asked of the LIBRARY by name,
+# so the mirror never has to know which items are water.
+func basin_twin_of(item: int) -> int:
+	return item if _library_of_twins() == null else _basin_twins.get(item, item)
+
+
+# What an item is drawn as BELOW its column's surface (#1773): the plain block wearing the same side.
+# Asked of the item's own side MATERIAL, so which wall a tile has is still answered once, by the
+# generator. The item itself when there is no such block -- water, whose sides are a shader.
+func buried_block_of(item: int) -> int:
+	var library := _library_of_twins()
+	if library == null:
+		return item
+	if not _buried_blocks.has(item):
+		var found := -1
+		var mesh := library.get_item_mesh(item)
+		if mesh != null and mesh.get_surface_count() > 1:
+			var side := mesh.surface_get_material(1) as StandardMaterial3D
+			if side != null and side.albedo_texture != null:
+				found = library.find_item_by_name(buried_block_name(side.albedo_texture))
+		_buried_blocks[item] = item if found == -1 else found
+	return _buried_blocks[item]
+
+
+# One cell's whole COLUMN (#273): the surface block, over its buried block (#1773) repeated down to the
+# shared floor, which is the dev's call — BoardMirror already splits surface (top face, from atlas
+# coords) from material (side texture, from Kind), so a stack already reads as a cliff of that material.
 # Painting a DIFFERENT tile under a tile is a separate ticket he scoped out.
 #
 # A sloped cell adds its CAP directly ABOVE its own surface, and the cap is as many ROWS tall as the
@@ -968,25 +1020,6 @@ func floor_row_of(heights: BoardHeights) -> int:
 # The grid is taken so the cap can wear the cell's own art (#340). Asked INSIDE the sloped branch
 # rather than resolved beside `item` at the caller: it costs a name format per lookup, and a flat
 # cell -- almost every cell -- has no cap to pick art for.
-# An item's basin twin (#654), or the item itself when it has none -- asked of the LIBRARY by name,
-# so the mirror never has to know which items are water. Rebuilt if the library is swapped.
-func basin_twin_of(item: int) -> int:
-	var library: MeshLibrary = board.mesh_library if board != null else null
-	if library == null:
-		return item
-	if library != _basin_twin_library:
-		_basin_twin_library = library
-		_basin_twins.clear()
-		for id: int in library.get_item_list():
-			var twin_name := library.get_item_name(id)
-			if not twin_name.ends_with(BASIN_TWIN_SUFFIX):
-				continue
-			var base := library.find_item_by_name(twin_name.trim_suffix(BASIN_TWIN_SUFFIX))
-			if base != -1:
-				_basin_twins[base] = id
-	return _basin_twins.get(item, item)
-
-
 func _write_column(cell: Vector2i, grid: TileMapLayer, item: int, heights: BoardHeights,
 		floor_row: int) -> void:
 	# Routed, and the OTHER map's column cleared first (#521): a cell that just staged (or just came
@@ -1003,14 +1036,17 @@ func _write_column(cell: Vector2i, grid: TileMapLayer, item: int, heights: Board
 	# this block and that half becomes a hole; draw it AND the cap's floor triangle and they fight.
 	var climb := Terrain.climb_of_corners(corners)
 	# THE BASIN (#654): a FLAT column's top block is its basin twin, which the water shader lets drop
-	# its top half. The blocks under it keep the item they always had, so the column's walls stay whole.
+	# its top half. The blocks under it have no twin, so the column's walls stay whole.
 	# A sloped column's top is its cap, so it has no block top to drop. Only water has a twin.
 	# Published as it is drawn, so BoardSpace.basin_drop() and the drawn columns are one answer.
 	var top_item := basin_twin_of(item) if climb == 0 else item
 	BoardSpace.mark_basin(cell, top_item != item)
+	# Only the block AT the surface wears the ground on its rim (#1773). Under a cap that is still the
+	# block at top_row: its rim meets a level neighbour along the slope's low edge (#559).
+	var buried := buried_block_of(item)
 	for y in range(floor_row, top_row + 1):
 		var at := Vector3i(cell.x, y, cell.y)
-		var want := top_item if y == top_row else item
+		var want := top_item if y == top_row else buried
 		if map.get_cell_item(at) != want:
 			map.set_cell_item(at, want)
 	var top := top_row
@@ -1176,6 +1212,12 @@ static func tile_item_name(source_id: int, coords: Vector2i) -> String:
 # that looks it up -- the tile_item_name contract, one family along.
 static func basin_twin_name(item_name: String) -> String:
 	return item_name + BASIN_TWIN_SUFFIX
+
+
+# The ONE spelling of a buried block's name (#1773), off the side texture it wears: the generator
+# writes it, buried_block_of looks it up.
+static func buried_block_name(side: Texture2D) -> String:
+	return side.resource_path.get_file().get_basename() + BURIED_BLOCK_SUFFIX
 
 
 # The same contract for a solid prop's geometry item (#264). A separate namespace rather than a

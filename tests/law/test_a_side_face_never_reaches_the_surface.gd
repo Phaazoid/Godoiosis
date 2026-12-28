@@ -32,11 +32,14 @@ func before_test() -> void:
 
 # Every GROUND block: the hand-picked Kind blocks and one per tileset tile. Exactly the items
 # _block_mesh builds WITH a rim -- a cap is a _form_mesh and a prop passes rim 0, and neither of
-# those tiles against a neighbour, which is the whole reason the border tie exists.
+# those tiles against a neighbour, which is the whole reason the border tie exists. A BURIED block
+# (#1773) is exempt by name: it is only ever drawn below a surface, so its top is nobody's border.
 func _ground_blocks() -> Array[int]:
 	var out: Array[int] = []
 	for id: int in _library.get_item_list():
 		var item_name := _library.get_item_name(id)
+		if item_name.ends_with(BoardMirror.BURIED_BLOCK_SUFFIX):
+			continue
 		if item_name.begins_with("tile_") or item_name.ends_with("_block"):
 			out.append(id)
 	return out
