@@ -240,7 +240,10 @@ func _on_load_pressed() -> void:
 	var target := DevWidgets.selected_name(scenario_dropdown)
 	if target == "":
 		return
-	scenario_manager.load_scenario(ScenarioManager.scenario_path(target))
+	# MissionController's act, not the bare load: what is on screen has to make way for the board (#1769).
+	status_label.text = game.mission_controller.load_board(ScenarioManager.scenario_path(target))
+	if status_label.text != "":
+		return
 	_stamp_clean()
 	refresh_dropdown(target)
 	refresh_loaded_label()

@@ -338,18 +338,38 @@ func open_camp_after(campaign: Campaign, campaign_name: String, step: int) -> St
 	return ""
 
 
+# The dev window's Load (#1769): stand this board up from wherever the game is, the title included. Not a
+# mission start: no weather, draw or turn. The run ends, since the board is not one of its missions.
+# Returns why it refused, or "".
+func load_board(path: String) -> String:
+	var refusal := board_swap_block_reason()
+	if refusal != "":
+		return refusal
+	if not game.scenario_manager.load_scenario(path):
+		return "Could not load '%s'." % ScenarioManager.display_name(path)   # the title and the run stand
+	run = null
+	_close_mission_select()
+	return ""
+
+
 # Why a run cannot start right now, or "". The one answer for the dev tools' greyed buttons and the act.
 func run_block_reason(campaign: Campaign) -> String:
+	var refusal := board_swap_block_reason()
+	return refusal if refusal != "" else campaign.start_block_reason()
+
+
+# Why the dev tools cannot put another board under what is on screen, or "": a run's start and Load both ask.
+func board_swap_block_reason() -> String:
 	if at_camp():
 		return "Leave the camp with Return to Title first."
 	# An ending still under way: its Continue is waiting (on the banner, or a cutscene, which is no card)
-	# and would carry on over the new run.
+	# and would carry on over the new board.
 	if game.game_state == game.GameState.MISSION_OVER:
 		return "Wait for the mission's ending to finish."
 	# MENU off the title: the pause menu locks the board a frame before its card is up.
 	if ModalLock.any_open(get_tree()) or (game.game_state == game.GameState.MENU and not mission_select_is_up()):
 		return "Close the open card first."
-	return campaign.start_block_reason()
+	return ""
 
 
 # Why the camp after `step` cannot open right now, or "".
