@@ -65,7 +65,7 @@ func _in_crisis(cell: Vector2i) -> Unit:
 
 
 func _worn(unit: Unit) -> ShaderMaterial:
-	return _unit_mirror.sprite_for(unit).material_overlay as ShaderMaterial
+	return _unit_mirror.sprite_for(unit).crisis_material()
 
 
 func _hue(unit: Unit) -> Color:
@@ -309,7 +309,7 @@ func test_a_queued_moves_ghost_wears_its_units_own_veins() -> void:
 			found = ghost
 	assert_object(found).override_failure_message(
 			"no ghost stands for the moving unit, so this case is vacuous").is_not_null()
-	assert_object(found.material_overlay).override_failure_message(
+	assert_object(found.crisis_material()).override_failure_message(
 			"the ghost standing in for a unit in Crisis wears no veins").is_not_null()
 	assert_object(found._veins).is_same(_unit_mirror.veins_of(unit))
 

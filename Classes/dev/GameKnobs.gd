@@ -1351,6 +1351,19 @@ const CLASS_KNOBS: Array[Dictionary] = [
 		"tip": "The veins and outline of a unit whose main element is Fire or Earth."},
 	{"group": "Crisis on a unit", "label": "Crimson light", "static": "crisis_crimson_pulse", "script": STATUS_LOOK_SCRIPT,
 		"tip": "The light that runs down crimson veins on a beat, and the glow where they start."},
+	# The line round every unit (#1758), read by UnitMirror and pushed to every sprite each frame, so no
+	# arm sweeps.
+	{"group": "Outline on every unit", "label": "Colour", "static": "outline_color", "script": STATUS_LOOK_SCRIPT,
+		"tip": "The line round every unit, yours and the enemy's alike. It keeps this colour in the dark, in rain and in fog."},
+	{"group": "Outline on every unit", "label": "Strongest", "static": "outline_strongest", "script": STATUS_LOOK_SCRIPT,
+		"min": 0.0, "max": 1.0, "step": 0.01,
+		"tip": "How solid the line is at the top of its slow pulse. With reduced flashing on, it holds here."},
+	{"group": "Outline on every unit", "label": "Faintest", "static": "outline_faintest", "script": STATUS_LOOK_SCRIPT,
+		"min": 0.0, "max": 1.0, "step": 0.01,
+		"tip": "How solid the line is at the bottom of its pulse. The same as Strongest gives a line that holds still."},
+	{"group": "Outline on every unit", "label": "Seconds a breath", "static": "outline_breath", "script": STATUS_LOOK_SCRIPT,
+		"min": 0.0, "max": 12.0, "step": 0.1,
+		"tip": "Seconds from one strongest moment to the next, for every unit together. 0 holds it at the strongest."},
 	# A downed body the ice holds (#1506): FrozenInIce's ring of glass crystals and the faint copy of
 	# the body over it. Read every frame by FrozenInIce.advance, so no arm sweeps. The face colour is
 	# Ice under Element colours.
@@ -2053,6 +2066,8 @@ const GROUP_TABS: Dictionary[String, String] = {
 	"State icons": "Unit HUD",
 	"Cube burst": "Unit HUD",
 	"Heal pop": "Unit HUD",
+	# The line round every unit (#1758): no element's look, so it sits with what else picks a unit out.
+	"Outline on every unit": "Unit HUD",
 	# Its OWN heading on the Unit HUD tab rather than joining the knobs above it (#394): these rows
 	# write a player's real preference and their Save writes a different value again, which is worth
 	# a line of separation from the knobs that simply are what they say.
@@ -2472,6 +2487,10 @@ static func read_static(name: String) -> Variant:
 		"crisis_blue_pulse": return StatusLook.crisis_blue_pulse
 		"crisis_crimson": return StatusLook.crisis_crimson
 		"crisis_crimson_pulse": return StatusLook.crisis_crimson_pulse
+		"outline_color": return StatusLook.outline_color
+		"outline_strongest": return StatusLook.outline_strongest
+		"outline_faintest": return StatusLook.outline_faintest
+		"outline_breath": return StatusLook.outline_breath
 		"in_ice_grow_time": return StatusLook.in_ice_grow_time
 		"in_ice_size": return StatusLook.in_ice_size
 		"in_ice_face_alpha": return StatusLook.in_ice_face_alpha
@@ -3170,6 +3189,18 @@ static func write_static(host: Node3D, name: String, value: Variant) -> void:
 			return
 		"crisis_crimson_pulse":
 			StatusLook.crisis_crimson_pulse = value
+			return
+		"outline_color":
+			StatusLook.outline_color = value
+			return
+		"outline_strongest":
+			StatusLook.outline_strongest = value
+			return
+		"outline_faintest":
+			StatusLook.outline_faintest = value
+			return
+		"outline_breath":
+			StatusLook.outline_breath = value
 			return
 		"in_ice_grow_time":
 			StatusLook.in_ice_grow_time = value

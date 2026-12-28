@@ -2,7 +2,7 @@
 
 **Status: an idea wall plus two locked decisions.** *(It has outgrown the name: the Decisions section below now holds twenty-six built or ruled sections and most of this file, and the idea wall is the four Tiers after it.)* Solicited by the dev on 2026-08-12, the day Stage 0 (#203) passed its GO gate: *"a full thought experiment, all ideas on the wall."* Nothing below the Decisions section is a commitment — it is the candidate pool for #176's stage 5 and beyond *([#176](https://github.com/Phaazoid/Godoiosis/issues/176) closed 2026-10-08; an idea from the pool is now filed as its own issue when it is taken up, as #551 and #1460 are)*, kept so it can't evaporate from chat. The look-dev scene (`Scenes/LookDev/LookDev.tscn`) is the standing playground where any of it gets prototyped before it's real — and since #212 (2026-08-15) the **Moods tab** in the dev-tools window tunes the *shipping* view live, so a value on this wall can be judged on a real board rather than in the diorama. **It is a playground, not a scratch scene ([#393](https://github.com/Phaazoid/Godoiosis/issues/393), 2026-08-19)** — seven presentation suites *(nine now, plus a law test)* fixture on it, `Battle3D.tscn` loads its MeshLibrary, and `BoardMirror`/`BoardOverlays` read textures out of `Art/LookDev/`, so it is edited with the same care as shipping code. Its four moods stopped being a second copy at the same time: `look_dev.gd` held them as a hardcoded `PRESETS` table, seeded from the same values four of the twelve `LookPreset` files now carry, and it resolves them by NAME through `LookKnobs` instead.
 
-**Canon checked through #1489 (2026-10-24); #1509 (a drawn weather leaves the look preset alone) folded in 2026-10-27; #894 (the ground ghost over the aim fill) folded in 2026-10-30; #1601 (a cancelled first aim takes its ground ghosts) folded in 2026-11-03; #1315 (meshlib item ids are stable by name) folded in 2026-11-05; #1506 (a body the ice holds, drawn frozen into it) folded in 2026-11-07; #1660 (the snows' rules) folded in 2026-11-11; #1660 slice 2 (the wind a rule beside its look) folded in 2026-11-12; #1657 (drowning becomes its own state) folded in 2026-11-12; #1319 slice 8 (Smoked on every list of a unit's states) folded in 2026-11-30; #965 (a Wounded unit bleeds) folded in 2026-12-25; #1094 (a unit in Crisis shows glowing veins) folded in 2026-12-26; #1630 + #584 (frozen tiles get their own ice) folded in 2026-12-25; #1538 and #1460 (ozone and heat haze on crisp tiles) folded in 2026-12-26; #1308 (ball lightning) folded in 2026-12-26; #551 (dust motes) folded in 2026-12-26; #1766 (the look zoomed out, the opening on the deployment zone) folded in 2026-12-27.**
+**Canon checked through #1489 (2026-10-24); #1509 (a drawn weather leaves the look preset alone) folded in 2026-10-27; #894 (the ground ghost over the aim fill) folded in 2026-10-30; #1601 (a cancelled first aim takes its ground ghosts) folded in 2026-11-03; #1315 (meshlib item ids are stable by name) folded in 2026-11-05; #1506 (a body the ice holds, drawn frozen into it) folded in 2026-11-07; #1660 (the snows' rules) folded in 2026-11-11; #1660 slice 2 (the wind a rule beside its look) folded in 2026-11-12; #1657 (drowning becomes its own state) folded in 2026-11-12; #1319 slice 8 (Smoked on every list of a unit's states) folded in 2026-11-30; #965 (a Wounded unit bleeds) folded in 2026-12-25; #1094 (a unit in Crisis shows glowing veins) folded in 2026-12-26; #1630 + #584 (frozen tiles get their own ice) folded in 2026-12-25; #1538 and #1460 (ozone and heat haze on crisp tiles) folded in 2026-12-26; #1308 (ball lightning) folded in 2026-12-26; #551 (dust motes) folded in 2026-12-26; #1766 (the look zoomed out, the opening on the deployment zone) folded in 2026-12-27; #1758 (an outline on every unit) folded in 2026-12-28.**
 
 ---
 
@@ -1228,7 +1228,8 @@ double heartbeat, and when it reaches the edge the **outline** flashes. **3D onl
   pictures, by the shift that lines the two pictures up best. Each sprite's art is read once per run of
   the game, when a unit wearing it first reaches the board (load, deploy, spawn), so no Crisis waits
   for it.
-- **It is drawn OVER the sprite's material** (`unit_crisis.gdshader`, the sprite's `material_overlay`),
+- **It is drawn OVER the sprite's material** (`unit_crisis.gdshader`, chained after the outline in the
+  sprite's `material_overlay` since #1758),
   so Wet, Chilled and Wounded keep the one below. Unshaded and clear of the FOG, so it reads at night;
   a cloud of gas still hides it with the unit.
 - **It follows the real state only (Law #2)**, as Wounded does: a PREDICTED Crisis starts nothing, and a
@@ -1237,6 +1238,31 @@ double heartbeat, and when it reaches the edge the **outline** flashes. **3D onl
   COLOUR, not thinned: a thinned crimson went tan over grass.
 - **Knobs:** *Crisis on a unit*, on the Elemental page. The shape rows (count, reach, wander) retrace a
   Crisis already on the board from its own start.
+
+#### Every unit wears a pale outline that slowly breathes ([#1758](https://github.com/Phaazoid/Godoiosis/issues/1758), first part BUILT 2026-12-28)
+
+Units were hard to find on a dark or a busy board. The dev, from mocks in the running game: *"Why don't
+we make the outline, and have it slowly pulsate. Let's keep it always on, for visibility purposes."*
+**3D only**, on #292's ledger.
+
+- **One texel of pale line on the open air touching the body** (`unit_outline.gdshader`), unshaded and
+  clear of the fog, so it holds in the dark. It is the ring a Crisis flashes (`CrisisVeins._find_rim`),
+  worked out in the shader from the picture showing now, so a walk frame brings its own. The rule being
+  shared, a hole in the art one or two texels wide fills too: a blade drawn see-through reads as pale.
+- **Every sprite wears it**: both sides, a body on the ground, planning ghosts, the move-hover stand-in.
+  It says "here is a unit" and nothing about whose turn it is, which is the finished tick's job
+  (`docs/design/visual-clarity.md` → *A finished unit wears a tick*).
+- **All units breathe together**, one breath every three seconds off `UnitMirror`'s status clock, from
+  full strength to about half and never out. **Reduced flashing** holds it at full.
+- **It shares `material_overlay` with the Crisis veins**, and `UnitSprite3D._sync_overlay` is that slot's
+  one writer: the outline first, the veins chained after it on `next_pass`, one render priority up. So in
+  a Crisis the flash wins the ring for its moment. By day it now reads as the line changing colour.
+- **It gives way to a snow cap**, on the same texels. Where snow settles is one shader rule for both,
+  `snow_cap.gdshaderinc`.
+- **A body frozen into the ice keeps it**, seen through the glass; the faint copy drawn over the ice
+  wears none.
+- **Still open on #1758: snow and pale ground**, where a pale line has nothing to stand out from.
+- **Knobs:** *Outline on every unit*, on the Game tab's Unit HUD page.
 
 #### A body the ice holds is drawn frozen INTO it ([#1506](https://github.com/Phaazoid/Godoiosis/issues/1506), BUILT 2026-11-07)
 

@@ -2,8 +2,8 @@ extends Object
 class_name StatusLook
 
 # What an element state, the Wounded condition (#965) or a Crisis (#1094) LOOKS like worn on a unit's
-# sprite (#358): every value the status and crisis shaders are told, as a `static var` with a Game-tab
-# row on the Elemental page. Nobody should disagree about a status read between boards, so these are
+# sprite (#358), and the outline every sprite wears (#1758): every value those shaders are told, as a
+# `static var` with a Game-tab row on the Elemental page (the outline's are on Unit HUD). Nobody should disagree about a status read between boards, so these are
 # game constants rather than a look preset.
 #
 # The HUES are deliberately absent. `ElementPalette.color_for_state` is already the answer to what
@@ -104,6 +104,13 @@ static var crisis_blue_pulse := Color(1.0, 1.0, 1.0, 1.0)
 static var crisis_crimson := Color(1.0, 0.2039, 0.2745, 1.0)
 static var crisis_crimson_pulse := Color(1.0, 0.8863, 0.8392, 1.0)
 
+# The pale line round every unit (#1758), so a body stands out from the board. It breathes slowly between
+# the two strengths and never goes out; every unit breathes together, so the board stays calm.
+static var outline_color := Color(0.94, 0.91, 0.8, 1.0)
+static var outline_strongest := 0.9
+static var outline_faintest := 0.45
+static var outline_breath := 3.0          # seconds from strongest to strongest
+
 # A downed body the ice holds (#1506): FrozenInIce's ring of glass crystals and the faint copy of the
 # body drawn over it. Read every frame by FrozenInIce.advance, so no sweep. The face hue is Ice's.
 static var in_ice_grow_time := 0.6        # seconds the crystals take to grow in, and to shrink back out
@@ -145,6 +152,19 @@ static func push(material: ShaderMaterial, wet: float, chill: float, icicles: fl
 	material.set_shader_parameter("blood_streak_start", blood_streak_start)
 	material.set_shader_parameter("blood_streak_min", blood_streak_min)
 	material.set_shader_parameter("blood_streak_max", blood_streak_max)
+
+
+# How strong every unit's outline is at this moment of the status clock. `steady` is the player's
+# no-flashing setting: it holds at the strongest.
+static func outline_strength(clock: float, steady: bool) -> float:
+	if steady or outline_breath <= 0.0:
+		return outline_strongest
+	return lerpf(outline_faintest, outline_strongest, 0.5 + 0.5 * cos(TAU * clock / outline_breath))
+
+
+static func push_outline(material: ShaderMaterial, strength: float) -> void:
+	material.set_shader_parameter("outline_hue", outline_color)
+	material.set_shader_parameter("outline_strength", strength)
 
 
 # The two colours of a Crisis, by the unit's main element: the vein, then the light that runs down it.

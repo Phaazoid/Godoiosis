@@ -11,6 +11,7 @@
 // sits on the art's own texel grid, and time is status_time, never TIME, so a hitstop freezes it.
 
 #include "res://Classes/presentation/sprite_material.gdshaderinc"
+#include "res://Classes/presentation/snow_cap.gdshaderinc"
 
 uniform sampler2D status_map : filter_nearest, repeat_enable;
 uniform float wet = 0.0;
@@ -45,14 +46,11 @@ uniform float blood_streak_max = 0.54;
 // The tint's part above 1.0 (#1251), which the vertex colour cannot carry. (1, 1, 1) = none.
 uniform vec3 overbright = vec3(1.0);
 // Snow settled on the head and shoulders (#1269): a WEATHER look, not a state, so it has no glow and
-// no clock. It piles one texel high on the open air above the silhouette's TOPMOST texel in each
-// column (the approved mockup's rule -- every top edge read as noise), so the outline under it stays.
-// frame_origin is the shown frame's top-left in the sampled sheet, so the scan up stops at its own
-// frame rather than reading the next one.
+// no clock. Where it lies is snow_cap.gdshaderinc's rule. frame_origin is the shown frame's top-left in
+// the sampled sheet.
 uniform float snow_cap = 0.0;
 uniform vec4 snow_cap_hue : source_color = vec4(1.0);
 uniform vec2 frame_origin = vec2(0.0);
-const int SNOW_CAP_SCAN = 96;
 
 // StatusArt stores icicle depth as k / ICICLE_SCALE.
 const float ICICLE_SCALE = 8.0;
@@ -148,22 +146,9 @@ void fragment() {
 		}
 	}
 
-	if (!body && snow_cap > 0.0 && texture(status_map, (texel + vec2(0.0, 1.0) + 0.5) / size).r > 0.9) {
-		bool open = true;
-		for (int k = 1; k <= SNOW_CAP_SCAN; k++) {
-			float y = texel.y - float(k);
-			if (y < frame_origin.y) {
-				break;
-			}
-			if (texture(texture_albedo, (vec2(texel.x, y) + 0.5) / size).a >= 0.5) {
-				open = false;
-				break;
-			}
-		}
-		if (open) {
-			rgb = snow_cap_hue.rgb;
-			alpha = albedo.a * tint.a * snow_cap;
-		}
+	if (!body && snow_cap > 0.0 && snow_settles(texel, size, frame_origin.y)) {
+		rgb = snow_cap_hue.rgb;
+		alpha = albedo.a * tint.a * snow_cap;
 	}
 
 	if (!body && icicles > 0.0 && fx.g > 0.0) {

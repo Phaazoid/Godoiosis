@@ -215,9 +215,14 @@ func test_every_status_uniform_is_pushed_and_every_push_is_a_uniform() -> void:
 	_assert_pushes_match("push", "_sync_material", [UnitSprite3D.STATUS_SHADER, UnitSprite3D.STATUS_GHOST_SHADER])
 
 
-# The Crisis veins' own shader (#1094), pushed by its own pair of functions.
+# The outline every unit wears (#1758), pushed by its own pair of functions.
+func test_every_outline_uniform_is_pushed_and_every_push_is_a_uniform() -> void:
+	_assert_pushes_match("push_outline", "_dress_outline", [UnitSprite3D.OUTLINE_SHADER])
+
+
+# The Crisis veins' own shader (#1094), likewise.
 func test_every_crisis_uniform_is_pushed_and_every_push_is_a_uniform() -> void:
-	_assert_pushes_match("push_crisis", "_sync_crisis", [UnitSprite3D.CRISIS_SHADER])
+	_assert_pushes_match("push_crisis", "_dress_crisis", [UnitSprite3D.CRISIS_SHADER])
 
 
 func _assert_pushes_match(look_door: String, sprite_door: String, shaders: Array[Shader]) -> void:
