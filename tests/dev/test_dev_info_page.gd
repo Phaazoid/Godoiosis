@@ -62,17 +62,39 @@ func test_every_registry_entry_reaches_the_page() -> void:
 
 func test_the_page_names_the_real_report_folder_on_this_machine() -> void:
 	var shown: Array[String] = _labels(overlay.dev_info)
-	var expected: String = ProjectSettings.globalize_path(BugReporter.REPORT_DIR)
+	var expected: String = BugReporter.short_path(ProjectSettings.globalize_path(BugReporter.REPORT_DIR))
 	assert_bool(shown.has(expected)).override_failure_message(
-		"The Info page does not show the globalized report folder '%s' -- the machine section is the half no doc could hold"
+		"The Info page does not show the report folder '%s' -- the machine section is the half no doc could hold"
 			% expected).is_true()
+
+
+# The paths are shown in their shorter form, and every Copy button still hands over the full one.
+func test_paths_are_shown_short_and_copied_whole() -> void:
+	var home := OS.get_environment("USERPROFILE")
+	if home == "":
+		home = OS.get_environment("HOME")
+	home = home.replace("\\", "/").trim_suffix("/").to_lower()
+	assert_str(home).override_failure_message("fixture: this machine names no home folder").is_not_empty()
+	for text: String in _labels(overlay.dev_info):
+		assert_bool(text.replace("\\", "/").to_lower().contains(home)).override_failure_message(
+				"a row on the page still shows the long form of a path").is_false()
+
+	var copied: Array[String] = []
+	overlay.dev_info.copy_text = func(text: String) -> void: copied.append(text)
+	for button: Button in overlay.dev_info.find_children("*", "Button", true, false):
+		if button.text == DevInfoTool.COPY:
+			button.pressed.emit()
+	assert_array(copied).override_failure_message("the Copy buttons handed over %s" % [copied]).contains(
+			[ProjectSettings.globalize_path(BugReporter.REPORT_DIR),
+			ProjectSettings.globalize_path(BugReporter.LOG_PATH),
+			ProjectSettings.globalize_path(TelemetryStore.root)])
 
 
 # The checkout can change under a running game, so the machine rows are re-read on show rather
 # than snapshotted at wiring. Rebuilding must not DUPLICATE them, which is what a rebuild that
 # forgets to clear looks like -- and it reads as a working page until you switch pages twice.
 func test_showing_the_page_again_rereads_without_duplicating() -> void:
-	var expected: String = ProjectSettings.globalize_path(BugReporter.REPORT_DIR)
+	var expected: String = BugReporter.short_path(ProjectSettings.globalize_path(BugReporter.REPORT_DIR))
 	overlay.dev_info.refresh_on_show()
 	overlay.dev_info.refresh_on_show()
 	await await_idle_frame()
@@ -98,7 +120,7 @@ func test_the_page_counts_the_runs_in_each_telemetry_folder() -> void:
 	await await_idle_frame()
 
 	var shown: Array[String] = _labels(overlay.dev_info)
-	var folder: String = ProjectSettings.globalize_path(SCRATCH_TELEMETRY)
+	var folder: String = BugReporter.short_path(ProjectSettings.globalize_path(SCRATCH_TELEMETRY))
 	assert_bool(shown.has(folder)).override_failure_message(
 		"The Info page does not show the telemetry folder '%s'" % folder).is_true()
 	assert_bool(_a_label_shows([7, 11, 13])).override_failure_message(
