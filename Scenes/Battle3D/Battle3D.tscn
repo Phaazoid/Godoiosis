@@ -90,6 +90,13 @@ attributes = SubResource("cam_attrs")
 current = true
 fov = 30.0
 
+[node name="UnitLight" type="DirectionalLight3D" parent="CameraRig" unique_id=1377408215]
+light_energy = 0.0
+light_volumetric_fog_energy = 0.0
+light_specular = 0.0
+light_cull_mask = 2
+sky_mode = 1
+
 [node name="UI" type="CanvasLayer" parent="." unique_id=1085063773]
 
 [node name="Plate" type="Panel" parent="UI" unique_id=242989360]

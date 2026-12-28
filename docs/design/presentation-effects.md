@@ -1264,6 +1264,24 @@ we make the outline, and have it slowly pulsate. Let's keep it always on, for vi
 - **Still open on #1758: snow and pale ground**, where a pale line has nothing to stand out from.
 - **Knobs:** *Outline on every unit*, on the Game tab's Unit HUD page.
 
+#### Units have a light of their own in a dark mood ([#1758](https://github.com/Phaazoid/Godoiosis/issues/1758), BUILT 2026-12-28)
+
+On a night board units were silhouettes, outline or not. The dev, from mocks at three strengths, took the
+middle one. **3D only.**
+
+- **`UnitLight` in `Battle3D.tscn`** (and in `LookDev.tscn`, which wears the same moods): a
+  `DirectionalLight3D` whose cull mask is `BoardOverlays.UNIT_RENDER_LAYER` alone, with no shadow, no shine
+  and no part in the fog or the sky. The ground, props and weather keep their darkness. No script.
+- **It hangs under `CameraRig`, not under `Pitch`**, so it turns with the camera and ignores the tilt.
+  Units read the same from every side; before, they went nearly black from the sides the moon was behind.
+- **Its strength is one row of a mood** (*Unit light*, Moods tab, Lighting), set by eye and by measure,
+  never computed from what the mood lacks: tonemap and contrast make one light land very differently, so
+  Storm needs about twice Night's for the same result. A mood without the row wears the default's 0.
+- **Lit today:** Night, Storm, Forest Fire and Opus 1 Nigredo, each to about the brightness Night's units
+  read at. Dawn and Overcast already read above that from every side, so they stay at 0.
+- **Fire and lightning still add on top.** Health bars, their debris and the crown are unshaded, so it does
+  not touch them.
+
 #### A body the ice holds is drawn frozen INTO it ([#1506](https://github.com/Phaazoid/Godoiosis/issues/1506), BUILT 2026-11-07)
 
 Since #1498 one pass can melt the ice under a unit (it sinks and drowns) and freeze the water
