@@ -13,11 +13,11 @@ The long version of the area rules in [`.claude/rules/`](../../.claude/rules/), 
 | [`weapons-and-items.md`](weapons-and-items.md) | *Weapons are template + instance, and the attack is its own content* · *The weapons/ folder* · *The items/ folder* · *The alchemy/ folder* · *The jobs/ folder* · *The elemental/ folder and Conduction* |
 | [`flow-and-missions.md`](flow-and-missions.md) | *TurnManager* · *ScenarioDirector* · *Authoring a Dialogic timeline* · *Missions — the closed loop* · *The mission start's weather draw* · *The flow/ folder* |
 | [`ai.md`](ai.md) | *Archetype AI* · *The ai/ folder: the threat field and enemy ranges* |
-| [`presentation.md`](presentation.md) | *Scenes/LookDev/ is load-bearing* · *ArcLightning* · *Gas* · *Weather* · *A unit wears its element state* · *A unit sprite can play frames* |
+| [`presentation.md`](presentation.md) | *Scenes/LookDev/ is load-bearing* · *ArcLightning* · *Gas* · *Weather* · *A unit wears its element state* · *A unit sprite can play frames* · *The look holds as you zoom out* |
 | [`dev-tools.md`](dev-tools.md) | *The dev-tools window and its pages* · *The Tiles tab* · *The Game tab* · *The dev/ folder and the content lints* |
 | [`reports.md`](reports.md) | *BugReporter* · *Kind: BUG or FEEDBACK* · *BugReporter.open_card is the one funnel for a card* · *The screenshot comes from the root viewport* · *The dev-tools window is a second file* · *capture_frame() returns null in a headless run* · *Report-flow tests* |
 | [`ui.md`](ui.md) | *ModalLock* · *ModalCard* · *UiLayers* · *The ui/ folder* · *The matchup card* |
-| [`camera.md`](camera.md) | *The camera's vocabulary has one home* · *CameraTrace: what the camera just did* · *ShotDirector: the camera's shots are a priority table* |
+| [`camera.md`](camera.md) | *The camera's vocabulary has one home* · *CameraTrace: what the camera just did* · *ShotDirector: the camera's shots are a priority table* · *What a board opens on* |
 | [`core.md`](core.md) | *Registries* · *The core/ folder: Glossary, Pacing, PlayerSettings, Controls* · *ForeignResource* |
 | [`audio.md`](audio.md) | *AudioDirector* · *MusicDirector* |
 | [`net-and-telemetry.md`](net-and-telemetry.md) | *The net/ folder* · *The telemetry/ folder* |
