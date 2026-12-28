@@ -427,6 +427,9 @@ func test_a_shock_flash_reaches_the_screen_on_an_ordinary_frame() -> void:
 	var scene: Node3D = auto_free(SCENE.instantiate() as Node3D)
 	get_tree().root.add_child(scene)
 	await await_idle_frame()
+	await await_idle_frame()   # the title screen opens a frame late, and no flash draws over it (#1780)
+	scene.game.mission_controller._close_mission_select()
+	scene.game.game_state = scene.game.GameState.IDLE
 	var arc: ArcLightning = scene._arc
 	assert_object(arc).override_failure_message(
 		"the scene built no arc effect, so this case is about nothing").is_not_null()

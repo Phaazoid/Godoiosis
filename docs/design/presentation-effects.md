@@ -881,7 +881,7 @@ driver keeps its own LEVEL, one function composes them, and the louder wins. **M
 sum**, because both are the same physical thing and adding them would make a shock struck during a
 tear-out brighter than either can be alone, past the cap #217's safe mode is enforcing. The shock
 inherits that cap and the muted tint by driving the existing channel rather than a rect of its own —
-one accessibility gate, on the apply path, where it already lived. **A THIRD driver arrived with [#1260](https://github.com/Phaazoid/Godoiosis/issues/1260)'s thunderstorm** (`WeatherMirror.flash_level`), composed by the same `max` and capped by the same gate: a new flash is one more term, not a second channel.
+one accessibility gate, on the apply path, where it already lived. **A THIRD driver arrived with [#1260](https://github.com/Phaazoid/Godoiosis/issues/1260)'s thunderstorm** (`WeatherMirror.flash_level`), composed by the same `max` and capped by the same gate: a new flash is one more term, not a second channel. **The board's own flashes (the shock and the storm) read 0 while any menu or card is up ([#1780](https://github.com/Phaazoid/Godoiosis/issues/1780), dev ruling 2026-12-28: "Yes, all of them")**: the rect covers the whole window, and the title leaves its board standing behind it, so a strike lit the main menu. The tear-out is not gated, because it must finish.
 
 **A mutant is what got that case right, and the failure it exposed generalizes.** The first version
 called the composition function directly and PASSED with the frame-path push deleted: the arithmetic

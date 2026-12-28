@@ -654,9 +654,13 @@ func _drive_whiteout() -> void:
 # MAX rather than a sum, because both are the same physical thing -- the screen going white -- and
 # adding them would make a shock struck during a tear-out brighter than either could ever be alone,
 # past the cap #217's safe mode is enforcing.
+#
+# THE BOARD'S OWN FLASHES STOP UNDER ANY MENU OR CARD (#1780): this rect draws over the whole window, so
+# they lit the title, whose board is left standing behind it. The tear-out is not gated: it must finish.
 func _push_whiteout() -> void:
-	var shock := 0.0 if _arc == null else _arc.flash_level()
-	var storm := 0.0 if _weather == null else _weather.flash_level()   # the third driver (#1260)
+	var covered: bool = game.menu_is_up() or ModalLock.any_open(get_tree())   # both: the camp is only a card
+	var shock := 0.0 if _arc == null or covered else _arc.flash_level()
+	var storm := 0.0 if _weather == null or covered else _weather.flash_level()   # the third driver (#1260)
 	_apply_whiteout(maxf(maxf(_transition_flash, shock), storm))
 
 
