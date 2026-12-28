@@ -104,12 +104,16 @@ static var crisis_blue_pulse := Color(1.0, 1.0, 1.0, 1.0)
 static var crisis_crimson := Color(1.0, 0.2039, 0.2745, 1.0)
 static var crisis_crimson_pulse := Color(1.0, 0.8863, 0.8392, 1.0)
 
-# The pale line round every unit (#1758), so a body stands out from the board. It breathes slowly between
-# the two strengths and never goes out; every unit breathes together, so the board stays calm.
+# The pale line round every unit (#1758), so a body stands out from the board. It holds one strength while
+# a dark band climbs it from feet to head, then rests; every unit's band climbs together, so the board
+# stays calm. The band is what shows on snow, where a pale line has nothing to stand out from.
 static var outline_color := Color(0.94, 0.91, 0.8, 1.0)
-static var outline_strongest := 0.9
-static var outline_faintest := 0.45
-static var outline_breath := 3.0          # seconds from strongest to strongest
+static var outline_strength := 0.9
+static var outline_climb := 1.2           # seconds the band takes from the feet to the head
+static var outline_rest := 1.0            # seconds before the next one
+static var outline_band_height := 0.6     # the band's soft edges included, as a share of the body's height
+static var outline_band_darkness := 1.0   # 1 = near black
+const NO_BAND := -1000.0
 
 # A downed body the ice holds (#1506): FrozenInIce's ring of glass crystals and the faint copy of the
 # body drawn over it. Read every frame by FrozenInIce.advance, so no sweep. The face hue is Ice's.
@@ -154,17 +158,25 @@ static func push(material: ShaderMaterial, wet: float, chill: float, icicles: fl
 	material.set_shader_parameter("blood_streak_max", blood_streak_max)
 
 
-# How strong every unit's outline is at this moment of the status clock. `steady` is the player's
-# no-flashing setting: it holds at the strongest.
-static func outline_strength(clock: float, steady: bool) -> float:
-	if steady or outline_breath <= 0.0:
-		return outline_strongest
-	return lerpf(outline_faintest, outline_strongest, 0.5 + 0.5 * cos(TAU * clock / outline_breath))
+# Where the band on every unit's outline is at this moment of the status clock: its middle as a share of
+# the body's height, 0 the feet and 1 the head, or NO_BAND while it rests. It starts and ends just clear of
+# the body, so it never pops in or out. `steady` is the player's no-flashing setting: no band at all.
+static func outline_band(clock: float, steady: bool) -> float:
+	if steady or outline_climb <= 0.0:
+		return NO_BAND
+	var at := fposmod(clock, outline_climb + maxf(outline_rest, 0.0))
+	if at >= outline_climb:
+		return NO_BAND
+	var clear := outline_band_height * 0.5
+	return lerpf(-clear, 1.0 + clear, at / outline_climb)
 
 
-static func push_outline(material: ShaderMaterial, strength: float) -> void:
+static func push_outline(material: ShaderMaterial, strength: float, band: float) -> void:
 	material.set_shader_parameter("outline_hue", outline_color)
 	material.set_shader_parameter("outline_strength", strength)
+	material.set_shader_parameter("band_at", band)
+	material.set_shader_parameter("band_height", outline_band_height)
+	material.set_shader_parameter("band_darkness", outline_band_darkness)
 
 
 # The two colours of a Crisis, by the unit's main element: the vein, then the light that runs down it.

@@ -117,6 +117,7 @@ var _icicles := 0.0
 var _wounded := 0.0   # #965
 # The outline every unit wears (#1758): how strong it is now, 0 = none.
 var _outline := 0.0
+var _outline_band := StatusLook.NO_BAND
 var _outline_material: ShaderMaterial
 var _outline_bound: Texture2D   # which texture that material was last given
 # Crisis (#1094): how much of it shows, and whose veins.
@@ -293,10 +294,12 @@ func show_status(wet: float, chill: float, icicles: float, clock: float, seed: f
 	_sync_overlay()
 
 
-# THE one door to the line round this sprite (#1758): how strong it is now, pushed every frame by
-# UnitMirror. A sprite nobody pushes to (a demo's, a probe's) wears none.
-func show_outline(strength: float) -> void:
+# THE one door to the line round this sprite (#1758): how strong it is, and where the dark band climbing
+# it is now (StatusLook.outline_band), pushed every frame by UnitMirror. A sprite nobody pushes to (a
+# demo's, a probe's) wears none.
+func show_outline(strength: float, band: float) -> void:
 	_outline = strength
+	_outline_band = band
 	_sync_overlay()
 
 
@@ -393,8 +396,11 @@ func _dress_outline() -> ShaderMaterial:
 		_outline_material.set_shader_parameter("texture_albedo", StatusArt.sampled_texture(texture))
 		_outline_material.set_shader_parameter("frame_origin", frame.position)
 		_outline_material.set_shader_parameter("frame_size", frame.size)
+		var body := MapSpriteInk.ink_of(texture)   # the band climbs what is drawn, not the canvas
+		_outline_material.set_shader_parameter("body_rows",
+				Vector2(frame.position.y + body.position.y, body.size.y))
 	_outline_material.set_shader_parameter("snow_cap", _cap)
-	StatusLook.push_outline(_outline_material, _outline)
+	StatusLook.push_outline(_outline_material, _outline, _outline_band)
 	return _outline_material
 
 

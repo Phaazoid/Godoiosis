@@ -1,6 +1,6 @@
 # The pale outline every unit wears (#1758): on yours, the enemy's, the downed and the planning
-# stand-ins alike, breathing slowly and together, and sharing one overlay slot with the Crisis veins
-# (#1094). Driven through the real Battle3D scene, so a forgotten push reds here.
+# stand-ins alike, a dark band climbing them all together, and sharing one overlay slot with the Crisis
+# veins (#1094). Driven through the real Battle3D scene, so a forgotten push reds here.
 #
 # What NO case here can see is the line itself: the dummy renderer draws nothing. Where it falls, how it
 # looks on the board, and whether the Crisis flash really wins the texels they share need a window.
@@ -14,6 +14,7 @@ const ENEMY := Team.Faction.ENEMY
 var _board := SharedBoard.new(SCENE_PATH)
 var game: Node2D
 var _unit_mirror: UnitMirror
+var _authored_climb := StatusLook.outline_climb
 
 
 func before() -> void:
@@ -33,6 +34,7 @@ func before_test() -> void:
 
 
 func after_test() -> void:
+	StatusLook.outline_climb = _authored_climb
 	await _board.check(self)
 
 
@@ -85,40 +87,60 @@ func test_the_planning_stand_ins_wear_it_too() -> void:
 
 
 func _assert_ghosts_wear_it(stands_for: int) -> void:
+	_wind_to(StatusLook.outline_climb * 0.5)
 	var shown := 0
 	for ghost in _unit_mirror.ghosts():
 		if ghost.visible and _unit_mirror.ghost_unit_id(ghost) == stands_for:
 			shown += 1
 			assert_float(_strength(ghost)).override_failure_message(
 					"a stand-in for %d has no outline" % stands_for).is_greater(0.0)
+			assert_float(_band(ghost)).override_failure_message(
+					"a stand-in for %d has no band half way up the climb" % stands_for).is_equal_approx(0.5, 0.001)
 	assert_int(shown).override_failure_message(
 			"no stand-in for %d is on the board, so nothing was asked" % stands_for).is_greater(0)
 
 
-func test_it_breathes_smoothly_and_never_goes_out() -> void:
+# Feet to head, a rest, and round again, every unit's band at one height.
+func test_the_band_climbs_every_unit_together_then_rests_and_repeats() -> void:
 	var one := _unit_mirror.sprite_for(await _met(Vector2i(2, 2)))
 	var other := _unit_mirror.sprite_for(await _met(Vector2i(4, 2)))
+	assert_float(StatusLook.outline_climb).override_failure_message("the authored climb is off, so this case is vacuous").is_greater(0.0)
+	assert_float(StatusLook.outline_rest).override_failure_message("the authored rest is none, so this case is vacuous").is_greater(0.0)
 	const STEPS := 60
-	var low := INF
-	var high := -INF
-	var last := -1.0
-	var span := StatusLook.outline_strongest - StatusLook.outline_faintest
-	assert_float(span).override_failure_message("the authored pulse is flat, so this case is vacuous").is_greater(0.0)
-	for i in STEPS + 1:
-		_unit_mirror._status_clock = StatusLook.outline_breath * i / STEPS
-		_unit_mirror.reconcile(0.0)
-		var now := _strength(one)
-		assert_float(_strength(other)).override_failure_message("two units breathe apart").is_equal(now)
-		if last >= 0.0:
-			assert_float(absf(now - last)).override_failure_message(
-					"the line jumped from %s to %s in a sixtieth of a breath" % [last, now]).is_less(span * 0.1)
-		low = minf(low, now)
-		high = maxf(high, now)
-		last = now
-	assert_float(low).override_failure_message("at its faintest the line reads %s" % low) \
-			.is_equal_approx(StatusLook.outline_faintest, 0.001)
-	assert_float(low).is_greater(0.0)
-	assert_float(high).is_equal_approx(StatusLook.outline_strongest, 0.001)
+	var clear := StatusLook.outline_band_height * 0.5
+	var step := (1.0 + clear * 2.0) / STEPS
+	var starts: Array[float] = []
+	for turn in 2:
+		var began := turn * (StatusLook.outline_climb + StatusLook.outline_rest)
+		var last := -INF
+		for i in STEPS:
+			_wind_to(began + StatusLook.outline_climb * (i + 0.5) / STEPS)
+			var now := _band(one)
+			assert_float(_band(other)).override_failure_message("two units' bands climb apart").is_equal(now)
+			assert_float(_strength(one)).override_failure_message("the line fades under the band") \
+					.is_equal(StatusLook.outline_strength)
+			if i == 0:
+				starts.append(now)
+			else:
+				assert_float(now - last).override_failure_message(
+						"the band went from %s to %s in a sixtieth of a climb" % [last, now]).is_between(step * 0.5, step * 1.5)
+			last = now
+		assert_float(starts[turn]).override_failure_message("the band pops in at %s" % starts[turn]).is_less(-clear + step)
+		assert_float(last).override_failure_message("the band pops out at %s" % last).is_greater(1.0 + clear - step)
+		for i in 5:
+			_wind_to(began + StatusLook.outline_climb + StatusLook.outline_rest * (i + 0.5) / 5)
+			assert_float(_band(one)).override_failure_message("a band shows during the rest").is_equal(StatusLook.NO_BAND)
+	assert_float(starts[1]).is_equal_approx(starts[0], 0.001)
+
+
+func _wind_to(clock: float) -> void:
+	_unit_mirror._status_clock = clock
+	_unit_mirror.reconcile(0.0)
+
+
+# Where the band on this sprite's line is, off the overlay it really wears.
+func _band(sprite: UnitSprite3D) -> float:
+	return float(sprite.outline_material().get_shader_parameter("band_at"))
 
 
 func _met(cell: Vector2i) -> Unit:
@@ -127,24 +149,26 @@ func _met(cell: Vector2i) -> Unit:
 	return unit
 
 
-# The pulse runs on the mirror's own clock, which a real frame moves.
-func test_real_frames_move_the_pulse() -> void:
+# The band runs on the mirror's own clock, which a real frame moves.
+func test_real_frames_move_the_band() -> void:
 	var sprite := _unit_mirror.sprite_for(await _met(Vector2i(2, 2)))
-	StatusLook.outline_breath = 0.5
-	var seen: Dictionary[float, bool] = {}
+	StatusLook.outline_climb = 100.0   # long enough that no frame of this case lands in the rest
+	_wind_to(10.0)
+	var last := _band(sprite)
 	for i in 6:
 		await await_idle_frame()
-		seen[_strength(sprite)] = true
-	assert_int(seen.size()).override_failure_message("six frames, one strength: nothing drives the pulse").is_greater(1)
+		assert_float(_band(sprite)).override_failure_message(
+				"a frame passed and the band did not climb: nothing drives it").is_greater(last)
+		last = _band(sprite)
 
 
-func test_reduced_flashing_holds_it_at_its_strongest() -> void:
+func test_reduced_flashing_holds_a_plain_line_at_full_strength() -> void:
 	var sprite := _unit_mirror.sprite_for(await _met(Vector2i(2, 2)))
 	PlayerSettings.set_on(PlayerSettings.Setting.PHOTOSENSITIVITY, true)
 	for i in 12:
-		_unit_mirror._status_clock += StatusLook.outline_breath / 7.0
-		_unit_mirror.reconcile(0.0)
-		assert_float(_strength(sprite)).is_equal(StatusLook.outline_strongest)
+		_wind_to(StatusLook.outline_climb * i / 6.0)
+		assert_float(_strength(sprite)).is_equal(StatusLook.outline_strength)
+		assert_float(_band(sprite)).override_failure_message("a band climbs under reduced flashing").is_equal(StatusLook.NO_BAND)
 
 
 # --- One slot, two tenants -------------------------------------------------------------------
@@ -178,11 +202,25 @@ func test_an_animation_frame_tells_the_line_where_its_own_edges_are() -> void:
 		frame.atlas = sheet
 		frame.region = at
 		sprite.show_still(frame)
-		sprite.show_outline(0.7)
+		sprite.show_outline(0.7, StatusLook.NO_BAND)
 		var worn := sprite.outline_material()
 		assert_object(worn.get_shader_parameter("texture_albedo")).is_same(sheet)
 		assert_that(worn.get_shader_parameter("frame_origin")).is_equal(at.position)
 		assert_that(worn.get_shader_parameter("frame_size")).is_equal(at.size)
+
+
+# The art fills only part of its canvas, by a different amount for every unit, so the band is told which
+# rows are body.
+func test_the_band_climbs_the_drawn_body_and_not_the_canvas() -> void:
+	var image := Image.create(32, 16, false, Image.FORMAT_RGBA8)
+	image.fill_rect(Rect2i(18, 6, 5, 9), Color.WHITE)
+	var frame := AtlasTexture.new()
+	frame.atlas = ImageTexture.create_from_image(image)
+	frame.region = Rect2(16, 4, 16, 12)
+	var sprite: UnitSprite3D = auto_free(UnitSprite3D.new())
+	sprite.show_still(frame)
+	sprite.show_outline(0.7, 0.5)
+	assert_that(sprite.outline_material().get_shader_parameter("body_rows")).is_equal(Vector2(6, 9))
 
 
 func test_the_line_hears_of_the_snow_on_the_head() -> void:

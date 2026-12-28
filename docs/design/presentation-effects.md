@@ -1239,11 +1239,12 @@ double heartbeat, and when it reaches the edge the **outline** flashes. **3D onl
 - **Knobs:** *Crisis on a unit*, on the Elemental page. The shape rows (count, reach, wander) retrace a
   Crisis already on the board from its own start.
 
-#### Every unit wears a pale outline that slowly breathes ([#1758](https://github.com/Phaazoid/Godoiosis/issues/1758), first part BUILT 2026-12-28)
+#### Every unit wears a pale outline, with a dark band climbing it ([#1758](https://github.com/Phaazoid/Godoiosis/issues/1758), first part BUILT 2026-12-28)
 
 Units were hard to find on a dark or a busy board. The dev, from mocks in the running game: *"Why don't
 we make the outline, and have it slowly pulsate. Let's keep it always on, for visibility purposes."*
-**3D only**, on #292's ledger.
+The first pulse, the whole line breathing between full and half, could not be seen in play. He asked for a
+darkening from bottom to top instead, and picked it from mocks. **3D only**, on #292's ledger.
 
 - **One texel of pale line on the open air touching the body** (`unit_outline.gdshader`), unshaded and
   clear of the fog, so it holds in the dark. It is the ring a Crisis flashes (`CrisisVeins._find_rim`),
@@ -1252,8 +1253,11 @@ we make the outline, and have it slowly pulsate. Let's keep it always on, for vi
 - **Every sprite wears it**: both sides, a body on the ground, planning ghosts, the move-hover stand-in.
   It says "here is a unit" and nothing about whose turn it is, which is the finished tick's job
   (`docs/design/visual-clarity.md` → *A finished unit wears a tick*).
-- **All units breathe together**, one breath every three seconds off `UnitMirror`'s status clock, from
-  full strength to about half and never out. **Reduced flashing** holds it at full.
+- **A dark band climbs the line from feet to head** in 1.2 seconds, then rests for 1, every unit's together,
+  off `UnitMirror`'s status clock (`StatusLook.outline_band`). The rest of the line holds one strength.
+  **Reduced flashing**: no band, a plain line at full.
+- **The band climbs the DRAWN BODY, not the canvas** (`MapSpriteInk.ink_of`), so a slime and a lancer both
+  show the whole climb in the same time.
 - **It shares `material_overlay` with the Crisis veins**, and `UnitSprite3D._sync_overlay` is that slot's
   one writer: the outline first, the veins chained after it on `next_pass`, one render priority up. So in
   a Crisis the flash wins the ring for its moment. By day it now reads as the line changing colour.
@@ -1261,7 +1265,8 @@ we make the outline, and have it slowly pulsate. Let's keep it always on, for vi
   `snow_cap.gdshaderinc`.
 - **A body frozen into the ice keeps it**, seen through the glass; the faint copy drawn over the ice
   wears none.
-- **Still open on #1758: snow and pale ground**, where a pale line has nothing to stand out from.
+- **On snow the band is what shows**: a pale line has nothing to stand out from there, a dark one does.
+  #1758 stays open until the dev has seen it in play.
 - **Knobs:** *Outline on every unit*, on the Game tab's Unit HUD page.
 
 #### Units have a light of their own in a dark mood ([#1758](https://github.com/Phaazoid/Godoiosis/issues/1758), BUILT 2026-12-28)

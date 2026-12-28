@@ -5157,7 +5157,7 @@ greyed, and an order that is only planned wears nothing.
   three run inside a pass, whose end redraws the ticks (or in a turn start, which does too).
 
 Unlike the outline every unit wears (`docs/design/presentation-effects.md` → *Every unit wears a pale
-outline*), this one is about whose turn is spent.
+outline, with a dark band climbing it*), this one is about whose turn is spent.
 
 ## A VIP wears one mark, in one gold ([#1456](https://github.com/Phaazoid/Godoiosis/issues/1456), BUILT 2026-10-24)
 
