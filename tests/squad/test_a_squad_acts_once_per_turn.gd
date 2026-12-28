@@ -4,7 +4,7 @@
 #
 # Two holes, each its own half:
 # - A mode open when Execute was pressed outlived the pass. Its gate (MainActionMenu's
-#   _can_take_main_action) was asked when it opened, so one more click queued a second action for
+#   can_take_main_action) was asked when it opened, so one more click queued a second action for
 #   the spent squad. Execute now leaves the mode first.
 # - A member ejected from its squad got a fresh solo squad, and a fresh squad read as un-acted, so
 #   the ring offered it a whole second turn. eject carries has_acted now, and a squad is spent from
@@ -92,7 +92,7 @@ func _pick(action_id: int, unit: Unit) -> void:
 # The ring's first attack: a synthetic leaf, so it is found by walking the tree the ring shows.
 func _pick_first_attack(unit: Unit) -> void:
 	var controller := _open_ring(unit)
-	var leaf := MD.first_leaf_under(controller.level_nodes(), MD.kit_category(game, unit))
+	var leaf := MD.first_leaf_under(controller.level_nodes(), MD.kit_category())
 	assert_bool(leaf.is_empty()).override_failure_message("fixture: the ring offered no attack").is_false()
 	controller.cancelled.emit(controller)
 	controller.action_selected.emit(int(leaf.get("id", 0)), unit)

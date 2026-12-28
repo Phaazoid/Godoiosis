@@ -369,6 +369,7 @@ func _click_move(unit: Unit, cell: Vector2i) -> void:
 	game.selected_unit = unit
 	game.enter_move_mode(unit)
 	game._on_left_click(cell)
+	game.main_action_menu.close_ring()   # the ring a queued move opens (#421) sits over Execute
 	assert_bool(game.overlay_manager.has_projected_unit(unit)) \
 		.override_failure_message("fixture: the move to %s drew no ghost" % [cell]).is_true()
 
@@ -392,6 +393,7 @@ func _guard_left_behind() -> Dictionary:
 	var away := step + Vector2i.LEFT * (member.get_guard_range() + 1)
 	leader.unit_instance.stats[Stats.Stat.COH] = GridUtils.manhattan_distance(away, step)
 	_click_move(leader, away)
+	await await_idle_frame()   # a closed ring leaves the tree at the frame's end, and takes clicks until then
 	var refused: Array[BaseAction] = game.squad_manager.refused_orders(leader.squad)
 	assert_int(refused.size()).override_failure_message("fixture: want the Guard alone refused, got %d" % refused.size()) \
 		.is_equal(1)

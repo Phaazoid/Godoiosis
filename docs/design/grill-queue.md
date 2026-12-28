@@ -2,7 +2,7 @@
 
 **Status: LIVING LIST (created 2026-07-05 at the dev's request).** The curated queue of design decisions awaiting a grill session — *not* an exhaustive dump of every open fork (each design doc keeps its own). Claude maintains this; when a session completes, its entry moves to **Done** with the date and where the canon landed. Detailed context for the A-items: [coherence-audit-2026-07-05.md](coherence-audit-2026-07-05.md).
 
-**Canon checked through #1336 (2026-10-20); #696 (veins built) folded in 2026-11-07; #699 (built) folded in 2026-11-08; *Waiting on a pick* added 2026-12-26; #551 (dust motes, built) folded in 2026-12-26.**
+**Canon checked through #1336 (2026-10-20); #696 (veins built) folded in 2026-11-07; #699 (built) folded in 2026-11-08; *Waiting on a pick* added 2026-12-26; #551 (dust motes, built) folded in 2026-12-26; four answered picks (#421, #724, #1044, #1654) removed 2026-12-28.**
 
 ## Next up — meaty sessions
 
@@ -25,10 +25,7 @@ This began as a sweep on 2026-12-26, after several picks turned out to be left o
 
 ### Quick — about a minute each
 
-- **After a move, [#421](https://github.com/Phaazoid/Godoiosis/issues/421)** (2026-08-20). Should the action menu open by itself? Suggested: yes, with a setting to turn it off.
-- **Pause menu order, [#724](https://github.com/Phaazoid/Godoiosis/issues/724).** Suggested: both exits together at the bottom.
 - **Queue progress, [#462](https://github.com/Phaazoid/Godoiosis/issues/462)** (indicator ruled 2026-08-21, its look never picked). Suggested: mark the playing row and dim the finished ones. The queue groups by section and plays in another order, so the mark may jump.
-- **Overwatch and downed bodies, [#1654](https://github.com/Phaazoid/Godoiosis/issues/1654)** (closed; asked 2026-11-11). Should the shot pass over a downed body? Today the body takes it, which follows [#1040](https://github.com/Phaazoid/Godoiosis/issues/1040). Suggested: pass over.
 - **Path arrows, [#227](https://github.com/Phaazoid/Godoiosis/issues/227)** (**answered** 2026-08-14, never built). Flat or standing: he asked for a button to swap them. Suggested: build the switch.
 - **Health cubes, [PR #1650](https://github.com/Phaazoid/Godoiosis/pull/1650).** They turn to face the camera, against an earlier ruling that they hold still. Suggested: keep it and correct the written rule.
 - **High ground for air casters, [#783](https://github.com/Phaazoid/Godoiosis/issues/783).** Suggested: a neighbour at least one full level lower.
@@ -36,7 +33,6 @@ This began as a sweep on 2026-12-26, after several picks turned out to be left o
 - **Mission music, [#918](https://github.com/Phaazoid/Godoiosis/issues/918).** One track or two, and one for planning? Suggested: two, plus planning.
 - **Move sound, [#935](https://github.com/Phaazoid/Godoiosis/issues/935).** Per step or per move? Suggested: per move. Needs a clip.
 - **Falls hidden by walls, [#972](https://github.com/Phaazoid/Godoiosis/issues/972)** (closed by its PR's merge, though the PR said it was not finished). Suggested: reopen.
-- **The "Rune" slice, [#1044](https://github.com/Phaazoid/Godoiosis/issues/1044).** A new player did not read it as attacking. Suggested: "Attack", which would reverse [#467](https://github.com/Phaazoid/Godoiosis/issues/467).
 - **Vial charges, [#789](https://github.com/Phaazoid/Godoiosis/issues/789).** Who picks which cast spends one? Suggested: leave it automatic.
 - **A healed body in deep water, [PR #1672](https://github.com/Phaazoid/Godoiosis/pull/1672).** Its clock stays stopped. Suggested: fix it.
 - **"Hold for N rounds", [PR #1551](https://github.com/Phaazoid/Godoiosis/pull/1551).** A win condition offered and never filed. Suggested: file it.

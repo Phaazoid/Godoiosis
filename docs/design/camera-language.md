@@ -5,7 +5,7 @@ NAMES things and POINTS at the code that owns them. It deliberately does not re-
 came to be — [`visual-clarity.md`](visual-clarity.md) holds the round-by-round history in its
 camera sections (#520 through #705), and a second telling here would drift from the first.
 
-**Canon checked through #1346 (2026-10-21); #1766 (the scene's own yaw at a board load) folded in 2026-12-27.**
+**Canon checked through #1346 (2026-10-21); #1766 (the scene's own yaw at a board load) folded in 2026-12-27; #421 (a queued move glides to its unit) folded in 2026-12-28.**
 
 ## Why this page exists
 
@@ -227,7 +227,7 @@ camera, and on what occasion — because an ungated mover is the bug class the w
 |---|---|---|
 | `battle3d._mirror_camera()` | every frame under playback, polling `cam.*` causes | `hold_at`, `drop_to`, `lift_to` / `cut_lift`, `aim_along`, `dolly_to`; through `_apply_shot`: `stash_view` + `align_to_detent` (the claim), `set_zoom` / `widen_to_fit`, `restore_view` (the release); through `_sync_dev_pause`: `return_to_snapshot` |
 | `battle3d._on_impact()` | a blow lands — an EVENT | `shake` |
-| `battle3d._center_rig_on()` | recentre / the return pan / an objective row's click — an EVENT | `glide_to` |
+| `battle3d._center_rig_on()` | recentre / the return pan / a ring opened mid-screen (a queue row, the squad cycle, a queued move) / an objective row's click — an EVENT | `glide_to` |
 | `battle3d.fit_camera()` | a board loads, a look is applied, or the Moods tab's Re-fit | `face_scene_yaw` + `frame`, or `pose` |
 | `CameraRig3D._unhandled_input` / `_process`, and `battle3d._handle_brush_zoom` | the player's own hand | orbit, tilt, wheel, Q/E, R, WASD, the middle-drag pan (`hold_at`, #1037), and Ctrl+wheel while brushing (`zoom_by`) |
 
@@ -283,8 +283,9 @@ which of two is open.**
   when the camera is already the dev's, and it cuts through the same `return_to_snapshot` resume uses.
   **Delete** renumbers the rest, so a K number stays its slot on the contact sheet.
 
-**The recentre door has no lock of its own**, and that is why a new caller is not a new door. SPACE
-and an order's return pan cannot fire while playback owns the board, so the door never needed one.
+**The recentre door has no lock of its own**, and that is why a new caller is not a new door. SPACE,
+an order's return pan and a queued move cannot fire while playback owns the board, so the door never
+needed one.
 Clicking a zone row in the objectives panel ([#955](https://github.com/Phaazoid/Godoiosis/issues/955)
 part 3, `game.look_at_next_zone` → `focus_view_on_cell`) CAN fire then, since that panel stays up
 through enemy turns, the pass and the mission's end, so it asks `_board_locked_for_player()` itself

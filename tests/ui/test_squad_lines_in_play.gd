@@ -897,7 +897,7 @@ func _open_aim(hero: Unit) -> void:
 	var controller := MD.controller_of(game)
 	assert_object(controller).override_failure_message("fixture: clicking the hero opened no ring") \
 		.is_not_null()
-	var leaf := MD.first_leaf_under(controller.level_nodes(), MD.kit_category(game, hero))
+	var leaf := MD.first_leaf_under(controller.level_nodes(), MD.kit_category())
 	assert_bool(leaf.is_empty()).override_failure_message("fixture: the ring offered no attack").is_false()
 	controller.cancelled.emit(controller)
 	controller.action_selected.emit(int(leaf.get("id", 0)), hero)

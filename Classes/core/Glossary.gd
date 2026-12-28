@@ -32,8 +32,8 @@ enum Term {
 	# Actions (one per MainActionMenu.ACTION_DATA row, one per MainActionMenu.CATEGORIES row --
 	# a radial category is a row the player hovers and so owes a readout like any other (#467) --
 	# plus ATTACK_TARGETING, the channel axis)
-	EXECUTE_ORDERS, MOVE, GROUP_MOVE, ATTACK, ATTACK_TARGETING, WEAPON_ACTION, TRANSMUTATION,
-	GUARD, OVERWATCH, RESCUE, CAPTURE, SQUAD_UP, JOIN_SQUAD, LEAVE_SQUAD, DISBAND_SQUAD, WAIT,
+	EXECUTE_ORDERS, MOVE, GROUP_MOVE, ATTACK, ATTACK_TARGETING, TRANSMUTATION,
+	GUARD, OVERWATCH, RESCUE, CAPTURE, SQUAD_UP, JOIN_SQUAD, LEAVE_SQUAD, DISBAND_SQUAD, WAIT, HOLD,
 	CANCEL_ACTIONS, INSPECT, END_TURN,
 	ACTION, RUNE, SQUAD_ACTIONS, DEPLOY, UNDEPLOY, REPOSITION, PLACEMENT,
 	# Elemental -- affinity then aura, in the order a reader needs them: which elements you can touch
@@ -431,28 +431,23 @@ static func _build_entries() -> Dictionary:
 		"short": "Move the whole squad as a formation around the leader's destination.",
 		"long": "Pick a destination for the leader and the squad plans itself around it, everyone "
 			+ "keeping cohesion. Destinations the squad cannot follow to are marked before you click."}
+	# Also the action ring's kit slice, whatever is equipped (#1044), so it covers everything in it.
 	e[Term.ATTACK] = {"category": Category.ACTIONS, "title": "Attack",
-		"short": "Fire the equipped weapon's main attack.",
-		"long": "Aims and queues the equipped weapon's main attack. Each unit gets one main action "
-			+ "per turn, so attack, rescue and the other mains are exclusive."}
+		"short": "Everything the weapon or rune in hand can do: its attacks, and extras like reload, rev and burrow.",
+		"long": "Holds every attack the equipped weapon or rune can make, plus whatever else a "
+			+ "weapon can do: reloading a magazine, revving a motor, digging in. Greyed entries say "
+			+ "what they are missing. Each unit gets one main action per turn, so attacking, rescuing "
+			+ "and the other mains are exclusive."}
 	e[Term.ATTACK_TARGETING] = {"category": Category.ACTIONS, "title": "Attack Targeting",
 		"short": "Every attack strikes units, tiles, or both. Its readout says which in parentheses.",
 		"long": "Every attack's hover readout ends with its targeting channel. (unit): hits whoever "
 			+ "stands in the affected cells, leaving the ground untouched. (tile): changes the "
 			+ "ground itself and never touches units directly. (unit/tile): does both at once."}
-	# The action ring names this slice after the equipped WEAPON rather than after attacking (#467
-	# round 3), because reloading and burrowing are not attacks and a slice called Attack would be
-	# lying about half its contents. Term.RUNE below is its opposite number.
-	e[Term.WEAPON_ACTION] = {"category": Category.ACTIONS, "title": "Weapon",
-		"short": "Everything the equipped weapon can do: its attacks, and its own verbs like reload, rev, burrow.",
-		"long": "One slice for the weapon in hand. Its main attack, any alternative attacks, and "
-			+ "the verbs the weapon itself has: reloading a magazine, revving a motor, digging in. "
-			+ "Greyed entries say what they are missing."}
 	e[Term.RUNE] = {"category": Category.ACTIONS, "title": "Rune",
-		"short": "Everything the equipped rune can do: the carvings inscribed on it, paid for with aura.",
-		"long": "The weapon slice's opposite number, for an alchemist. A rune carries inscribed "
-			+ "carvings, and firing one channels the wielder's elemental aura. A carving the "
-			+ "wielder cannot pay for is listed greyed, with the reason."}
+		"short": "What an alchemist fights with: a stone inscribed with carvings, each paid for with aura.",
+		"long": "Equipped in place of a weapon. A rune carries inscribed carvings, and firing one "
+			+ "channels the wielder's elemental aura. Its carvings are listed under Attack, and one "
+			+ "the wielder cannot pay for is listed greyed, with the reason."}
 	e[Term.TRANSMUTATION] = {"category": Category.ACTIONS, "title": "Transmutation",
 		"short": "Fire a carving inscribed on the equipped rune, paid for with elemental aura.",
 		"long": "A rune carries inscribed carvings; firing one channels the wielder's elemental "
@@ -539,9 +534,14 @@ static func _build_entries() -> Dictionary:
 		"short": "Dissolve the squad: every member goes solo.",
 		"long": "The leader dissolves the whole formation. Every member becomes a squad of one."}
 	e[Term.WAIT] = {"category": Category.ACTIONS, "title": "Wait",
-		"short": "Spend the squad's turn without acting.",
-		"long": "Marks the squad as having acted this turn without doing anything. Sometimes "
-			+ "holding position is the plan."}
+		"short": "Spend the whole squad's turn without acting.",
+		"long": "Marks the whole squad as having acted this turn without doing anything. Once the "
+			+ "squad has orders, Hold takes its place in the menu, and that one is about a single unit."}
+	e[Term.HOLD] = {"category": Category.ACTIONS, "title": "Hold",
+		"short": "This unit stays where its orders leave it and takes no action.",
+		"long": "The unit keeps the move it was given, if it has one, and does nothing else when the "
+			+ "squad's orders are executed. It does not end the squad's turn, and you can click the "
+			+ "unit again to give it an action after all."}
 	e[Term.CANCEL_ACTIONS] = {"category": Category.ACTIONS, "title": "Cancel Actions",
 		"short": "Clear this unit's queued orders.",
 		"long": "Removes everything this unit has queued this turn. The rest of the squad's plan "

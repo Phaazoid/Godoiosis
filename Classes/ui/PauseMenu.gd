@@ -9,6 +9,11 @@ enum Choice { RESUME, RESTART, TITLE, GLOSSARY, REPORT, QUIT, SAVE_GAME, LOAD_GA
 const SAVE_REFUSED_OVER := "The mission is over -- there is no battle left to save. " \
 		+ "Restart Mission to play it again."
 
+# The rows stand in three groups (#724): tight inside one, a wider gap between two. Together they are
+# shorter than the even 16 the flat list had, so the gaps cost the card no height.
+const ROW_SEPARATION := 10
+const GROUP_GAP := 26
+
 signal chosen(choice: Choice)
 
 func _init() -> void:
@@ -35,7 +40,14 @@ func _build(can_restart: bool, can_load: bool, game_node: Node, mid_pass: bool) 
 	_build_title(content, "PAUSED")
 
 	# The one card whose choices stack vertically: the rows read as a list, not a button bar.
-	var row := _build_button_row(content, true, content_separation)
+	#
+	# WAYS OUT LAST (#724, dev 2026-12-27): the mission's own rows, then the pages that hand the player
+	# straight back here, then the two rows that leave. A new row joins the group it belongs to.
+	# MissionSelectScreen._add_fixed_rows keeps the same order for the rows it shares.
+	var groups := _build_button_row(content, true, GROUP_GAP)
+	var mission := _build_button_row(groups, true, ROW_SEPARATION)
+	var pages := _build_button_row(groups, true, ROW_SEPARATION)
+	var exits := _build_button_row(groups, true, ROW_SEPARATION)
 
 	# WHAT A RUNNING PASS CANNOT SERVE (#723). Esc reaches this card during an AI turn now, and
 	# playback PARKS on it (Pacing.beat) rather than ending -- so the pass is still mid-flight
@@ -45,7 +57,7 @@ func _build(can_restart: bool, can_load: bool, game_node: Node, mid_pass: bool) 
 	# The park and this gate cover each other's gap and neither is redundant: parking alone still
 	# leaves a coroutine to resume into a freed board, and greying alone leaves the battle playing
 	# on behind a card that calls itself PAUSED.
-	_add_button(row, "Resume", func(): chosen.emit(Choice.RESUME))
+	_add_button(mission, "Resume", func(): chosen.emit(Choice.RESUME))
 
 	# Hidden on a board with nothing to reload (the Sandbox), mirroring MissionEndBanner's retry.
 	#
@@ -59,7 +71,7 @@ func _build(can_restart: bool, can_load: bool, game_node: Node, mid_pass: bool) 
 	if can_restart:
 		var restart_text: String = "Reset Loadout" if game_node.mission_controller.is_deploying() \
 				else "Restart Mission"
-		_refuse_while(_add_button(row, restart_text, func(): chosen.emit(Choice.RESTART)),
+		_refuse_while(_add_button(mission, restart_text, func(): chosen.emit(Choice.RESTART)),
 			mid_pass, "Not while orders are playing out -- wait for them to finish.")
 
 	# Save rides Restart's gate (#144): missions only, for now -- a sandbox save would have no
@@ -71,7 +83,7 @@ func _build(can_restart: bool, can_load: bool, game_node: Node, mid_pass: bool) 
 	# spelling out because the damage is silent: a save mid-phase records the units already placed
 	# and nothing else, so resuming it drops the rest of the roster with no way to finish choosing.
 	if can_restart:
-		var save_button := _add_button(row, "Save Game", func(): chosen.emit(Choice.SAVE_GAME))
+		var save_button := _add_button(mission, "Save Game", func(): chosen.emit(Choice.SAVE_GAME))
 		if game_node.mission_controller.is_deploying():
 			save_button.disabled = true
 			save_button.tooltip_text = UiText.wrap(
@@ -87,31 +99,30 @@ func _build(can_restart: bool, can_load: bool, game_node: Node, mid_pass: bool) 
 
 	# Greyed rather than hidden when there is nothing to load: the row teaches that saving exists,
 	# and a menu can only grey what it can explain (#166).
-	var load_button := _add_button(row, "Load Game", func(): chosen.emit(Choice.LOAD_GAME))
+	var load_button := _add_button(mission, "Load Game", func(): chosen.emit(Choice.LOAD_GAME))
 	if not can_load:
 		load_button.disabled = true
 		load_button.tooltip_text = UiText.wrap("No saved games yet")
 	_refuse_while(load_button, mid_pass,
 		"Not while orders are playing out -- wait for them to finish.")
 
-	# Always offered, unlike Restart: a Sandbox board has no file to reload but the way out of it
-	# is the same. Before this the only route back to the title was finishing a mission.
-	_refuse_while(_add_button(row, "Return to Title", func(): chosen.emit(Choice.TITLE)),
-		mid_pass, "Not while orders are playing out -- wait for them to finish.")
+	# The options page (#350). Beside the reference page and for the same reason that one exists:
+	# a setting a player cannot find is a setting they do not have.
+	_add_button(pages, "Settings", func(): chosen.emit(Choice.SETTINGS))
 
 	# The reference page (#135) — reachable mid-battle, because mid-battle is when a stranger
 	# first meets a term they don't know.
-	_add_button(row, "Glossary", func(): chosen.emit(Choice.GLOSSARY))
-
-	# The options page (#350). Sits under the reference page for the same reason that one exists:
-	# a setting a player cannot find is a setting they do not have.
-	_add_button(row, "Settings", func(): chosen.emit(Choice.SETTINGS))
+	_add_button(pages, "Glossary", func(): chosen.emit(Choice.GLOSSARY))
 
 	# The demo's report affordance (#131). F3 is correct for the developer and invisible to
 	# a stranger, so it needs a row somebody can find without being told it exists.
-	_add_button(row, "Report a Bug / Feedback", func(): chosen.emit(Choice.REPORT))
+	_add_button(pages, "Report a Bug / Feedback", func(): chosen.emit(Choice.REPORT))
 
-	_add_button(row, "Quit Game", func(): chosen.emit(Choice.QUIT), Color(0.85, 0.6, 0.6))
+	# Always offered, unlike Restart: a Sandbox board has no file to reload but the way out of it
+	# is the same. Before this the only route back to the title was finishing a mission.
+	_refuse_while(_add_button(exits, "Return to Title", func(): chosen.emit(Choice.TITLE)),
+		mid_pass, "Not while orders are playing out -- wait for them to finish.")
+	_add_button(exits, "Quit Game", func(): chosen.emit(Choice.QUIT), Color(0.85, 0.6, 0.6))
 
 
 # Grey a row with the reason it cannot be served, on the Load row's rule that a menu can only grey

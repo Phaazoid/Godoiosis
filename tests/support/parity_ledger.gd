@@ -132,6 +132,8 @@ static func ring_verbs() -> Dictionary:
 			MainActionMenu.CAPTURE: {"play": action_type(T.CAPTURE), "ai": action_type(T.CAPTURE)},
 			MainActionMenu.WAIT: {"play": cmd("wait"),
 					"ai": never("a squad with nothing worth doing simply holds")},
+			MainActionMenu.HOLD: {"play": never("queues nothing: a unit given no action already holds"),
+					"ai": never("queues nothing: a unit given no action already holds")},
 			MainActionMenu.SQUADUP: {"play": cmd("join"), "ai": covered(CONTROLLER, "squads_up")},
 			MainActionMenu.JOINSQUAD: {"play": cmd("join"), "ai": covered(CONTROLLER, "func regroup")},
 			MainActionMenu.LEAVESQUAD: {"play": cmd("leave"),

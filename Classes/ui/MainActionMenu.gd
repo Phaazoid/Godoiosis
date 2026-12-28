@@ -9,7 +9,7 @@ class_name MainActionMenu
 # Menu CONSTRUCTION moved here from game.gd 2026-07-26 to sit next to the gating and dispatch it
 # belongs with; the coordinator only says "open the menu for this unit at this point".
 #
-# SINCE #467 the menu is a RADIAL of five CATEGORIES, and this file's job is the TREE behind it:
+# SINCE #467 the menu is a RADIAL of CATEGORIES, and this file's job is the TREE behind it:
 # build_tree() answers "what can this unit do, arranged how the ring draws it" in one pass, at
 # open. One pass is not an optimisation -- a hovered category is GHOSTED before it is opened, so
 # its contents must exist before the click, and a preview that re-queried could disagree with what
@@ -18,13 +18,14 @@ class_name MainActionMenu
 #   MOVE    -- Move, Group Move
 #   ATTACK  -- the equipped KIT's verbs, each by ITS OWN NAME: a weapon's main and other attacks
 #              plus its self-verbs (Reload/Rev/Burrow) and its Overwatch row (#413), or a rune's
-#              carvings. The slice is LABELLED "Weapon" or "Rune" after what is equipped, never
-#              "Attack" -- see category_display.
+#              carvings. One label whatever is equipped -- see CATEGORIES.
 #   ACT     -- the main actions that are not kit use (Guard, Rescue, Capture) plus
 #              Wait, which spends the squad's turn the same way.
 #              Labelled "Action".
 #   SQUAD   -- Squad Up, Join, Leave, Disband
 #   INSPECT -- itself, and therefore a top-level slice; see Group below
+#   HOLD    -- itself, likewise: this unit does nothing more (#421). Never beside Wait
+#   PLACEMENT -- the pre-mission phase's two, Reposition and Undeploy
 #
 # THREE VERBS LEFT THE RING in round 2 because each already had a better door: Execute Orders (the
 # queue panel's button, with three readiness states), Cancel Actions (that panel's per-row X, plus
@@ -73,38 +74,38 @@ const TRANSMUTATION := 18
 const GUARD := 19
 const UNDEPLOY := 20   # the pre-mission phase only (#739)
 const REPOSITION := 21  # ...and its sibling (#772)
+const HOLD := 22
 
 # The ring's categories, and their order IS the inner ring's clockwise order.
 #
 # INSPECT_GROUP is a category of ONE, holding the verb of the same name, which means the collapse
 # rule in build_tree hands it up as a plain terminal slice -- "Inspect is top level" (dev, #467
-# round 2) costs no new mechanism, just a group nobody else joins.
+# round 2) costs no new mechanism, just a group nobody else joins. HOLD_GROUP is the other one.
 #
-enum Group { MOVE_GROUP, ATTACK_GROUP, ACT_GROUP, SQUAD_GROUP, INSPECT_GROUP, DEPLOY_GROUP }
+enum Group { MOVE_GROUP, ATTACK_GROUP, ACT_GROUP, SQUAD_GROUP, INSPECT_GROUP, DEPLOY_GROUP, HOLD_GROUP }
 
 # A category is a row the player hovers, so it owes a readout like any other (#135's law reaches
 # it, pinned by tests/law/test_glossary_coverage.gd). Move / Attack / Inspect reuse the verb terms
 # of the same name; ACT and SQUAD_ACTIONS were authored for the ring.
+#
+# THE KIT SLICE IS "Attack" WHATEVER IS EQUIPPED (dev, 2026-12-28, #1044). It read "Weapon" or "Rune"
+# from #467 round 3, since Reload, Burrow and most carvings are not attacks; a new player holding a
+# rune did not read "Rune" as the way to attack. The readout names the rest of what the slice holds.
+#
+# This table is the ONE answer to what a slice is called: a test that types the label itself goes
+# stale the next time it is tuned.
 const CATEGORIES := {
 	Group.MOVE_GROUP: {"name": "Move", "term": Glossary.Term.MOVE},
-	Group.ATTACK_GROUP: {"name": "Weapon", "term": Glossary.Term.WEAPON_ACTION},
+	Group.ATTACK_GROUP: {"name": "Attack", "term": Glossary.Term.ATTACK},
 	Group.ACT_GROUP: {"name": "Action", "term": Glossary.Term.ACTION},
 	Group.SQUAD_GROUP: {"name": "Squad", "term": Glossary.Term.SQUAD_ACTIONS},
 	Group.INSPECT_GROUP: {"name": "Inspect", "term": Glossary.Term.INSPECT},
+	Group.HOLD_GROUP: {"name": "Hold", "term": Glossary.Term.HOLD},
 	# TWO verbs since #772, so this no longer collapses the way Move and Inspect do -- and the name
 	# had to stop being one of its own children's. "Placement" is what the pair answers together:
 	# where the unit stands, and whether it stands at all.
 	Group.DEPLOY_GROUP: {"name": "Placement", "term": Glossary.Term.PLACEMENT},
 }
-
-# The kit slice is named after WHAT IS EQUIPPED, never after attacking (#467 round 3). It holds
-# more than attacks and always did: a weapon's Reload and Burrow are not attacks, and most carvings
-# are not either -- so "Attack" was lying about half its contents at any given moment. Naming it
-# for the object says whose verbs these are and claims nothing about what they do.
-#
-# A per-unit fork rather than a second table row, because it is ONE slice whose label depends on
-# the unit the ring belongs to; two rows would be two answers to "where do the kit's verbs go".
-const RUNE_CATEGORY := {"name": "Rune", "term": Glossary.Term.RUNE}
 
 # Display data AND print order: declaration order here IS the order within a category (Godot
 # dicts iterate in insertion order). One entry per item — nothing else to keep in sync.
@@ -112,12 +113,12 @@ const RUNE_CATEGORY := {"name": "Rune", "term": Glossary.Term.RUNE}
 # `group` is which ring category the verb sits under (#467).
 # `expands` marks the ids that were only ever category headers: they contribute their CHILDREN to
 # their group rather than a row of their own, so their own `name` is never DRAWN -- it documents
-# the expander, and the slice above it is labelled by category_display instead.
+# the expander, and the slice above it is labelled by CATEGORIES instead.
 const ACTION_DATA := {
 	MOVE: {"name": "Move", "term": Glossary.Term.MOVE, "group": Group.MOVE_GROUP},
 	GROUP_MOVE: {"name": "Group Move", "term": Glossary.Term.GROUP_MOVE, "group": Group.MOVE_GROUP},
 	ATTACK: {"name": "Attack", "term": Glossary.Term.ATTACK, "group": Group.ATTACK_GROUP, "expands": true},
-	WEAPON_ACTION: {"name": "Weapon Action", "term": Glossary.Term.WEAPON_ACTION, "group": Group.ATTACK_GROUP, "expands": true},
+	WEAPON_ACTION: {"name": "Weapon Action", "term": Glossary.Term.ATTACK, "group": Group.ATTACK_GROUP, "expands": true},
 	TRANSMUTATION: {"name": "Transmutation", "term": Glossary.Term.TRANSMUTATION, "group": Group.ATTACK_GROUP, "expands": true},
 	GUARD: {"name": "Guard", "term": Glossary.Term.GUARD, "group": Group.ACT_GROUP},
 	RESCUE: {"name": "Rescue", "term": Glossary.Term.RESCUE, "group": Group.ACT_GROUP},
@@ -130,6 +131,7 @@ const ACTION_DATA := {
 	REPOSITION: {"name": "Reposition", "term": Glossary.Term.REPOSITION, "group": Group.DEPLOY_GROUP},
 	UNDEPLOY: {"name": "Undeploy", "term": Glossary.Term.UNDEPLOY, "group": Group.DEPLOY_GROUP},
 	INSPECT: {"name": "Inspect", "term": Glossary.Term.INSPECT, "group": Group.INSPECT_GROUP},
+	HOLD: {"name": "Hold", "term": Glossary.Term.HOLD, "group": Group.HOLD_GROUP},
 }
 
 # A child that is not an ACTION_DATA verb (a carving, a weapon's secondary, an ability verb) needs
@@ -197,7 +199,7 @@ func build_tree(unit: Unit) -> Array:
 		var children: Array = by_group.get(group, [])
 		if children.is_empty():
 			continue
-		var category := category_display(group, unit)
+		var category: Dictionary = CATEGORIES[group]
 		# A category whose ONE child is its own verb is the same question asked twice -- Move
 		# holding nothing but Move (dev, #467 round 2: "there is no reason to put Move under
 		# Move"). Hand the child up as a terminal slice. Deliberately NOT "collapse whenever
@@ -210,15 +212,6 @@ func build_tree(unit: Unit) -> Array:
 		node["children"] = children
 		ring.append(node)
 	return ring
-
-
-# What a category slice SAYS, for this unit. Only the kit slice forks -- see RUNE_CATEGORY. Public
-# because it is the ONE answer to "what is this slice called": a test that types "Weapon" instead
-# is a second answer that goes stale the next time the label is tuned.
-func category_display(group: int, unit: Unit) -> Dictionary:
-	if group == Group.ATTACK_GROUP and unit.get_equipped_weapon() is RuneData:
-		return RUNE_CATEGORY
-	return CATEGORIES[group]
 
 
 # Two slices with one name is a bug however it arose -- and it arises HERE by construction, twice: a
@@ -443,8 +436,9 @@ func _on_menu_cancelled(_controller) -> void:
 # ==============================================================================
 
 # Shared gate for every main-action menu entry: one main action per unit per turn, squad
-# not spent, no other squad mid-activation. Per-action requirements chain onto this.
-func _can_take_main_action(unit: Unit) -> bool:
+# not spent, no other squad mid-activation. Per-action requirements chain onto this. Public because a
+# queued move asks it too, before opening this ring by itself (game._open_ring_after_move, #421).
+func can_take_main_action(unit: Unit) -> bool:
 	return not unit.has_main_action_queued() and not unit.squad.has_acted and not game.squad_manager.is_another_squad_active(unit.squad)
 
 # Shared gate for BOTH movement entries. Same three clauses, and the main-action one carries the
@@ -458,7 +452,7 @@ func _can_take_main_action(unit: Unit) -> bool:
 # over their own queued order. Move stays a PER-UNIT question -- it must never start reading
 # squadmates, which is why #461's member clause sits on _can_group_move rather than here.
 func _can_move(unit: Unit) -> bool:
-	return _can_take_main_action(unit)
+	return can_take_main_action(unit)
 
 # Group Move asks _can_move of the whole SQUAD, not just of the leader (#461). The batch authors a
 # move for every member, and queue_action refuses a member who has locked a main -- which fires
@@ -498,24 +492,24 @@ func populate(unit: Unit) -> Array:
 	# wield-locked main lists greyed with its reason (_attack_entry). A weapon with no main attack
 	# (the #80 data-rot shape) and a rune with nothing channelable have none, so nothing lists. The
 	# DEFAULT, never get_fired_attack(), which is an aiming cursor left over from a previous aim (#102).
-	if _can_take_main_action(unit) and unit.get_default_attack() != null:
+	if can_take_main_action(unit) and unit.get_default_attack() != null:
 		options.append(ATTACK)
 
 	# A basic main action everyone has (#414) — no ability gate, no verb lock; what kit grants is the
 	# brace bonus, not the verb. Listed only when there is somebody in range to stand in front of.
-	if _can_take_main_action(unit) and not RulesService.guard_candidates(unit, game._board()).is_empty():
+	if can_take_main_action(unit) and not RulesService.guard_candidates(unit, game._board()).is_empty():
 		options.append(GUARD)
 
-	if _can_take_main_action(unit) and not RulesService.adjacent_downed_allies(unit, game.squad_manager.rescue_board(unit.squad), game.squad_manager.resolved_plan_for(unit.squad)).is_empty() and unit.can_rescue_carry():
+	if can_take_main_action(unit) and not RulesService.adjacent_downed_allies(unit, game.squad_manager.rescue_board(unit.squad), game.squad_manager.resolved_plan_for(unit.squad)).is_empty() and unit.can_rescue_carry():
 		options.append(RESCUE)
 
-	if _can_take_main_action(unit) and unit.has_transmutations():
+	if can_take_main_action(unit) and unit.has_transmutations():
 		options.append(TRANSMUTATION)
 
-	if _can_take_main_action(unit) and game.mission_controller.capturable_zone_at(unit.get_projected_destination()) != "":
+	if can_take_main_action(unit) and game.mission_controller.capturable_zone_at(unit.get_projected_destination()) != "":
 		options.append(CAPTURE)
 
-	if _can_take_main_action(unit) and unit.has_weapon_actions():
+	if can_take_main_action(unit) and unit.has_weapon_actions():
 		options.append(WEAPON_ACTION)
 
 		#Once Squad is active, squad state cannot change through actions
@@ -535,6 +529,12 @@ func populate(unit: Unit) -> Array:
 	# Wait is a choice a squad makes ONCE; an acted squad has nothing left to end (#190).
 	if game.squad_manager.active_squad == null and not unit.squad.has_acted:
 		options.append(WAIT)
+
+	# Hold is Wait's other half (#421): THIS unit does nothing more, offered only once its squad has orders
+	# open, which is exactly when Wait is not. "Wait" stays the squad's whole turn (dev, 2026-12-28: in
+	# Fire Emblem it ends the unit's turn).
+	if game.squad_manager.active_squad == unit.squad and can_take_main_action(unit):
+		options.append(HOLD)
 
 	var ordered := []
 	for id in ACTION_DATA:
@@ -654,6 +654,10 @@ func _dispatch(action_id: int, unit: Unit) -> void:
 			game.scenario_manager.note_play()   # has_acted is saved (#1182)
 			game.refresh_end_turn_button()
 			game.clear_selection()
+		HOLD:
+			# Nothing to do, on purpose (#421). A unit with no main action already does nothing in the pass,
+			# so the queue says so without an order of its own; the ring closed and cleared on the way here.
+			pass
 		SQUADUP:
 			game.create_squad(unit)
 		JOINSQUAD:

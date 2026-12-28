@@ -107,6 +107,7 @@ var _selection := -1                  # index within the deepest level; -1 = dea
 var _preview: Array = []              # the hovered category's children, ghosted; empty when none
 var _preview_start := 0.0
 var _hover_seconds := 0.0             # how long _selection has been held; gates the readout
+var _pressed_yet := false             # has any press reached this ring; see _is_opening_double_click
 
 signal action_selected(action_id, local_unit)
 signal cancelled(me)
@@ -267,11 +268,21 @@ func _on_gui_input(event: InputEvent) -> void:
 	var button := event as InputEventMouseButton
 	if not button.pressed:
 		return
+	var leftover := _is_opening_double_click(button)
+	_pressed_yet = true
+	if leftover:
+		return
 	if button.button_index == MOUSE_BUTTON_RIGHT:
 		back()
 	elif button.button_index == MOUSE_BUTTON_LEFT:
 		aim_at(button.position)
 		commit()
+
+# The second half of the double click whose first half OPENED this ring (#421). It is aimed at the
+# board, and since distance is discarded it would pick whichever slice lies that way. Only the first
+# press can be one: a flagged press after that is a quick second pick, and counts.
+func _is_opening_double_click(button: InputEventMouseButton) -> bool:
+	return not _pressed_yet and button.button_index == MOUSE_BUTTON_LEFT and button.double_click
 
 # "The pointer is here." Distance is discarded except for the dead-zone test.
 func aim_at(point: Vector2) -> void:

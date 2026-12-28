@@ -27,6 +27,7 @@ const COPY := "Copy"
 const LABEL_WIDTH := 150.0
 const COPIED_SECONDS := 1.0
 
+var copy_text: Callable = DisplayServer.clipboard_set   # swapped by a test, which must not touch the real clipboard
 var _game   # untyped back-ref: game.gd has no class_name
 var _rows: VBoxContainer
 # Rebuilt on show rather than written into: the machine rows are a handful of reads, and a rebuild is the
@@ -144,8 +145,9 @@ func _fact_row(label_text: String, value: String, tip: String) -> HBoxContainer:
 	return row
 
 
+# The shorter form is shown; Copy hands over the full path.
 func _path_row(label_text: String, path: String, tip: String) -> void:
-	var row := _fact_row(label_text, path, tip)
+	var row := _fact_row(label_text, BugReporter.short_path(path), tip)
 	var copy := Button.new()
 	copy.text = COPY
 	copy.tooltip_text = "Copy this path to the clipboard."
@@ -154,9 +156,9 @@ func _path_row(label_text: String, path: String, tip: String) -> void:
 
 
 # The label flip is the only feedback a clipboard write can give: no dialog, no log line, and the
-# path is already on screen beside it.
+# path is on screen beside it.
 func _copy(text: String, button: Button) -> void:
-	DisplayServer.clipboard_set(text)
+	copy_text.call(text)
 	button.text = COPIED
 	await get_tree().create_timer(COPIED_SECONDS).timeout
 	if is_instance_valid(button):

@@ -65,7 +65,7 @@ func _pick(label: String) -> void:
 
 # The unit's first attack: the leaf inside its kit slice, or the slice itself when it collapsed to one.
 func _attack_label(unit: Unit) -> String:
-	var kit := MD.kit_category(game, unit)
+	var kit := MD.kit_category()
 	var leaf := MD.first_leaf_under(MD.controller_of(game).level_nodes(), kit)
 	return String(leaf.get("name", kit))
 

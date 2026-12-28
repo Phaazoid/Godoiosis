@@ -44,6 +44,7 @@ enum Setting {
 	AIM_PALETTE,
 	QUEUE_PALETTE,
 	UNHOVERED_BAR_NUMBERS,
+	OPEN_MENU_AFTER_MOVE,
 	CAMERA_PAN_SPEED,
 	MOUSE_SENSITIVITY,
 	CAMERA_SMOOTHING,
@@ -195,6 +196,11 @@ const DEFS := {
 		"title": "Numbers on unhovered bars",
 		"desc": "Show the HP digits on a bar that is up for some reason other than your cursor -- a queued plan, or the Health bars setting. Pointing at a unit shows its numbers either way, so this is about how crowded the board gets.",
 		"default": false,
+	},
+	Setting.OPEN_MENU_AFTER_MOVE: {
+		"title": "Open the action menu after a move",
+		"desc": "When you place a unit's move, the camera goes to it and its action menu opens, so you can pick what it does next, or Hold if it should do nothing more. Right-click closes the menu and keeps the move too. Off means you click the unit yourself.",
+		"default": true,
 	},
 	# The camera-handling trio (#394). Each SCALES what the dev authored rather than replacing it, so
 	# these three and the Game tab's own sliders are never two answers to one question -- see

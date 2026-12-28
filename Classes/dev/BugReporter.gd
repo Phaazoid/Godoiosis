@@ -45,6 +45,7 @@ const NOTE_IN_MESSAGE := 400
 # reader loses nothing; ~ is this project's choice and is the one line to change if it reads badly.
 const USER_TOKEN := "user://"
 const HOME_TOKEN := "~"
+const APPDATA_TOKEN := "%APPDATA%"
 
 # What the stamped lines say when nothing answered them (#240, #328). Named so a test can assert
 # the honest sentence rather than the absence of a section.
@@ -316,10 +317,25 @@ func _recording_note() -> String:
 static func scrub_paths(text: String) -> String:
 	var data_dir := OS.get_user_data_dir().trim_suffix("/")
 	var out := _replace_both_forms(text, data_dir + "/", USER_TOKEN)
+	return _replace_both_forms(out, _home_dir(), HOME_TOKEN)
+
+
+# One path in its shorter form, for reading on screen. %APPDATA% on Windows, which Explorer's address
+# bar takes as typed; ~ for anything outside it, and everywhere else.
+static func short_path(path: String) -> String:
+	var appdata := OS.get_environment("APPDATA")
+	if appdata != "":
+		var out := _replace_both_forms(path, appdata + "/", APPDATA_TOKEN + "/")
+		if out != path:
+			return out.replace("/", "\\")
+	return _replace_both_forms(path, _home_dir(), HOME_TOKEN)
+
+
+static func _home_dir() -> String:
 	var home := OS.get_environment("USERPROFILE")
 	if home == "":
 		home = OS.get_environment("HOME")
-	return _replace_both_forms(out, home.trim_suffix("/"), HOME_TOKEN)
+	return home.trim_suffix("/")
 
 
 # Windows prints a path in either slash form and in either case: the engine writes forward slashes,

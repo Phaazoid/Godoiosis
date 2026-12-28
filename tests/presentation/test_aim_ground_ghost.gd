@@ -159,7 +159,7 @@ func test_closing_the_turns_first_aim_takes_its_ghosts() -> void:
 	await await_idle_frame()
 	var ring := MD.controller_of(game)
 	assert_object(ring).override_failure_message("clicking the layer opened no ring").is_not_null()
-	var kit := MD.kit_category(game, layer)
+	var kit := MD.kit_category()
 	var path := MD.path_to(ring.level_nodes(), String(MD.first_leaf_under(ring.level_nodes(), kit).get("name", kit)))
 	assert_bool(path.is_empty()).override_failure_message("the ring offers no attack").is_false()
 	for index in path:

@@ -7,7 +7,7 @@ its child [#49 Action Queue UX](https://github.com/Phaazoid/Godoiosis/issues/49)
 This is a *guidelines* doc, not a spec — it captures the principles we're holding the work to,
 plus the running order of the queue-UX checklist. Update it as items land.
 
-**Canon checked through #1649 (2026-11-09); only an entry trips a watch (#1654) folded in 2026-11-11; #1660 slice 2 (the wind leans on a shove) folded in 2026-11-12; #1657 (drowning becomes its own state) folded in 2026-11-12; #1319 slice 10 (two key hints in the top-right strip) folded in 2026-11-30; #1710 (an aim's squad lines take each squad's own side) folded in 2026-12-06; #965 (a Wounded unit bleeds) folded in 2026-12-25; #1094 (a unit in Crisis shows glowing veins) folded in 2026-12-26.**
+**Canon checked through #1649 (2026-11-09); only an entry trips a watch (#1654) folded in 2026-11-11; #1660 slice 2 (the wind leans on a shove) folded in 2026-11-12; #1657 (drowning becomes its own state) folded in 2026-11-12; #1319 slice 10 (two key hints in the top-right strip) folded in 2026-11-30; #1710 (an aim's squad lines take each squad's own side) folded in 2026-12-06; #965 (a Wounded unit bleeds) folded in 2026-12-25; #1094 (a unit in Crisis shows glowing veins) folded in 2026-12-26; #421 (the ring opens after a move), #724 (the pause menu's order) and #1044 (the kit slice says Attack) folded in 2026-12-28.**
 
 ## Principles
 
@@ -142,7 +142,7 @@ so a move takes its unit's main with it, move-before-main) and then opens the wa
 planning for a move row (`begin_move_planning`, where right-click's re-plan goes), the unit's ring
 for anything else, at the view's centre because that is where the camera is taking the unit. The
 spend is not a design preference but a precondition: the ring hides every main action while one is
-queued (`MainActionMenu._can_take_main_action`), so a ring opened over the live order offers only
+queued (`MainActionMenu.can_take_main_action`), so a ring opened over the live order offers only
 Inspect, and the spend must come BEFORE the ring opens because `build_tree` snapshots at open. A row
 that is not an order (`is_reorderable()` false: a counter, a watch shot, a tile hit, a sink) only
 moves the camera. **A HOLD is the exception ([#1158](https://github.com/Phaazoid/Godoiosis/issues/1158),
@@ -1315,10 +1315,10 @@ complaints were separable and only one of them was a widget problem: the look, a
 `ACTION_DATA` declares nineteen verbs and a leader with a rune on a capture point beside a downed
 ally is offered fifteen at once. **A ring does not fix that by being a ring.** It fixes it by
 nesting, which is arithmetic: at the same arc length per slice, a ring at twice the radius holds
-twice the slices, so no single ring has to hold nineteen. *(`ACTION_DATA` holds 16 rows now, three
+twice the slices, so no single ring has to hold nineteen. *(`ACTION_DATA` holds 17 rows now, three
 of them category headers: verbs left in round 2 and with Will
 ([#1174](https://github.com/Phaazoid/Godoiosis/issues/1174)), and Reposition and Undeploy joined
-([#772](https://github.com/Phaazoid/Godoiosis/issues/772)).)*
+([#772](https://github.com/Phaazoid/Godoiosis/issues/772)), then Hold ([#421](https://github.com/Phaazoid/Godoiosis/issues/421)).)*
 
 Five rulings, all the dev's, none of them re-derivable from the code:
 
@@ -1429,7 +1429,7 @@ board. The look was grilled against a to-scale mockup of the real ring, and five
 
 - **Form A, plain text** — `Shot 4/6`, the count after the name in the name's own colour. Pips and
   a segmented rim strip were drawn beside it; text read best at 1x and needs no new drawing.
-- **Kit rows only**, never the Weapon category slice — hovering Weapon already ghosts the kit ring
+- **Kit rows only**, never the Attack category slice — hovering it already ghosts the kit ring
   legibly, so the count is one hover away without a click.
 - **Every family's count**: Carbine rounds, Mace charge, Springspear spring (`Stab 0/1`), the
   Chemical Spitter's tank (on its main, under either form), **and the Chainsword's rev timer**.
@@ -1540,6 +1540,11 @@ than argued.
 
 ### Round 3: naming, and making the readout readable
 
+*(The kit slice's name was REVERSED on 2026-12-28, [#1044](https://github.com/Phaazoid/Godoiosis/issues/1044): it says **Attack** whatever is equipped. A
+watched new player holding a rune did not read "Rune" as the way to attack, and being found beats
+being exact. What the slice holds beyond attacks is the readout's job. The first two paragraphs
+below are the reasoning as it stood.)*
+
 **A slice is named after WHAT IT HOLDS, not after the most exciting thing in it.** Reload and Burrow
 are not attacks and most carvings are not either, so a slice called *Attack* was lying about half
 its contents at any given moment — and "Weapon Action" was both long and only half the story. The
@@ -1549,8 +1554,8 @@ floated *Channel* for the rune side and then answered himself — *"or maybe we 
 Rune and Weapon"* — which is the version that solves both complaints with one rule instead of
 mixing a verb with an object.
 
-**`MainActionMenu.category_display(group, unit)` is the ONE answer to what a slice is called**, and
-it is public for that reason: three test suites had spelled `"Attack"` themselves, and all three
+**`MainActionMenu.CATEGORIES` is the ONE answer to what a slice is called** *(`category_display`
+until #1044 took the per-unit fork out)*, and it is public for that reason: three test suites had spelled `"Attack"` themselves, and all three
 went red the moment the label moved. A label typed twice is a label that goes stale.
 
 **The readout is solid, backed, and waits.** Transparent text over a live board was the complaint
@@ -1584,6 +1589,43 @@ that ordering is #467's own preserved quirk — so the cancel handler structural
 from a back-out, and hanging the return there would return the camera on a dismiss as well. Pinned
 by a case that dismisses and asserts the camera did not move; a mutant that moves the call into the
 cancel handler reds exactly that one and nothing else.
+
+### It opens by itself after a move ([#421](https://github.com/Phaazoid/Godoiosis/issues/421), 2026-12-28)
+
+Most turns queue a main action straight after the move, so a move that is really queued opens that
+unit's ring (dev, 2026-12-27). It is the click's own door, `game.open_unit_ring`, called
+from `_click_choosing_move` once `exit_current_mode` has let go of the selection, so nothing is carried
+through the `clear_selection()` that trap is about. A click that queues nothing opens nothing, and
+neither does a unit with no main action left (`MainActionMenu.can_take_main_action`, the ring's own
+gate). **Group Move does not**: several units have moved and none of them is the one to ask about.
+Right-click closes the ring and keeps the move.
+
+**The camera glides to where the unit will stand and the ring sits mid-screen.** The first build opened
+it at the cursor with the camera still; dev, on playing it (2026-12-28): *"it feels weird to not jump
+the camera to where the unit moved to, as well. Because now we're potentially opening menus in weird
+areas of the screen, instead of one normal position."* This is the squad cycle's shape
+(`focus_view_on`, then the ring at the middle), so there is no new camera path, and nothing moves when
+no ring opens. Clicking a unit yourself still opens at the cursor with the camera left alone.
+
+**The ring ignores the second half of the double click that opened it.** Mid-screen, the pointer is
+still over the tile, and since distance is discarded the second press picked whichever slice lay that
+way, "Move" included, which starts the move over. Only a left press flagged `double_click` that is the
+FIRST press the ring receives is ignored: two quick picks inside it arrive flagged too, and count. It
+holds for every ring a click opens (`ActionMenuController._is_opening_double_click`).
+
+**A unit that only wanted to move picks Hold**, a slice of its own, last in the ring. Dev (2026-12-28):
+*"I just want to hold, or wait there. There's no way to choose this. I can click off the menu to get the
+same effect, but that feels too hacky."* It queues nothing and stores nothing: a unit with no main action
+already does nothing in the pass, so the queue still says exactly what will happen, and the unit can be
+clicked again and given an action after all. It is offered while the unit's squad has orders open, to a
+squadmate who never moved as well, and **never beside Wait**, which spends the whole squad's turn and is
+offered only with no orders open. The name is his too: *"In fire emblem [...] the term 'wait' is
+essentially an end turn button for a unit. So I think keeping the 'skip turn' as wait is better."*
+
+**The cost is one more click for a unit that only moves**, and it is why this has a setting, on by default
+(*Open the action menu after a move*). The ring takes every click while it is up, so reaching the queue
+panel or Execute straight after a move takes Hold or a right-click first. A double-click gesture was the other
+candidate and was not built: nothing on screen would tell a player it is there.
 
 ## A move's markup ends with the MOVE ([#558](https://github.com/Phaazoid/Godoiosis/issues/558), FIXED 2026-08-26)
 
@@ -3588,15 +3630,14 @@ again the same day, with that rule built)*. It is still ONE
 `visible` — the cinematic is the button's hide term and #541 its content term, the shape the other
 three surfaces already had (see *So the End Turn button stopped waiting* above).
 
-**2. The pause list is a build history, not a decision
-([#724](https://github.com/Phaazoid/Godoiosis/issues/724)).** `PauseMenu._build`'s `_add_button` sequence
-*is* the order, and each row was appended as it was built — #132, #144, #135, #350, #131. The symptom:
-**Return to Title sits above Glossary, Settings and Report**, three read-only detours that
-`game._open_pause_menu` deliberately hands straight back to this same card, so the row that leaves the
-board is in the middle of rows that cost nothing, and the two exits are split apart by them. Two things
-whoever reorders it should know: `ModalCard._build_button_row` offers **one** `BoxContainer` with a single
-separation, so grouping into blocks is real work; and `tests/ui/test_pause_menu.gd` fires `chosen`
-directly by design, so it asserts **nothing** about row order in either direction.
+**2. The pause list has a chosen order
+([#724](https://github.com/Phaazoid/Godoiosis/issues/724), BUILT 2026-12-28).** It was a build history:
+each row had been appended as it was made, so Return to Title sat above three read-only pages and the
+two exits were split apart. Now the rows stand in three groups with a small gap between them: this
+mission (Resume, Restart Mission, Save Game, Load Game), pages that come straight back to the card
+(Settings, Glossary, Report a Bug / Feedback), and the ways out (Return to Title, Quit Game), last. The
+main menu's fixed rows follow the same order where they share rows, with Quit Game alone at the bottom.
+`tests/ui/test_pause_menu.gd` reads the order and the gaps off the built card.
 
 **3. Esc opens the pause menu everywhere, except the title screen
 ([#723](https://github.com/Phaazoid/Godoiosis/issues/723), BUILT 2026-09-07).** Esc used to fork on
@@ -4143,7 +4184,7 @@ So the prediction reach (`ThreatField._threat_of`) now has four parts:
 - `game.threat_field()` therefore resolves your pending plan first, on the live board, through `AIController.viewer_plans` (`#1001`'s loop, extracted), and hands its hypo to `ThreatField.build`. `Conduction` reads wetness through that hypo exactly as a pass does.
 - `preview_turn` passes the same hypo, so the two tiers still feed the field the same inputs.
 - **It re-resolves rather than reading the plan cache, because the cache is one order stale at that moment.** `_on_unit_action_queued` and `_on_unit_action_cancelled` drop the field BEFORE `refresh_action_queue` resolves the new order, and the drop rebuilds synchronously.
-- **One plan, because one squad holds orders at a time.** `MainActionMenu._can_take_main_action` refuses a squad while another is mid-activation, so `pending_hypo` reads the active squad's plan, which `viewer_plans` resolves last.
+- **One plan, because one squad holds orders at a time.** `MainActionMenu.can_take_main_action` refuses a squad while another is mid-activation, so `pending_hypo` reads the active squad's plan, which `viewer_plans` resolves last.
 - A resolve republishes that plan's own shoves, which is what was published already, so building the field leaves the board as it found it.
 - Not mid-pass, for `refresh_action_queue`'s reason: a resolve then counts the hits that already landed twice.
 

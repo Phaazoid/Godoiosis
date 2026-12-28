@@ -23,6 +23,10 @@ var game: Node2D
 
 
 func before_test() -> void:
+	# A queued move leaves the board at REST here, which is where every press below starts from. The ring
+	# that opens by itself after one (#421) has its own suite, test_menu_after_a_move.gd.
+	PlayerSettings.reset_for_test()
+	PlayerSettings.set_on(PlayerSettings.Setting.OPEN_MENU_AFTER_MOVE, false)
 	_main = (load(MAIN_SCENE) as PackedScene).instantiate()
 	_main.name = "Main"
 	get_tree().root.add_child(_main)
@@ -36,6 +40,7 @@ func before_test() -> void:
 
 
 func after_test() -> void:
+	PlayerSettings.reset_for_test()
 	get_tree().root.remove_child(_main)
 	_main.free()
 
@@ -97,7 +102,7 @@ func _arm(unit: Unit) -> void:
 func _pick_first_attack(unit: Unit) -> void:
 	var controller := MD.controller_of(game)
 	assert_object(controller).override_failure_message("no action menu opened").is_not_null()
-	var leaf := MD.first_leaf_under(controller.level_nodes(), MD.kit_category(game, unit))
+	var leaf := MD.first_leaf_under(controller.level_nodes(), MD.kit_category())
 	assert_bool(leaf.is_empty()).override_failure_message("the ring offered no kit slice at all").is_false()
 	controller.cancelled.emit(controller)
 	controller.action_selected.emit(int(leaf.get("id", 0)), unit)

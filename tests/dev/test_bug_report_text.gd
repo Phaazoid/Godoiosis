@@ -480,3 +480,17 @@ func test_a_recording_gets_its_own_section_and_no_recording_gets_none() -> void:
 	assert_str(recorded).contains("## Camera recording\n\nRECORDING-BODY")
 	assert_bool(recorded.find("## Camera recording") > recorded.find("## Camera trace")) \
 		.override_failure_message("the recording printed above the trace it answers").is_true()
+
+# ---- the shorter form shown on screen ----
+
+func test_a_short_path_keeps_its_tail_and_drops_the_long_front() -> void:
+	# Whatever slash and case the path arrives in. Off Windows there is no %APPDATA% and ~ stands in.
+	var full := _user_data_dir() + "/reports"
+	for form: String in [full, full.replace("/", "\\"), full.to_upper()]:
+		var shown := BugReporter.short_path(form)
+		assert_bool(shown.begins_with(BugReporter.APPDATA_TOKEN) or shown.begins_with(BugReporter.HOME_TOKEN)) \
+			.override_failure_message("%s was shown as %s" % [form, shown]).is_true()
+		assert_str(shown.replace("\\", "/").to_lower()).ends_with("/reports")
+
+func test_a_short_path_outside_the_home_folder_is_left_alone() -> void:
+	assert_str(BugReporter.short_path("/somewhere/else/file.log")).is_equal("/somewhere/else/file.log")
