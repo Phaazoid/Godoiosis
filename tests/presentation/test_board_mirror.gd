@@ -1548,8 +1548,8 @@ func test_the_flame_never_sits_in_the_ground_plane() -> void:
 # rule the #231 live cases follow, so a mirror that only works when a test pokes it goes red.
 
 func test_a_raised_cell_fills_its_whole_column() -> void:
-	# A terrace is a slab with a FACE, not a floating tile: the surface block repeats down to the
-	# floor. A mirror that writes only the top leaves the board hovering.
+	# A terrace is a slab with a FACE, not a floating tile: under the surface block its buried block
+	# (#1773) repeats down to the floor. A mirror that writes only the top leaves the board hovering.
 	_scene.load_mission(PROLOG)
 	await _settle()
 	_game.game_state = _game.GameState.DEV_MODE
@@ -1561,10 +1561,11 @@ func test_a_raised_cell_fills_its_whole_column() -> void:
 	await _settle()
 
 	var top := BoardSpace.top_row_of(4)
+	var mirror: BoardMirror = _scene._board_mirror
 	for row in range(0, top + 1):
 		assert_int(board.get_cell_item(BoardSpace.of_cell(cell, row))) \
 			.override_failure_message("row %d of the column is missing" % row) \
-			.is_equal(surface)
+			.is_equal(surface if row == top else mirror.buried_block_of(surface))
 	assert_int(board.get_cell_item(BoardSpace.of_cell(cell, top + 1))) \
 		.override_failure_message("the column runs past the height it was painted at") \
 		.is_equal(GridMap.INVALID_CELL_ITEM)
