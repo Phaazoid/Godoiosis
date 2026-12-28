@@ -94,6 +94,75 @@ func test_frame_raises_the_zoom_ceiling_so_the_fit_survives_its_own_clamp() -> v
 			"the ceiling still eats the fit").is_greater(24.0)
 	assert_float(_camera().position.z).is_equal_approx(rig._target_distance, 0.001)
 
+
+# --- The look, held as the camera pulls back (#1766) -------------------------------
+
+func _environment() -> Environment:
+	return (_scene.get_node("WorldEnvironment") as WorldEnvironment).environment
+
+
+func _look_at(distance: float) -> CameraAttributesPractical:
+	var rig := _rig()
+	rig.max_distance = 500.0
+	rig.pose(Vector3.ZERO, 0.0, distance, AABB(Vector3.ZERO, Vector3(200, 1, 200)))
+	assert_float(_camera().position.z).override_failure_message(
+			"the zoom ceiling ate the distance this case asked for").is_equal_approx(distance, 0.001)
+	return _camera().attributes as CameraAttributesPractical
+
+
+func test_up_to_the_hold_the_look_is_exactly_what_the_mood_authored() -> void:
+	var rig := _rig()
+	for distance: float in [rig.hold_look_from * 0.5, rig.hold_look_from]:
+		var attributes := _look_at(distance)
+		assert_float(_environment().volumetric_fog_density).is_equal(_as_stored(rig.fog_density))
+		assert_float(attributes.dof_blur_near_distance).is_equal_approx(
+				maxf(0.5, distance - rig.focus_band_near), 0.0001)
+		assert_float(attributes.dof_blur_far_distance).is_equal_approx(
+				distance + rig.focus_band_far, 0.0001)
+
+
+# No await anywhere: a pose may be photographed before the next _process.
+func test_past_the_hold_the_fog_thins_and_the_sharp_band_widens() -> void:
+	var rig := _rig()
+	assert_float(rig.fog_density).override_failure_message(
+			"no fog authored, so this case proves nothing about it").is_greater(0.0)
+	var distance := rig.hold_look_from * 4.0
+	var attributes := _look_at(distance)
+
+	# The same amount of it in front of what the camera aims at, whatever the distance.
+	assert_float(_environment().volumetric_fog_density * distance).is_equal_approx(
+			rig.fog_density * rig.hold_look_from, 0.0001)
+	var widened := (distance - rig.hold_look_from) * rig.blur_fade
+	assert_float(distance - attributes.dof_blur_near_distance).is_equal_approx(
+			rig.focus_band_near + widened, 0.001)
+	assert_float(attributes.dof_blur_far_distance - distance).is_equal_approx(
+			rig.focus_band_far + widened, 0.001)
+
+
+# frame() is the other door, and the gallery's whole-board picture is taken straight after it.
+func test_framing_a_board_settles_its_look_at_once() -> void:
+	var rig := _rig()
+	rig.frame(AABB(Vector3.ZERO, Vector3(64, 1, 40)))
+	var distance := _camera().position.z
+	assert_float(distance).is_greater(rig.hold_look_from)
+	assert_float(_environment().volumetric_fog_density * distance).is_equal_approx(
+			rig.fog_density * rig.hold_look_from, 0.0001)
+
+
+func test_a_rig_with_no_environment_still_frames() -> void:
+	var rig := _rig()
+	rig.environment = null
+	var before := _environment().volumetric_fog_density
+	rig.frame(AABB(Vector3.ZERO, Vector3(64, 1, 40)))
+	await await_idle_frame()
+	assert_float(_environment().volumetric_fog_density).is_equal(before)
+
+
+# The engine stores single precision; a script float is a double.
+func _as_stored(value: float) -> float:
+	return PackedFloat32Array([value])[0]
+
+
 # THERE IS NO ZOOM-IN FLOOR (dev, 2026-08-23, asked twice: "please remove it entirely"). It was
 # min_distance = 6.0 and it is what "I can't zoom in far enough to see what I'm brushing" meant;
 # lowering it to 1.0 first was not what he asked for and did not satisfy him either.

@@ -41,6 +41,7 @@ var _time := 0.0
 
 func _ready() -> void:
 	_torch_base_energy = _torch_light.light_energy
+	($CameraRig as CameraRig3D).environment = _env   # the rig owns the fog's density (#1766)
 	apply_preset(0)
 
 

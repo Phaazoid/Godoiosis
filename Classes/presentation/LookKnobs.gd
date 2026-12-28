@@ -13,7 +13,8 @@ class_name LookKnobs
 # both are reached the same way, via get_indexed/set_indexed. Nothing here stores a value.
 #
 # A knob may only name a property that is authored and READ. Anything the game writes back per
-# frame -- the rig's yaw, dof_blur_near/far_distance (re-derived from focus_band_*), max_distance,
+# frame -- the rig's yaw, dof_blur_near/far_distance (re-derived from focus_band_*), the environment's
+# volumetric_fog_density (re-derived from the rig's fog_density since #1766), max_distance,
 # orbit_button, manual_input_enabled -- would give a slider that moves and silently reverts, the
 # one failure that makes a tuning panel untrustworthy. tests/dev/test_moods_tool.gd pins that by
 # writing, waiting two frames, and reading back.
@@ -110,8 +111,8 @@ const KNOBS: Array[Dictionary] = [
 	# The sunset preset reading as a forest fire is the case #212 was filed over.
 	{"group": "Fog", "node": "WorldEnvironment", "prop": "environment:volumetric_fog_enabled", "label": "Volumetric fog",
 		"tip": "A real volume of fog that light scatters THROUGH, not a flat colour laid over the image -- which is why lights carry visible shafts through it. Forward+ only, and the reason the renderer is not Mobile."},
-	{"group": "Fog", "node": "WorldEnvironment", "prop": "environment:volumetric_fog_density", "label": "Fog density", "min": 0.0, "max": 0.2, "step": 0.001,
-		"tip": "How thick the fog is. Tiny numbers go a long way -- this is the dial that made the sunset preset read as a forest fire, which is what got this whole panel filed (#212)."},
+	{"group": "Fog", "node": "CameraRig", "prop": "fog_density", "label": "Fog density", "min": 0.0, "max": 0.2, "step": 0.001,
+		"tip": "How thick the fog is. Tiny numbers go a long way -- this is the dial that made the sunset preset read as a forest fire, which is what got this whole panel filed (#212).\n\nThis is the fog close up. Zoomed out, the game thins it so the board keeps the same haze; from how far back is Hold the look from, on the Game tab."},
 	{"group": "Fog", "node": "WorldEnvironment", "prop": "environment:volumetric_fog_albedo", "label": "Fog albedo",
 		"tip": "The fog's own colour -- what it scatters back at you. Warm fog under a low sun reads as smoke or dust; cool fog reads as mist."},
 	{"group": "Fog", "node": "WorldEnvironment", "prop": "environment:volumetric_fog_anisotropy", "label": "Fog anisotropy", "min": -0.9, "max": 0.9, "step": 0.01,
@@ -139,7 +140,7 @@ const KNOBS: Array[Dictionary] = [
 	{"group": "Camera framing", "node": "CameraRig/Pitch/Camera", "prop": "fov", "label": "FOV", "min": 12.0, "max": 70.0, "step": 0.5,
 		"tip": "Field of view. Low values flatten perspective toward an orthographic, model-railway look (the HD-2D diorama trick); high values exaggerate depth and bend the board's edges. Press Re-fit camera after moving it."},
 	{"group": "Camera framing", "node": ".", "prop": "opening_view_cells", "label": "Opening shot (cells)", "min": 6.0, "max": 64.0, "step": 1.0,
-		"tip": "How many cells wide the view is when a mission OPENS, centred on your own units. It does not limit zoom -- the whole board still does -- it only decides where the game starts you.\n\nInert on a board that authors its own camera start (Scenario tab, #234): an authored pose says where, which way and how far, so there is no width left to derive."},
+		"tip": "How many cells wide the view is when a mission OPENS, centred on your own units, or on the deployment zone when nobody is placed yet. It does not limit zoom -- the whole board still does -- it only decides where the game starts you.\n\nInert on a board that authors its own camera start (Scenario tab, #234): an authored pose says where, which way and how far, so there is no width left to derive."},
 	{"group": "Camera framing", "node": "CameraRig", "prop": "fit_margin_cells", "label": "Fit margin (cells)", "min": 0.0, "max": 8.0, "step": 0.25,
 		"tip": "Breathing room left around the board whenever the camera frames it, so the edge tiles are not flush against the screen."},
 

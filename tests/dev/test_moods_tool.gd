@@ -114,6 +114,27 @@ func test_a_written_knob_survives_the_next_frame() -> void:
 		"Knobs the game writes back (a slider here would lie): %s" % ", ".join(reverted)).is_empty()
 
 
+# #1766: the live fog is thinned zoomed out, so a row that read IT would show, and save, a number
+# nobody authored.
+func test_zoomed_out_the_panel_still_reads_and_saves_the_authored_fog() -> void:
+	var knob := {}
+	for row: Dictionary in LookKnobs.KNOBS:
+		if row["label"] == "Fog density":
+			knob = row
+	var authored: float = _moods.read(knob)
+	var rig := _scene.get_node("CameraRig") as CameraRig3D
+	var environment := (_scene.get_node("WorldEnvironment") as WorldEnvironment).environment
+	rig.frame(AABB(Vector3.ZERO, Vector3(64, 1, 40)))
+	await await_idle_frame()
+	await await_idle_frame()
+
+	assert_float(environment.volumetric_fog_density).override_failure_message(
+			"the live fog never thinned, so this case proves nothing").is_less(authored * 0.9)
+	assert_float(float(_moods.read(knob))).is_equal_approx(authored, 0.00001)
+	var saved: float = _moods.capture_preset("law").values[LookKnobs.preset_key(knob)]
+	assert_float(saved).is_equal_approx(authored, 0.00001)
+
+
 # The panel's own WIRE. Every other case here calls write() directly, so without this the rows
 # could be built completely disconnected and the whole suite would stay green -- two ends, no
 # wire. A slider is what actually gets dragged.
