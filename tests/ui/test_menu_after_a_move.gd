@@ -1,6 +1,6 @@
 # The action ring opens by itself once a move is QUEUED (#421, dev 2026-12-27), so the usual next
 # order costs one click fewer. The camera is asked to look at where the unit will stand, and the ring
-# sits mid-screen.
+# sits mid-screen. Its Hold slice, for a unit that only wanted to move, is the second half of this file.
 #
 # Every case drives the real gesture: press Move on the ring, then click a tile. Picking a row fires
 # game.clear_selection() on the way INTO the mode (ActionMenuController emits `cancelled` before
@@ -303,3 +303,117 @@ func test_the_setting_turns_it_off() -> void:
 	assert_vector(unit.get_projected_destination()).is_equal(DEST)
 	assert_int(game.game_state).is_equal(game.GameState.IDLE)
 	_assert_no_ring_and_no_look()
+
+
+# --- Hold: this unit does nothing more ------------------------------------------------------------
+
+func _offers(unit: Unit, id: int) -> bool:
+	var rows: Array = game.main_action_menu.populate(unit)
+	return rows.has(id)
+
+
+# The top level of the ring that is up, by name.
+func _slices() -> Array[String]:
+	var names: Array[String] = []
+	var ring := MenuDrive.controller_of(game)
+	if ring != null:
+		for node: Dictionary in ring.level_nodes():
+			names.append(String(node.get("name", "")))
+	return names
+
+
+# Everything a pass would read off the squad's queue: which orders, whose, and where they lead.
+func _orders(squad: Squad) -> Array[String]:
+	var out: Array[String] = []
+	for action: BaseAction in squad.action_queue:
+		out.append("%d %s %s" % [action.get_instance_id(), action.actor.get_instance_id(),
+				action.actor.get_projected_destination()])
+	return out
+
+
+# A leader and one squadmate, the leader's move queued and its ring up.
+func _leader_moved() -> Array[Unit]:
+	var leader := _spawn_player(START)
+	var mate := _spawn_player(Vector2i(0, 0))
+	await await_idle_frame()
+	game.squad_manager.join_squad(mate, leader.squad)
+	assert_object(mate.squad).override_failure_message("fixture: the squad did not form").is_same(leader.squad)
+	await _plan(leader)
+	game._on_left_click(DEST)
+	assert_vector(leader.get_projected_destination()).override_failure_message(
+			"fixture: the move was not queued").is_equal(DEST)
+	return [leader, mate]
+
+
+func test_hold_is_one_click_after_a_move_and_never_beside_wait() -> void:
+	var unit := _spawn_player(START)
+	assert_bool(_offers(unit, MainActionMenu.WAIT)).is_true()
+	assert_bool(_offers(unit, MainActionMenu.HOLD)).override_failure_message(
+			"Hold is offered before the squad has any orders, where Wait already is").is_false()
+
+	await _plan(unit)
+	game._on_left_click(DEST)
+
+	assert_array(_slices()).contains(["Hold"])
+	var hold: Dictionary = MenuDrive.controller_of(game).level_nodes()[_slices().find("Hold")]
+	assert_array(hold.get("children", [])).override_failure_message(
+			"Hold opened a ring of its own instead of being one click").is_empty()
+	assert_bool(_offers(unit, MainActionMenu.WAIT)).override_failure_message(
+			"Wait stands beside Hold, and it would spend the whole squad").is_false()
+
+
+func test_a_squadmate_who_never_moved_may_hold_too() -> void:
+	var units := await _leader_moved()
+	var stranger := _spawn_player(Vector2i(6, 2))
+	assert_bool(_offers(units[1], MainActionMenu.HOLD)).is_true()
+	assert_bool(_offers(stranger, MainActionMenu.HOLD)).override_failure_message(
+			"Hold is offered to a unit whose squad has no orders open").is_false()
+
+
+func test_a_unit_with_its_main_action_queued_has_nothing_to_hold() -> void:
+	var unit := _spawn_player(START)
+	_queue_attack(unit)
+	assert_object(game.squad_manager.active_squad).override_failure_message(
+			"fixture: the squad has no orders open").is_same(unit.squad)
+	assert_bool(_offers(unit, MainActionMenu.HOLD)).is_false()
+
+
+# Through the real ring. Hold is the promise that the queue already says everything, so it may change
+# nothing at all: no order, no spent turn, nothing recorded as a play or a squad verb.
+func test_picking_hold_changes_nothing_but_the_ring() -> void:
+	var units := await _leader_moved()
+	var squad := units[0].squad
+	var orders := _orders(squad)
+	var plays: int = game.scenario_manager.play_version
+	var logged: int = game.mission_log._events.size()
+
+	await _press("Hold")
+
+	assert_object(MenuDrive.controller_of(game)).override_failure_message("the ring is still up").is_null()
+	assert_int(game.game_state).is_equal(game.GameState.IDLE)
+	assert_array(_orders(squad)).override_failure_message("Hold changed the queue").is_equal(orders)
+	assert_bool(squad.has_acted).override_failure_message("Hold spent the squad's turn").is_false()
+	assert_object(game.squad_manager.active_squad).is_same(squad)
+	assert_int(game.scenario_manager.play_version).override_failure_message("Hold counted as a play").is_equal(plays)
+	assert_int(game.mission_log._events.size()).override_failure_message("Hold was logged").is_equal(logged)
+
+
+# Nothing is stored, so changing your mind is a click away, and Execute runs what the queue said.
+func test_a_held_unit_can_still_act_and_execute_runs_the_moves() -> void:
+	var units := await _leader_moved()
+	await _press("Hold")
+	game._on_left_click(DEST)
+	assert_object(MenuDrive.controller_of(game)).override_failure_message(
+			"clicking the held unit opened no ring").is_not_null()
+	assert_array(_slices()).contains([MenuDrive.kit_category(), "Hold"])
+	await _press("Hold")
+
+	game.squad_action_queue_control.execute_requested.emit()
+	for _i in range(600):
+		if game.order_executor.executing_plan == null and not game.playback_owns_board():
+			break
+		await await_idle_frame()
+
+	assert_vector(units[0].movement.cell).override_failure_message("the leader's move never ran").is_equal(DEST)
+	assert_vector(units[1].movement.cell).is_equal(Vector2i(0, 0))
+	assert_bool(units[0].squad.has_acted).override_failure_message("the pass did not spend the squad").is_true()

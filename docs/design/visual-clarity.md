@@ -1315,10 +1315,10 @@ complaints were separable and only one of them was a widget problem: the look, a
 `ACTION_DATA` declares nineteen verbs and a leader with a rune on a capture point beside a downed
 ally is offered fifteen at once. **A ring does not fix that by being a ring.** It fixes it by
 nesting, which is arithmetic: at the same arc length per slice, a ring at twice the radius holds
-twice the slices, so no single ring has to hold nineteen. *(`ACTION_DATA` holds 16 rows now, three
+twice the slices, so no single ring has to hold nineteen. *(`ACTION_DATA` holds 17 rows now, three
 of them category headers: verbs left in round 2 and with Will
 ([#1174](https://github.com/Phaazoid/Godoiosis/issues/1174)), and Reposition and Undeploy joined
-([#772](https://github.com/Phaazoid/Godoiosis/issues/772)).)*
+([#772](https://github.com/Phaazoid/Godoiosis/issues/772)), then Hold ([#421](https://github.com/Phaazoid/Godoiosis/issues/421)).)*
 
 Five rulings, all the dev's, none of them re-derivable from the code:
 
@@ -1613,9 +1613,18 @@ way, "Move" included, which starts the move over. Only a left press flagged `dou
 FIRST press the ring receives is ignored: two quick picks inside it arrive flagged too, and count. It
 holds for every ring a click opens (`ActionMenuController._is_opening_double_click`).
 
-**The cost is the turn that only wanted to move**, and it is why this has a setting, on by default
+**A unit that only wanted to move picks Hold**, a slice of its own, last in the ring. Dev (2026-12-28):
+*"I just want to hold, or wait there. There's no way to choose this. I can click off the menu to get the
+same effect, but that feels too hacky."* It queues nothing and stores nothing: a unit with no main action
+already does nothing in the pass, so the queue still says exactly what will happen, and the unit can be
+clicked again and given an action after all. It is offered while the unit's squad has orders open, to a
+squadmate who never moved as well, and **never beside Wait**, which spends the whole squad's turn and is
+offered only with no orders open. The name is his too: *"In fire emblem [...] the term 'wait' is
+essentially an end turn button for a unit. So I think keeping the 'skip turn' as wait is better."*
+
+**The cost is one more click for a unit that only moves**, and it is why this has a setting, on by default
 (*Open the action menu after a move*). The ring takes every click while it is up, so reaching the queue
-panel or Execute straight after a move takes a right-click first. A double-click gesture was the other
+panel or Execute straight after a move takes Hold or a right-click first. A double-click gesture was the other
 candidate and was not built: nothing on screen would tell a player it is there.
 
 ## A move's markup ends with the MOVE ([#558](https://github.com/Phaazoid/Godoiosis/issues/558), FIXED 2026-08-26)

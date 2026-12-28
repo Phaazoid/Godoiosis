@@ -9,7 +9,7 @@ class_name MainActionMenu
 # Menu CONSTRUCTION moved here from game.gd 2026-07-26 to sit next to the gating and dispatch it
 # belongs with; the coordinator only says "open the menu for this unit at this point".
 #
-# SINCE #467 the menu is a RADIAL of five CATEGORIES, and this file's job is the TREE behind it:
+# SINCE #467 the menu is a RADIAL of CATEGORIES, and this file's job is the TREE behind it:
 # build_tree() answers "what can this unit do, arranged how the ring draws it" in one pass, at
 # open. One pass is not an optimisation -- a hovered category is GHOSTED before it is opened, so
 # its contents must exist before the click, and a preview that re-queried could disagree with what
@@ -24,6 +24,8 @@ class_name MainActionMenu
 #              Labelled "Action".
 #   SQUAD   -- Squad Up, Join, Leave, Disband
 #   INSPECT -- itself, and therefore a top-level slice; see Group below
+#   HOLD    -- itself, likewise: this unit does nothing more (#421). Never beside Wait
+#   PLACEMENT -- the pre-mission phase's two, Reposition and Undeploy
 #
 # THREE VERBS LEFT THE RING in round 2 because each already had a better door: Execute Orders (the
 # queue panel's button, with three readiness states), Cancel Actions (that panel's per-row X, plus
@@ -72,14 +74,15 @@ const TRANSMUTATION := 18
 const GUARD := 19
 const UNDEPLOY := 20   # the pre-mission phase only (#739)
 const REPOSITION := 21  # ...and its sibling (#772)
+const HOLD := 22
 
 # The ring's categories, and their order IS the inner ring's clockwise order.
 #
 # INSPECT_GROUP is a category of ONE, holding the verb of the same name, which means the collapse
 # rule in build_tree hands it up as a plain terminal slice -- "Inspect is top level" (dev, #467
-# round 2) costs no new mechanism, just a group nobody else joins.
+# round 2) costs no new mechanism, just a group nobody else joins. HOLD_GROUP is the other one.
 #
-enum Group { MOVE_GROUP, ATTACK_GROUP, ACT_GROUP, SQUAD_GROUP, INSPECT_GROUP, DEPLOY_GROUP }
+enum Group { MOVE_GROUP, ATTACK_GROUP, ACT_GROUP, SQUAD_GROUP, INSPECT_GROUP, DEPLOY_GROUP, HOLD_GROUP }
 
 # A category is a row the player hovers, so it owes a readout like any other (#135's law reaches
 # it, pinned by tests/law/test_glossary_coverage.gd). Move / Attack / Inspect reuse the verb terms
@@ -97,6 +100,7 @@ const CATEGORIES := {
 	Group.ACT_GROUP: {"name": "Action", "term": Glossary.Term.ACTION},
 	Group.SQUAD_GROUP: {"name": "Squad", "term": Glossary.Term.SQUAD_ACTIONS},
 	Group.INSPECT_GROUP: {"name": "Inspect", "term": Glossary.Term.INSPECT},
+	Group.HOLD_GROUP: {"name": "Hold", "term": Glossary.Term.HOLD},
 	# TWO verbs since #772, so this no longer collapses the way Move and Inspect do -- and the name
 	# had to stop being one of its own children's. "Placement" is what the pair answers together:
 	# where the unit stands, and whether it stands at all.
@@ -127,6 +131,7 @@ const ACTION_DATA := {
 	REPOSITION: {"name": "Reposition", "term": Glossary.Term.REPOSITION, "group": Group.DEPLOY_GROUP},
 	UNDEPLOY: {"name": "Undeploy", "term": Glossary.Term.UNDEPLOY, "group": Group.DEPLOY_GROUP},
 	INSPECT: {"name": "Inspect", "term": Glossary.Term.INSPECT, "group": Group.INSPECT_GROUP},
+	HOLD: {"name": "Hold", "term": Glossary.Term.HOLD, "group": Group.HOLD_GROUP},
 }
 
 # A child that is not an ACTION_DATA verb (a carving, a weapon's secondary, an ability verb) needs
@@ -525,6 +530,12 @@ func populate(unit: Unit) -> Array:
 	if game.squad_manager.active_squad == null and not unit.squad.has_acted:
 		options.append(WAIT)
 
+	# Hold is Wait's other half (#421): THIS unit does nothing more, offered only once its squad has orders
+	# open, which is exactly when Wait is not. "Wait" stays the squad's whole turn (dev, 2026-12-28: in
+	# Fire Emblem it ends the unit's turn).
+	if game.squad_manager.active_squad == unit.squad and can_take_main_action(unit):
+		options.append(HOLD)
+
 	var ordered := []
 	for id in ACTION_DATA:
 		if options.has(id):
@@ -643,6 +654,10 @@ func _dispatch(action_id: int, unit: Unit) -> void:
 			game.scenario_manager.note_play()   # has_acted is saved (#1182)
 			game.refresh_end_turn_button()
 			game.clear_selection()
+		HOLD:
+			# Nothing to do, on purpose (#421). A unit with no main action already does nothing in the pass,
+			# so the queue says so without an order of its own; the ring closed and cleared on the way here.
+			pass
 		SQUADUP:
 			game.create_squad(unit)
 		JOINSQUAD:

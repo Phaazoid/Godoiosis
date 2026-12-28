@@ -33,7 +33,7 @@ enum Term {
 	# a radial category is a row the player hovers and so owes a readout like any other (#467) --
 	# plus ATTACK_TARGETING, the channel axis)
 	EXECUTE_ORDERS, MOVE, GROUP_MOVE, ATTACK, ATTACK_TARGETING, TRANSMUTATION,
-	GUARD, OVERWATCH, RESCUE, CAPTURE, SQUAD_UP, JOIN_SQUAD, LEAVE_SQUAD, DISBAND_SQUAD, WAIT,
+	GUARD, OVERWATCH, RESCUE, CAPTURE, SQUAD_UP, JOIN_SQUAD, LEAVE_SQUAD, DISBAND_SQUAD, WAIT, HOLD,
 	CANCEL_ACTIONS, INSPECT, END_TURN,
 	ACTION, RUNE, SQUAD_ACTIONS, DEPLOY, UNDEPLOY, REPOSITION, PLACEMENT,
 	# Elemental -- affinity then aura, in the order a reader needs them: which elements you can touch
@@ -534,9 +534,14 @@ static func _build_entries() -> Dictionary:
 		"short": "Dissolve the squad: every member goes solo.",
 		"long": "The leader dissolves the whole formation. Every member becomes a squad of one."}
 	e[Term.WAIT] = {"category": Category.ACTIONS, "title": "Wait",
-		"short": "Spend the squad's turn without acting.",
-		"long": "Marks the squad as having acted this turn without doing anything. Sometimes "
-			+ "holding position is the plan."}
+		"short": "Spend the whole squad's turn without acting.",
+		"long": "Marks the whole squad as having acted this turn without doing anything. Once the "
+			+ "squad has orders, Hold takes its place in the menu, and that one is about a single unit."}
+	e[Term.HOLD] = {"category": Category.ACTIONS, "title": "Hold",
+		"short": "This unit stays where its orders leave it and takes no action.",
+		"long": "The unit keeps the move it was given, if it has one, and does nothing else when the "
+			+ "squad's orders are executed. It does not end the squad's turn, and you can click the "
+			+ "unit again to give it an action after all."}
 	e[Term.CANCEL_ACTIONS] = {"category": Category.ACTIONS, "title": "Cancel Actions",
 		"short": "Clear this unit's queued orders.",
 		"long": "Removes everything this unit has queued this turn. The rest of the squad's plan "
