@@ -3,8 +3,8 @@ class_name OverlayIcon
 
 # One marker hung on a UNIT rather than a cell: a Sprite2D that follows the unit it was built for.
 # Built and pooled by OverlayManager (icons_by_unit), styled by its _style_icon (#325: a ring
-# underfoot, the crown over the head), and mirrored by OverlayMirror._icons into
-# BoardOverlays.Layer.GROUND_ICONS (rings, surface decals) or Layer.ICONS (crowns, billboards).
+# underfoot, the crown and the finished tick over the head), and mirrored by OverlayMirror._icons into
+# BoardOverlays.Layer.GROUND_ICONS (rings, surface decals) or Layer.ICONS (crowns and ticks, billboards).
 
 @onready var sprite = $Sprite2D
 var icon_type
@@ -21,10 +21,12 @@ var grid: TileMapLayer
 # two units, not something either of them IS. Since #450 it hangs on the WARD alone: the blocker's
 # half of the pair is the arrow OverlayManager draws at it, which is what makes the direction
 # readable off the board instead of only off the queue row.
+# FINISHED (#1776) is a head marker: its squad has spent its turn. game.finished_units says who.
 enum IconType {
 	CROWN,
 	SQUADMEMBER,
-	GUARD_WARD
+	GUARD_WARD,
+	FINISHED
 }
 
 func setup(texture: Texture2D, marker_unit: Unit, board_grid: TileMapLayer, type: IconType):

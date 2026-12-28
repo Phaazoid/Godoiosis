@@ -7,7 +7,7 @@ its child [#49 Action Queue UX](https://github.com/Phaazoid/Godoiosis/issues/49)
 This is a *guidelines* doc, not a spec — it captures the principles we're holding the work to,
 plus the running order of the queue-UX checklist. Update it as items land.
 
-**Canon checked through #1649 (2026-11-09); only an entry trips a watch (#1654) folded in 2026-11-11; #1660 slice 2 (the wind leans on a shove) folded in 2026-11-12; #1657 (drowning becomes its own state) folded in 2026-11-12; #1319 slice 10 (two key hints in the top-right strip) folded in 2026-11-30; #1710 (an aim's squad lines take each squad's own side) folded in 2026-12-06; #965 (a Wounded unit bleeds) folded in 2026-12-25; #1094 (a unit in Crisis shows glowing veins) folded in 2026-12-26; #421 (the ring opens after a move), #724 (the pause menu's order) and #1044 (the kit slice says Attack) folded in 2026-12-28.**
+**Canon checked through #1649 (2026-11-09); only an entry trips a watch (#1654) folded in 2026-11-11; #1660 slice 2 (the wind leans on a shove) folded in 2026-11-12; #1657 (drowning becomes its own state) folded in 2026-11-12; #1319 slice 10 (two key hints in the top-right strip) folded in 2026-11-30; #1710 (an aim's squad lines take each squad's own side) folded in 2026-12-06; #965 (a Wounded unit bleeds) folded in 2026-12-25; #1094 (a unit in Crisis shows glowing veins) folded in 2026-12-26; #421 (the ring opens after a move), #724 (the pause menu's order) and #1044 (the kit slice says Attack) folded in 2026-12-28; #1776 (a finished unit wears a tick) folded in 2026-12-28.**
 
 ## Principles
 
@@ -1057,8 +1057,9 @@ the one answer to what a marker type LOOKS like (applied once at `setup`, so `_s
 decides tint and z — it used to assign textures too, a second place a marker's art came from), and
 `OverlayMirror._icons` routes by TYPE rather than by mode (CROWN to the head channel, everything
 else to the ground; *since [#414](https://github.com/Phaazoid/Godoiosis/issues/414) `GUARD_WARD`
-rides its own `GUARD_ICONS` layer*). The per-type y-stagger went with the squares: CROWN is the head channel's only
-tenant, so there is nothing left to stagger against.
+rides its own `GUARD_ICONS` layer*). The per-type y-stagger went with the squares; since
+[#1776](https://github.com/Phaazoid/Godoiosis/issues/1776) the finished tick shares the head channel and stands a step above
+the crown.
 
 **The premise this ticket was filed on was wrong, and the correction generalises.** #325's body
 said `Layer.SQUAD` "already draws the squad's footprint" — measured false while planning: that
@@ -5133,6 +5134,30 @@ At rest every pointer drew at the strike line layer's priority (11) and every ba
 
 - At range a mark's dashed SHAFT still draws under every badge: a long line spans many depths and cannot sort with one badge.
 - Two badges within `POINTER_SORT_NUDGE` of one camera depth could interleave their pairs; they would be side by side.
+
+## A finished unit wears a tick ([#1776](https://github.com/Phaazoid/Godoiosis/issues/1776), BUILT 2026-12-28)
+
+Nothing on the board said which of your units were done for the turn. The dev, from eight mocks in the
+running game: *"let's add the check marks for finished units. I think the check marks are a little ugly,
+but they're perfect for a stand in."* So the picture is a stand-in (`FinishedIcon.png`), nobody is
+greyed, and an order that is only planned wears nothing.
+
+- **Who wears it is DERIVED, never stored**: `game.finished_units()`, every standing unit of the active
+  faction whose squad has spent its turn (`Squad.has_acted`). Nobody on an AI faction's turn, so an enemy
+  squad never does.
+- **It is the crown's kind of mark** (`OverlayIcon.IconType.FINISHED`), drawn by both views. In 3D it
+  stands on the unit's head and lifts over its health readout as the crown does, and on a leader wearing
+  both it stands above the crown. Hovering or selecting another squad does not touch it.
+- **It is down while a pass plays**, as the crown is, so none hangs over a fight.
+- **It is redrawn from `game.refresh_end_turn_button()`**, which already runs wherever a turn is spent,
+  handed over or loaded: the button's flash and the ticks are one fact. Four more moments needed a call of
+  their own: a pass starting, a pass that lost its whole squad, a unit going down (before the sweep that
+  ejects it), and a turn start that ends the mission or skips a faction.
+- `RescueAction`, `SquadManager.settle_downed` and `eject` write `has_acted` and redraw nothing. All
+  three run inside a pass, whose end redraws the ticks (or in a turn start, which does too).
+
+Unlike the outline every unit wears (`docs/design/presentation-effects.md` → *Every unit wears a pale
+outline*), this one is about whose turn is spent.
 
 ## A VIP wears one mark, in one gold ([#1456](https://github.com/Phaazoid/Godoiosis/issues/1456), BUILT 2026-10-24)
 
