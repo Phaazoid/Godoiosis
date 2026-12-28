@@ -199,7 +199,7 @@ const DEFS := {
 	},
 	Setting.OPEN_MENU_AFTER_MOVE: {
 		"title": "Open the action menu after a move",
-		"desc": "When you place a unit's move, its action menu opens right away so you can pick what it does next. Right-click closes the menu and keeps the move. Off means you click the unit yourself.",
+		"desc": "When you place a unit's move, the camera goes to it and its action menu opens, so you can pick what it does next. Right-click closes the menu and keeps the move. Off means you click the unit yourself.",
 		"default": true,
 	},
 	# The camera-handling trio (#394). Each SCALES what the dev authored rather than replacing it, so

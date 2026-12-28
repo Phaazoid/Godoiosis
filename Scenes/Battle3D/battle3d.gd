@@ -2006,10 +2006,11 @@ func _center_on_pointer() -> void:
 	_center_rig_on(BoardSpace.flat(_pointer_cell))
 
 
-# THE recentre, and the one answer to "put the rig over this cell": SPACE above, and #471's return
-# to the acting unit, which arrives as game.view_focus_requested. A GLIDE since #520 -- both are
-# board play, which is exactly the scope the dev put the never-teleport rule at (2026-08-27: "that
-# only applies while we're on the map"). It snapped until then because the rig smoothed yaw and
+# THE recentre, and the one answer to "put the rig over this cell": SPACE above, and everything that
+# arrives as game.view_focus_requested -- #471's return to the acting unit, the doors that open a ring
+# mid-screen (a queue row, the squad cycle, a queued move), an objectives row. A GLIDE since #520 --
+# all of it is board play, which is exactly the scope the dev put the never-teleport rule at
+# (2026-08-27: "that only applies while we're on the map"). It snapped until then because the rig smoothed yaw and
 # distance but not position; now it smooths all three.
 #
 # The HEIGHT comes from the cell, and that is the whole of the fix the dev's Level_1 report forced
@@ -2020,9 +2021,10 @@ func _center_on_pointer() -> void:
 # BoardSpace.surface_point, NEVER BoardMirror's: the mirror's twin adds the STAGED offset, and the
 # rig already lifts through its own lift channel, so the mirror's point would lift it twice while the
 # board is torn out. That cannot arise here anyway: every caller is refused while playback owns the
-# board (SPACE by _unhandled_input's lock check, an order commit by there being no pass running to
-# commit during, an objectives-panel row by game.look_at_next_zone asking the lock itself -- that
-# panel stays up through the pass, #955 part 3), and playback is the only thing that stages anything.
+# board (SPACE by _unhandled_input's lock check, an order commit or a queued move by there being no
+# pass running to make one during, a queue row, the squad cycle and an objectives-panel row by asking
+# the lock themselves -- that last panel stays up through the pass, #955 part 3), and playback is the
+# only thing that stages anything.
 func _center_rig_on(cell: Vector2i) -> void:
 	_rig.glide_to(BoardSpace.surface_point(cell, game.board_heights))
 

@@ -1593,12 +1593,25 @@ cancel handler reds exactly that one and nothing else.
 ### It opens by itself after a move ([#421](https://github.com/Phaazoid/Godoiosis/issues/421), 2026-12-28)
 
 Most turns queue a main action straight after the move, so a move that is really queued opens that
-unit's ring at the cursor (dev, 2026-12-27). It is the click's own door, `game.open_unit_ring`, called
+unit's ring (dev, 2026-12-27). It is the click's own door, `game.open_unit_ring`, called
 from `_click_choosing_move` once `exit_current_mode` has let go of the selection, so nothing is carried
 through the `clear_selection()` that trap is about. A click that queues nothing opens nothing, and
 neither does a unit with no main action left (`MainActionMenu.can_take_main_action`, the ring's own
 gate). **Group Move does not**: several units have moved and none of them is the one to ask about.
 Right-click closes the ring and keeps the move.
+
+**The camera glides to where the unit will stand and the ring sits mid-screen.** The first build opened
+it at the cursor with the camera still; dev, on playing it (2026-12-28): *"it feels weird to not jump
+the camera to where the unit moved to, as well. Because now we're potentially opening menus in weird
+areas of the screen, instead of one normal position."* This is the squad cycle's shape
+(`focus_view_on`, then the ring at the middle), so there is no new camera path, and nothing moves when
+no ring opens. Clicking a unit yourself still opens at the cursor with the camera left alone.
+
+**The ring ignores the second half of the double click that opened it.** Mid-screen, the pointer is
+still over the tile, and since distance is discarded the second press picked whichever slice lay that
+way, "Move" included, which starts the move over. Only a left press flagged `double_click` that is the
+FIRST press the ring receives is ignored: two quick picks inside it arrive flagged too, and count. It
+holds for every ring a click opens (`ActionMenuController._is_opening_double_click`).
 
 **The cost is the turn that only wanted to move**, and it is why this has a setting, on by default
 (*Open the action menu after a move*). The ring takes every click while it is up, so reaching the queue

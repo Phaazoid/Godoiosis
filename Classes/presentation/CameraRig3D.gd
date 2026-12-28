@@ -677,8 +677,8 @@ func hold_at(aim: Vector3) -> void:
 
 
 # ...and the PAN: the target moves and _process closes the gap. The four places the camera used to
-# teleport are its whole caller list -- the pass-end view return, both recentres (SPACE and #471's
-# return to the acting unit), and R.
+# teleport are its whole caller list -- the pass-end view return, both recentres (SPACE and the game's
+# view_focus_requested, #471), and R.
 func glide_to(aim: Vector3) -> void:
 	_target_aim = aim
 

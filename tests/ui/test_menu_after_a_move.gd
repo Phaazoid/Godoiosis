@@ -1,5 +1,6 @@
 # The action ring opens by itself once a move is QUEUED (#421, dev 2026-12-27), so the usual next
-# order costs one click fewer.
+# order costs one click fewer. The camera is asked to look at where the unit will stand, and the ring
+# sits mid-screen.
 #
 # Every case drives the real gesture: press Move on the ring, then click a tile. Picking a row fires
 # game.clear_selection() on the way INTO the mode (ActionMenuController emits `cancelled` before
@@ -7,7 +8,8 @@
 # selection that was just dropped, and a case that set game_state directly could not see it.
 #
 # NOT COVERED: that the mouse press placing the move does not also pick a slice. These cases call the
-# click dispatcher, so no real press ever reaches the ring.
+# click dispatcher, so that press never reaches the ring; the presses that follow it do. Nor that the
+# system flags a second press as a double click: these cases set the flag themselves.
 extends GdUnitTestSuite
 
 const MAIN_SCENE := "res://Scenes/Main.tscn"
@@ -22,20 +24,30 @@ const OFF_THE_BOARD := Vector2i(40, 40)
 
 var _main: Node
 var game: Node2D
+var _looks: Array[Vector2i] = []   # every cell the camera was asked to look at
 
 
 func before_test() -> void:
+	# Headless windows can be tiny, and a click has to land inside this one.
+	get_tree().root.size = Vector2i(1280, 720)
 	PlayerSettings.reset_for_test()
 	_main = (load(MAIN_SCENE) as PackedScene).instantiate()
 	_main.name = "Main"
 	get_tree().root.add_child(_main)
 	await await_idle_frame()
 	game = _main.get_node("GameContainer/GameView/Game")
+	await await_idle_frame()   # game._ready defers the title screen by a frame
+	game.mission_controller._close_mission_select()
 	game.scenario_manager.clear_board()
+	game.scenario_director.disarm()
 	game.game_state = game.GameState.IDLE
 	for x in range(8):
 		for y in range(3):
 			game.grid.set_cell(Vector2i(x, y), GRASS_SOURCE, GRASS_ATLAS)
+	_looks.clear()
+	game.view_focus_requested.connect(func(cell: Vector2i) -> void: _looks.append(cell))
+	# A headless window is never told the mouse entered it (test_objective_rows' line).
+	get_tree().root.notification(Node.NOTIFICATION_VP_MOUSE_ENTER)
 	await await_idle_frame()
 
 
@@ -72,10 +84,44 @@ func _press(label: String) -> void:
 	await await_idle_frame()
 
 
-# Click the unit, press the row, and leave the tile pick to the case.
+# Click the unit, press the row, and leave the tile pick to the case. Pressing the row brings the
+# camera back to the unit on its own (#471), so the record starts after it.
 func _plan(unit: Unit, label := "Move") -> void:
 	game._on_left_click(unit.get_projected_destination())
 	await _press(label)
+	_looks.clear()
+
+
+func _mid_screen() -> Vector2:
+	return (game.get_viewport().get_visible_rect().size / 2.0).floor()
+
+
+# A left click through the WINDOW, down to the ring (test_execute_refusal's way in), at a point of the
+# game's own 1280x720. Handing it to the game view directly never arrives.
+func _mouse_click(at: Vector2, double_click := false) -> void:
+	var view: Viewport = game.get_viewport()
+	var container := _main.get_node("GameContainer") as Control
+	var on_screen := container.get_global_rect().position + view.get_final_transform() * at
+	var motion := InputEventMouseMotion.new()
+	motion.position = on_screen
+	motion.global_position = on_screen
+	Input.parse_input_event(motion)
+	for pressed: bool in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.pressed = pressed
+		event.button_mask = MOUSE_BUTTON_MASK_LEFT if pressed else 0
+		event.double_click = double_click and pressed
+		event.position = on_screen
+		event.global_position = on_screen
+		Input.parse_input_event(event)
+	Input.flush_buffered_events()
+	await await_idle_frame()
+
+
+func _assert_no_ring_and_no_look() -> void:
+	assert_object(MenuDrive.controller_of(game)).override_failure_message("a ring opened").is_null()
+	assert_array(_looks).override_failure_message("no ring opened, yet the camera was sent to %s" % [_looks]).is_empty()
 
 
 func test_a_queued_move_opens_the_units_ring() -> void:
@@ -89,6 +135,68 @@ func test_a_queued_move_opens_the_units_ring() -> void:
 	assert_object(ring.local_unit).is_same(unit)
 	assert_object(game.selected_unit).is_same(unit)
 	assert_int(game.game_state).is_equal(game.GameState.TILE_SELECTED)
+
+
+# One place on screen wherever the tile was, over the tile the unit will stand on (dev, 2026-12-28).
+func test_the_camera_goes_to_the_move_and_the_ring_sits_mid_screen() -> void:
+	var unit := _spawn_player(START)
+	await _plan(unit)
+	game._on_left_click(DEST)
+	await await_idle_frame()   # the ring clamps itself onto the screen a frame after it opens
+
+	assert_array(_looks).override_failure_message(
+			"the camera was asked to look at %s, not once at the move's tile" % [_looks]).is_equal([DEST])
+	assert_vector(MenuDrive.controller_of(game)._centre).is_equal(_mid_screen())
+
+
+func test_clicking_a_unit_yourself_leaves_the_camera_alone() -> void:
+	var unit := _spawn_player(START)
+	game._on_left_click(unit.movement.cell)
+
+	assert_object(MenuDrive.controller_of(game)).is_not_null()
+	assert_array(_looks).override_failure_message("a click on the unit moved the camera").is_empty()
+
+
+# The ring is mid-screen and the pointer is still on the tile, so the second press of a double click
+# would pick whichever slice lies that way. Every direction, because some slice lies in each.
+func test_the_second_half_of_the_opening_double_click_picks_nothing() -> void:
+	var unit := _spawn_player(START)
+	for way: Vector2 in [Vector2.UP, Vector2.RIGHT, Vector2.DOWN, Vector2.LEFT]:
+		await _plan(unit)
+		game._on_left_click(DEST)
+		await await_idle_frame()
+		var ring := MenuDrive.controller_of(game)
+		await _mouse_click(_mid_screen() + way * 300.0, true)
+
+		assert_object(MenuDrive.controller_of(game)).override_failure_message(
+				"a press toward %s closed the ring or picked from it" % way).is_same(ring)
+		if not is_instance_valid(ring):
+			return
+		assert_int(ring._levels.size()).override_failure_message(
+				"a press toward %s opened a category" % way).is_equal(1)
+		assert_vector(unit.get_projected_destination()).override_failure_message(
+				"a press toward %s cost the move" % way).is_equal(DEST)
+		game.main_action_menu.close_ring()
+		await await_idle_frame()
+		game._on_queue_cancel_requested(unit.squad.action_queue[0])
+
+
+# Two quick picks inside the ring arrive flagged as a double click too, and the second still counts.
+func test_a_quick_second_click_inside_the_ring_still_picks() -> void:
+	var unit := _spawn_player(START)
+	await _plan(unit)
+	game._on_left_click(DEST)
+	await await_idle_frame()
+	var ring := MenuDrive.controller_of(game)
+	var attack := MenuDrive.first_leaf_under(ring.level_nodes(), MenuDrive.kit_category())
+	var path := MenuDrive.path_to(ring.level_nodes(), String(attack.get("name", "")))
+	assert_array(path).override_failure_message("fixture: the attack is not one ring in").has_size(2)
+	await _mouse_click(ring.point_in_slice(path[0]))
+	await _mouse_click(ring.point_in_slice(path[1]), true)
+
+	assert_int(game.game_state).override_failure_message("the quick second click was swallowed").is_equal(
+			game.GameState.ATTACK_TARGETING)
+	assert_vector(unit.get_projected_destination()).is_equal(DEST)
 
 
 # The point of the whole thing, and where the clear_selection() trap would bite: the pick has to land
@@ -133,7 +241,7 @@ func test_a_click_that_queues_nothing_opens_no_ring() -> void:
 
 	assert_int(game.game_state).is_equal(game.GameState.IDLE)
 	assert_bool(unit.has_action_type_queued(BaseAction.ActionType.MOVE)).is_false()
-	assert_object(MenuDrive.controller_of(game)).is_null()
+	_assert_no_ring_and_no_look()
 
 
 func test_right_clicking_out_of_the_pick_opens_no_ring() -> void:
@@ -142,7 +250,7 @@ func test_right_clicking_out_of_the_pick_opens_no_ring() -> void:
 	game._on_right_click()
 
 	assert_int(game.game_state).is_equal(game.GameState.IDLE)
-	assert_object(MenuDrive.controller_of(game)).is_null()
+	_assert_no_ring_and_no_look()
 
 
 # A main action already queued: the ring could offer no other, and the queue refuses the move too.
@@ -155,7 +263,7 @@ func test_with_the_main_action_queued_no_ring_opens() -> void:
 	game.enter_move_mode(unit)
 	game._on_left_click(DEST)
 
-	assert_object(MenuDrive.controller_of(game)).is_null()
+	_assert_no_ring_and_no_look()
 
 
 # ...and the half of that rule the queue gate would otherwise hide: the door itself refuses.
@@ -168,8 +276,9 @@ func test_the_door_itself_asks_whether_a_main_action_is_left() -> void:
 	await await_idle_frame()
 
 	_queue_attack(unit)
+	_looks.clear()
 	game._open_ring_after_move(unit)
-	assert_object(MenuDrive.controller_of(game)).is_null()
+	_assert_no_ring_and_no_look()
 
 
 func test_a_group_move_opens_no_ring() -> void:
@@ -182,7 +291,7 @@ func test_a_group_move_opens_no_ring() -> void:
 
 	assert_vector(leader.get_projected_destination()).override_failure_message(
 			"fixture: the formation was not queued").is_equal(DEST)
-	assert_object(MenuDrive.controller_of(game)).is_null()
+	_assert_no_ring_and_no_look()
 
 
 func test_the_setting_turns_it_off() -> void:
@@ -193,4 +302,4 @@ func test_the_setting_turns_it_off() -> void:
 
 	assert_vector(unit.get_projected_destination()).is_equal(DEST)
 	assert_int(game.game_state).is_equal(game.GameState.IDLE)
-	assert_object(MenuDrive.controller_of(game)).is_null()
+	_assert_no_ring_and_no_look()
