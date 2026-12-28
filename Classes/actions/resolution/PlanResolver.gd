@@ -503,19 +503,25 @@ static func _break_watch_on(target: Unit, plan: ResolvedPlan, outcome: ResolvedO
 # let the arc grow the watched cells with every trigger. Its tile effect lands where the watch froze it
 # (#894), never re-placed, since the sweep walks paths and an effect shape is not one.
 #
+# IT PASSES OVER A DOWNED BODY (#1654, dev 2026-12-27), either side's: _standing_unit_at tells the walk
+# nobody is there. The skip belongs to STOPPING AT THE FIRST HIT, not to Overwatch: what the shot drops
+# (drop_payloads) and the current it starts (Conduction.caught) gather for themselves and still catch
+# bodies, and a watch that ever hit a true area would have to catch them too (dev, 2026-12-28). An
+# ordinary aim never asks this, so a body still stops an ordinary single-target attack.
+#
 # It fires the form the watch chose when it ARMED (#695 R6, Watch.fires), whatever the ground is now.
 static func _derive_watch_shot(watch: Watch, entrant: Unit, board: BoardContext, hypo: Dictionary) -> Array[AttackAction]:
 	var paths := watch.paths()
 	var firing := watch.fires()
 	var arrival := Reach.travel_facings(watch.anchor_cell, watch.aim_cell, firing, Conduction._tiles_of(paths))
 	var reach := Conduction.sweep_paths(watch.watcher, firing, paths, board, hypo,
-			PlanResolver.unit_threaded_at.bind(board, hypo), arrival)
+			PlanResolver._standing_unit_at.bind(board, hypo), arrival)
 	if firing.lays_effect_apart():
 		reach.effect = watch.effect_cells.duplicate()
 	var group: Array[AttackAction] = []
 	if reach.victims.is_empty():
-		# #47's rule: a shot with nobody left in the footprint still resolves as a cell attack. Only
-		# reachable through a chain that shoved the crosser out before this watch fired.
+		# #47's rule: a shot with nobody left standing in the footprint still resolves as a cell attack.
+		# Only reachable through a chain that shoved the crosser out before this watch fired.
 		var cell_shot := AttackAction.create(watch.watcher, watch.anchor_cell, null, watch.aim_cell)
 		cell_shot.fired_attack = firing
 		cell_shot.footprint = reach.cells
@@ -539,6 +545,16 @@ static func _derive_watch_shot(watch: Watch, entrant: Unit, board: BoardContext,
 static func unit_threaded_at(cell: Vector2i, board: BoardContext, hypo: Dictionary) -> Unit:
 	for unit: Unit in board.units:
 		if is_instance_valid(unit) and projected_position(unit, hypo) == cell:
+			return unit
+	return null
+
+
+# unit_threaded_at for a watch shot's own walk: whoever still STANDS on `cell` this far into the pass,
+# never a body (projected_lifecycle, so one felled earlier in the same pass counts). See _derive_watch_shot.
+static func _standing_unit_at(cell: Vector2i, board: BoardContext, hypo: Dictionary) -> Unit:
+	for unit: Unit in board.units:
+		if is_instance_valid(unit) and projected_position(unit, hypo) == cell \
+				and projected_lifecycle(unit, hypo) == Unit.LifecycleState.ACTIVE:
 			return unit
 	return null
 

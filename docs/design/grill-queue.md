@@ -28,7 +28,6 @@ This began as a sweep on 2026-12-26, after several picks turned out to be left o
 - **After a move, [#421](https://github.com/Phaazoid/Godoiosis/issues/421)** (2026-08-20). Should the action menu open by itself? Suggested: yes, with a setting to turn it off.
 - **Pause menu order, [#724](https://github.com/Phaazoid/Godoiosis/issues/724).** Suggested: both exits together at the bottom.
 - **Queue progress, [#462](https://github.com/Phaazoid/Godoiosis/issues/462)** (indicator ruled 2026-08-21, its look never picked). Suggested: mark the playing row and dim the finished ones. The queue groups by section and plays in another order, so the mark may jump.
-- **Overwatch and downed bodies, [#1654](https://github.com/Phaazoid/Godoiosis/issues/1654)** (closed; asked 2026-11-11). Should the shot pass over a downed body? Today the body takes it, which follows [#1040](https://github.com/Phaazoid/Godoiosis/issues/1040). Suggested: pass over.
 - **Path arrows, [#227](https://github.com/Phaazoid/Godoiosis/issues/227)** (**answered** 2026-08-14, never built). Flat or standing: he asked for a button to swap them. Suggested: build the switch.
 - **Health cubes, [PR #1650](https://github.com/Phaazoid/Godoiosis/pull/1650).** They turn to face the camera, against an earlier ruling that they hold still. Suggested: keep it and correct the written rule.
 - **High ground for air casters, [#783](https://github.com/Phaazoid/Godoiosis/issues/783).** Suggested: a neighbour at least one full level lower.

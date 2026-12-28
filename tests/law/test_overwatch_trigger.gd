@@ -536,24 +536,183 @@ func test_a_unit_shoved_in_after_the_watch_is_set_trips_it() -> void:
 	_break_volleys(plan)
 
 
-# A BODY NEARER THE WATCHER TAKES AN ENTRANT'S SHOT -- the issue's second watch, measured. A downed
-# body does not trip a watch, but every watch shot stops at the first valid victim on its path
-# (#1040), and RulesService.is_attack_victim counts a body. Pinned as it stands; whether a watch shot
-# should pass over a body is put to the dev on #1654.
-func test_a_body_in_front_takes_the_shot_an_entrant_trips() -> void:
-	var watcher := _watcher(Vector2i(0, 0))
-	var lane: Array[Vector2i] = [Vector2i(1, 0), Vector2i(2, 0), Vector2i(3, 0)]
-	watcher.arm_watch(Vector2i(0, 0), Vector2i(1, 0), lane, _main_of(watcher))
-	var body := H.spawn_solo(self, _sm, PLAYER, Vector2i(1, 0), {Stats.Stat.MHP: 60}, false)
+# ==============================================================================
+#  A watch shot passes over a downed body (#1654, dev 2026-12-27)
+# ==============================================================================
+# Only the stop at the first hit skips it: what the shot drops and the current it starts still catch a
+# body (dev, 2026-12-28), and an ordinary aim is stopped by one as it always was.
+
+const LANE: Array[Vector2i] = [Vector2i(1, 0), Vector2i(2, 0), Vector2i(3, 0)]
+
+
+# A watcher at (0,0) watching LANE as one path, nearest cell first.
+func _lane_watcher(power := 6) -> Unit:
+	var watcher := _watcher(Vector2i(0, 0), power)
+	watcher.arm_watch(Vector2i(0, 0), LANE[0], LANE, _main_of(watcher))
+	return watcher
+
+
+func _body(faction: Team.Faction, cell: Vector2i) -> Unit:
+	var body := H.spawn_solo(self, _sm, faction, cell, {Stats.Stat.MHP: 60}, false)
 	body.lifecycle_state = Unit.LifecycleState.DOWNED
+	return body
+
+
+# Somebody who steps from beside the lane's far end into it.
+func _crosser() -> Unit:
 	var crosser := H.spawn_solo(self, _sm, PLAYER, Vector2i(3, 1), {Stats.Stat.MHP: 60}, false)
+	crosser.squad._queue_action(_step_in(crosser))
+	return crosser
+
+
+func _step_in(unit: Unit) -> MoveAction:
 	var walk := MoveAction.new()
-	walk.init(crosser, [Vector2i(3, 1), Vector2i(3, 0)], null)
-	crosser.squad._queue_action(walk)
+	walk.init(unit, [unit.movement.cell, unit.movement.cell + Vector2i(0, -1)], null)
+	return walk
+
+
+func _targets(shots: Array[AttackAction]) -> Array[Unit]:
+	var hit: Array[Unit] = []
+	for shot in shots:
+		hit.append(shot.target)
+	return hit
+
+
+# The issue's second watch: the body lay nearer the watcher and took the shot the entrant tripped.
+func test_a_body_in_front_does_not_take_the_shot_an_entrant_trips() -> void:
+	var watcher := _lane_watcher()
+	var body := _body(PLAYER, LANE[0])
+	var crosser := _crosser()
 
 	var plan := _sm.resolve_plan(crosser.squad, _board_with([watcher, body, crosser]))
 
-	assert_int(plan.watch_shots.size()).is_equal(1)
+	assert_array(_targets(plan.watch_shots)).is_equal([crosser] as Array[Unit])
 	assert_object(plan.watch_shots[0].triggered_by).is_same(crosser)
-	assert_object(plan.watch_shots[0].target).is_same(body)
+	_break_volleys(plan)
+
+
+# Either side's body. The attack hits allies, so a STANDING ally there does take the shot -- which is
+# what says the downed one was skipped for being down.
+func test_the_watchers_own_downed_ally_is_passed_over_too() -> void:
+	for downed: bool in [true, false]:
+		var watcher := _lane_watcher()
+		_main_of(watcher).hits_allies = true
+		var ally := _body(ENEMY, LANE[0])
+		if not downed:
+			ally.lifecycle_state = Unit.LifecycleState.ACTIVE
+		var crosser := _crosser()
+
+		var plan := _sm.resolve_plan(crosser.squad, _board_with([watcher, ally, crosser]))
+
+		assert_array(_targets(plan.watch_shots)).override_failure_message(
+				"ally downed: %s" % downed).is_equal([crosser if downed else ally] as Array[Unit])
+		_break_volleys(plan)
+
+
+# "Downed" is asked of the PASS: the first walker is felled in the lane by an older watch, and the
+# second walker's shot goes past them although the live board still has them standing.
+func test_a_unit_downed_earlier_in_the_same_pass_is_passed_over() -> void:
+	var feller := _watcher(Vector2i(1, 5), 8)
+	feller.arm_watch(Vector2i(1, 5), LANE[0], [LANE[0]] as Array[Vector2i], _main_of(feller))
+	var watcher := _lane_watcher()
+	var first := H.spawn_solo(self, _sm, PLAYER, Vector2i(1, 1), {Stats.Stat.MHP: 6}, false)
+	first.squad._queue_action(_step_in(first))
+	var second := H.spawn_solo(self, _sm, PLAYER, Vector2i(3, 1), {Stats.Stat.MHP: 60}, false)
+	_sm.join_squad(second, first.squad)
+	first.squad._queue_action(_step_in(second))
+
+	var plan := _sm.resolve_plan(first.squad, _board_with([feller, watcher, first, second]))
+
+	assert_int(PlanResolver.projected_lifecycle(first, plan.hypo)).override_failure_message(
+			"fixture: the older watch did not fell the first walker").is_equal(Unit.LifecycleState.DOWNED)
+	assert_bool(first.is_active()).is_true()
+	assert_array(_targets(plan.watch_shots)).is_equal([first, second] as Array[Unit])
+	assert_object(plan.watch_shots[1].actor).is_same(watcher)
+	_break_volleys(plan)
+
+
+# The contrast, and the rule everywhere else: the same lane fired as an ORDINARY single-target swing
+# stops at the body.
+func test_an_ordinary_single_target_attack_still_stops_at_a_body() -> void:
+	var attacker := H.spawn_solo(self, _sm, ENEMY, Vector2i(0, 0), {Stats.Stat.STR: 4}, true, 6)
+	var swing := _main_of(attacker)
+	swing.max_range = 0
+	swing.swing = true
+	swing.attack_shape = P.pathed([[Vector2i(0, -1), Vector2i(0, -2), Vector2i(0, -3)] as Array[Vector2i]])
+	assert_bool(swing.is_single_target_swing()).is_true()
+	var body := _body(PLAYER, LANE[0])
+	var stander := H.spawn_solo(self, _sm, PLAYER, LANE[2], {Stats.Stat.MHP: 60}, false)
+	attacker.squad._queue_action(AttackAction.declare(attacker, Vector2i(0, 0), LANE[0]))
+
+	var plan := _sm.resolve_plan(attacker.squad, _board_with([attacker, body, stander]))
+
+	assert_array(_targets(plan.attacks)).is_equal([body] as Array[Unit])
+	_break_volleys(plan)
+
+
+# A BLAST the shot drops is an area, so it catches the body beside the crosser it went off on.
+func test_a_blast_the_shot_drops_still_hits_a_body() -> void:
+	var watcher := _lane_watcher()
+	var blast := WeaponAttackData.new()
+	blast.power = 4
+	P.stamped(blast, 1, [Vector2i.ZERO, Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT] as Array[Vector2i])
+	blast.swing = false
+	_main_of(watcher).payload = blast
+	var body := _body(PLAYER, LANE[1])
+	var crosser := _crosser()
+
+	var plan := _sm.resolve_plan(crosser.squad, _board_with([watcher, body, crosser]))
+
+	assert_object(plan.watch_shots[0].target).override_failure_message(
+			"the shot itself stopped at the body").is_same(crosser)
+	var blasted: Array[AttackAction] = []
+	for shot in plan.watch_shots:
+		if shot.dropped_by != null:
+			blasted.append(shot)
+	assert_array(_targets(blasted)).override_failure_message(
+			"the blast ignored the body").contains([body, crosser])
+	_break_volleys(plan)
+
+
+class _WaterBoard extends BoardContext:
+	func terrain_kind_at(cell: Vector2i) -> Terrain.Kind:
+		return Terrain.Kind.WATER if LANE.has(cell) else Terrain.Kind.GRASS
+
+
+# A CURRENT asks nothing but who is in the water, so it catches the body the shot went over.
+func test_a_current_the_shot_starts_still_hits_a_body() -> void:
+	var watcher := _lane_watcher()
+	_main_of(watcher).elemental_damage_type = Elemental.Element.SHOCK
+	var body := _body(PLAYER, LANE[0])
+	var crosser := _crosser()
+	var units: Array[Unit] = [watcher, body, crosser]
+
+	var plan := _sm.resolve_plan(crosser.squad, _WaterBoard.new(_sm.grid, units, _sm))
+
+	assert_array(_targets(plan.watch_shots)).is_equal([crosser, body] as Array[Unit])
+	assert_bool(plan.watch_shots[0].direct).is_true()
+	assert_bool(plan.watch_shots[1].direct).override_failure_message(
+			"the body was hit by the shot, not by its current").is_false()
+	_break_volleys(plan)
+
+
+# With only a body left on the path the shot hits NOBODY: a cell attack (#47), and resolving it must
+# not find the body again from the cells it covers. Asked of the derivation itself, because the pass
+# only gets here through a chain that throws the crosser out of the lane first.
+func test_a_lane_holding_only_a_body_resolves_as_a_shot_at_nobody() -> void:
+	var watcher := _lane_watcher()
+	var body := _body(PLAYER, LANE[0])
+	var gone := H.spawn_solo(self, _sm, PLAYER, Vector2i(3, 3), {Stats.Stat.MHP: 60}, false)
+	var board := _board_with([watcher, body, gone])
+	var plan := ResolvedPlan.new()
+
+	var group := PlanResolver._derive_watch_shot(watcher.watch, gone, board, plan.hypo)
+	PlanResolver.resolve_attack_group(group, plan, plan.hypo, [] as Array[ElementalReaction], board,
+			[] as Array[TerrainReaction])
+
+	assert_int(group.size()).is_equal(1)
+	assert_object(group[0].target).is_null()
+	assert_array(group[0].struck_cells).is_equal(LANE)
+	assert_int(PlanResolver.projected_lifecycle(body, plan.hypo)).is_equal(Unit.LifecycleState.DOWNED)
+	assert_int(PlanResolver.state_of(body, plan.hypo).get_current_hp()).is_equal(body.get_current_hp())
 	_break_volleys(plan)
