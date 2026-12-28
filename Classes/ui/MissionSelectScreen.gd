@@ -42,6 +42,7 @@ signal quit_chosen
 
 const BUTTON_WIDTH := 360
 const LIST_ROW_HEIGHT := 40
+const QUIT_GAP := 8   # over Quit Game, on top of the column's own separation
 
 # The dev gallery (#1689).
 const GALLERY_COLUMNS := 5
@@ -170,7 +171,8 @@ func _build(mission_paths: Array[String], other_paths: Array[String], dev_tools 
 	_add_fixed_rows(column, dev_tools)
 
 
-# The rows under the board list, shared by both layouts so neither can lose one.
+# The rows under the board list, shared by both layouts so neither can lose one. The rows the pause
+# card also has come in its order (#724, PauseMenu._build).
 func _add_fixed_rows(column: Container, dev_tools: bool) -> void:
 	# The way back into a saved battle (#144). Only offered when a slot is actually filled --
 	# unlike the pause menu's greyed row, a stranger on the title screen with no saves has
@@ -186,13 +188,13 @@ func _add_fixed_rows(column: Container, dev_tools: bool) -> void:
 
 	column.add_child(HSeparator.new())
 
-	# The reference page (#135): readable before ever starting a mission, so a stranger can meet
-	# the vocabulary before the vocabulary meets them.
-	_add_button(column, "Glossary", func(): glossary_chosen.emit())
-
 	# The options page (#350), beside the reference page and for the same reason -- a preference
 	# set before the first mission is one the player never has to pause to find.
 	_add_button(column, "Settings", func(): settings_chosen.emit())
+
+	# The reference page (#135): readable before ever starting a mission, so a stranger can meet
+	# the vocabulary before the vocabulary meets them.
+	_add_button(column, "Glossary", func(): glossary_chosen.emit())
 
 	# Who made what in this build (#139). Two of its rows are licence CONDITIONS rather than
 	# courtesies, so this row is what keeps the build inside the terms it was granted under.
@@ -201,6 +203,12 @@ func _add_fixed_rows(column: Container, dev_tools: bool) -> void:
 	# Someone who bounces off this screen without ever starting a mission still has something to
 	# tell us, and it is the one thing a mid-battle pause menu can never collect (#131).
 	_add_button(column, "Send Feedback", func(): feedback_chosen.emit())
+
+	# The way out stands apart at the bottom, as it does on the pause card.
+	var gap := Control.new()
+	gap.custom_minimum_size.y = QUIT_GAP
+	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_child(gap)
 	_add_button(column, "Quit Game", func(): quit_chosen.emit(), Color(0.85, 0.6, 0.6))
 
 func _add_section(parent: Control, text: String) -> void:

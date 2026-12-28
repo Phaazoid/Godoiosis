@@ -121,3 +121,23 @@ func test_the_feedback_button_is_on_screen() -> void:
 		+ "which is why the title screen reads as having no feedback door.")
 		% [bottom, room, bottom - room]) \
 		.is_less_equal(room)
+
+
+# The rows the pause card also has come in its order, and Quit Game stands apart below them (#724).
+func test_the_fixed_rows_keep_the_pause_cards_order() -> void:
+	var rows: Array[Button] = []
+	for label: String in ["Settings", "Glossary", "Credits", "Send Feedback", "Quit Game"]:
+		var button := _button_named(_column(_title_screen()), label)
+		assert_object(button).override_failure_message("the title screen has no '%s' row" % label).is_not_null()
+		rows.append(button)
+	var gaps: Array[float] = []
+	for i in range(1, rows.size()):
+		gaps.append(rows[i].global_position.y - rows[i - 1].get_global_rect().end.y)
+	assert_float(gaps[0]).override_failure_message(
+			"the rows are not in this order from the top").is_greater_equal(0.0)
+	assert_float(gaps[1]).is_equal_approx(gaps[0], 0.5)
+	assert_float(gaps[2]).is_equal_approx(gaps[0], 0.5)
+	assert_float(gaps[3]).override_failure_message(
+			"Quit Game does not stand apart from the rows above it").is_greater(gaps[0])
+	assert_float(rows[4].get_global_rect().end.y).override_failure_message(
+			"Quit Game is below the bottom edge").is_less_equal(_view.get_visible_rect().size.y)

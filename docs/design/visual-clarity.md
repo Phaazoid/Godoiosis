@@ -3588,15 +3588,14 @@ again the same day, with that rule built)*. It is still ONE
 `visible` — the cinematic is the button's hide term and #541 its content term, the shape the other
 three surfaces already had (see *So the End Turn button stopped waiting* above).
 
-**2. The pause list is a build history, not a decision
-([#724](https://github.com/Phaazoid/Godoiosis/issues/724)).** `PauseMenu._build`'s `_add_button` sequence
-*is* the order, and each row was appended as it was built — #132, #144, #135, #350, #131. The symptom:
-**Return to Title sits above Glossary, Settings and Report**, three read-only detours that
-`game._open_pause_menu` deliberately hands straight back to this same card, so the row that leaves the
-board is in the middle of rows that cost nothing, and the two exits are split apart by them. Two things
-whoever reorders it should know: `ModalCard._build_button_row` offers **one** `BoxContainer` with a single
-separation, so grouping into blocks is real work; and `tests/ui/test_pause_menu.gd` fires `chosen`
-directly by design, so it asserts **nothing** about row order in either direction.
+**2. The pause list has a chosen order
+([#724](https://github.com/Phaazoid/Godoiosis/issues/724), BUILT 2026-12-28).** It was a build history:
+each row had been appended as it was made, so Return to Title sat above three read-only pages and the
+two exits were split apart. Now the rows stand in three groups with a small gap between them: this
+mission (Resume, Restart Mission, Save Game, Load Game), pages that come straight back to the card
+(Settings, Glossary, Report a Bug / Feedback), and the ways out (Return to Title, Quit Game), last. The
+main menu's fixed rows follow the same order where they share rows, with Quit Game alone at the bottom.
+`tests/ui/test_pause_menu.gd` reads the order and the gaps off the built card.
 
 **3. Esc opens the pause menu everywhere, except the title screen
 ([#723](https://github.com/Phaazoid/Godoiosis/issues/723), BUILT 2026-09-07).** Esc used to fork on

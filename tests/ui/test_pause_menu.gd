@@ -136,6 +136,43 @@ func test_restart_is_offered_only_when_there_is_a_file_to_reload() -> void:
 	await _frames(4)
 
 
+# The order is a decision since #724 (dev, 2026-12-27): the mission's rows, the pages that come back
+# here, then the ways out, with a wider gap between two groups than between two rows. Asked of a
+# mission, the one board that offers every row, so this also measures the card at its tallest.
+func test_the_rows_stand_in_the_chosen_order_and_groups_and_fit_the_screen() -> void:
+	game.scenario_manager.last_loaded_path = FAKE_MISSION
+	game._open_pause_menu()
+	await _frames(4)
+
+	var rows: Array[Button] = []
+	var labels: Array[String] = []
+	for node: Node in _menu().find_children("*", "Button", true, false):
+		rows.append(node as Button)
+		labels.append((node as Button).text)
+	assert_array(labels).is_equal(["Resume", "Restart Mission", "Save Game", "Load Game",
+			"Settings", "Glossary", "Report a Bug / Feedback", "Return to Title", "Quit Game"])
+
+	var gaps: Array[float] = []
+	for i in range(1, rows.size()):
+		gaps.append(rows[i].global_position.y - rows[i - 1].get_global_rect().end.y)
+	var inside: float = gaps[0]
+	for i in gaps.size():
+		var next: String = labels[i + 1]
+		if next == "Settings" or next == "Return to Title":
+			assert_float(gaps[i]).override_failure_message(
+					"no wider gap above '%s', so the groups do not read as groups" % next).is_greater(inside)
+		else:
+			assert_float(gaps[i]).is_equal_approx(inside, 0.5)
+
+	var panel := _menu().find_children("*", "PanelContainer", true, false)[0] as PanelContainer
+	var room: float = _menu().get_viewport().get_visible_rect().size.y
+	assert_float(panel.get_combined_minimum_size().y).override_failure_message(
+			"the pause card is taller than the screen").is_less_equal(room)
+
+	_menu().chosen.emit(PauseMenu.Choice.RESUME)
+	await _frames(4)
+
+
 # ==============================================================================
 #  Save and Load (#144). Redirected save_dir, same discipline as test_save_slots.gd:
 #  these cases must never read or write the dev's real slots.
