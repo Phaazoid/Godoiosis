@@ -80,8 +80,8 @@ func _refresh_status_icons():
 	if unit.awaits_rescue():
 		# A drowning body wears the downed glyph until it has its own look (#1657).
 		_add_status_icon(StateIcons.DOWNED)
-		if unit.downed_turns_remaining > 0:
-			_add_status_count(unit.downed_turns_remaining)
+		if unit.rescue_turns() > 0:
+			_add_status_count(unit.rescue_turns())
 	elif unit.wears_wounded():
 		# Standing again after a down (#1174); a body's DOWN glyph already says it.
 		_add_status_icon(StateIcons.WOUNDED)

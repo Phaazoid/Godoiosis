@@ -1471,6 +1471,8 @@ func _describe_row(section: String, action: BaseAction, depth: int) -> Dictionar
 		events.append("falls %d" % r.fall_levels)
 	if r.drowned:
 		events.append("drowns")
+	if r.ashore:
+		events.append("ashore")
 	if r.removed:
 		events.append("into the void")
 	if r.fizzled:
@@ -1883,12 +1885,12 @@ func _on_round_completed() -> void:
 
 
 func _on_turn_started(faction: Team.Faction) -> void:
-	# The bodies whose clock this start may run out, by line, since a body that dies is freed. A
-	# drowning one (#1657) drowns rather than bleeds out.
+	# The bodies whose clock this start may run out, by line, since a body that dies is freed. One the
+	# water kills first drowns, downed or not (#1779); any other bleeds out.
 	var bodies := {}
 	for unit in live_units():
 		if unit.awaits_rescue() and unit.get_faction() == faction:
-			bodies[unit] = "%s %s" % [handle_for(unit), "drowns" if unit.is_drowning() else "bleeds out"]
+			bodies[unit] = "%s %s" % [handle_for(unit), "drowns" if unit.drowns_first() else "bleeds out"]
 	# The game's own hand-off rule (#1365), so a downed faction is passed over here exactly as there.
 	var start := TurnBoundary.start_turn(faction, live_units(), squad_manager, func() -> bool:
 		return mission_tag() != "")

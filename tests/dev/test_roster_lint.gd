@@ -109,10 +109,12 @@ func test_battle_state_on_a_roster_entry_is_found_and_named() -> void:
 	entry.stats = {Stats.Stat.STR: 9}
 	entry.in_crisis = true
 	entry.downed_turns_remaining = 2
+	entry.water_turns_remaining = 2
 	var findings := RosterLint.check(_roster_of(entry))
 	assert_int(findings.size()).override_failure_message(_texts(findings)).is_equal(1)
 	assert_str(findings[0]["text"]).contains("in_crisis")
 	assert_str(findings[0]["text"]).contains("downed_turns_remaining")
+	assert_str(findings[0]["text"]).contains("water_turns_remaining")
 
 
 func test_an_empty_entry_is_found_rather_than_crashing() -> void:

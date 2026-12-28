@@ -7,6 +7,7 @@ const INSULATED_POPUP := "Insulated!"
 # form: they are what floats over the unit and what a bug report prints, where there is room.
 const FELL_POPUP := "Fell %d!"
 const DROWNING_POPUP := "Drowning!"
+const ASHORE_POPUP := "Ashore!"   # shoved out of the water it was in (#1779)
 const VOID_POPUP := "Into the void!"
 const HELD_POPUP := "Held %d!"   # #120: tiles of a shove the target's weight absorbed
 const FIZZLED_POPUP := "Fizzled!"   # a carving whose argument was not present (CellSubstances)
@@ -340,7 +341,7 @@ static func resolve_move(action: MoveAction, plan: ResolvedPlan, hypo: Dictionar
 		# drowns its walker on the live ground, so this is ice a walk shot melted. It goes under here,
 		# after the soaking (so the sinking adds no second WET) and before the step's shots, and walks
 		# no further, Crisis or not.
-		var drowned := board != null and not plan.has_sunk(mover) \
+		var drowned := board != null and not _still_under(mover, plan, hypo) \
 				and RulesService.drowns_in(walk[i], state_of(mover, hypo), board)
 		if drowned:
 			_go_under(SinkAction.make(state_of(mover, hypo), walk[i], action, false), plan, hypo)
@@ -856,8 +857,8 @@ static func _resolve_one(action: AttackAction, plan: ResolvedPlan, reactions: Ar
 	# Drowning (#116, redesigned by #1657). The water is NOT damage and names no rung: the ladder below
 	# reads the blow alone, so going under can never set the Crisis gambit off. It is a lifecycle door
 	# of its own (LethalityRules.go_under, after the rung lands): a standing body goes DROWNING with its
-	# health, a downed one stays down on the water's clock. Not the void's outright removal either: it
-	# is a clock a rescuer can answer (RescueAction hauls the body out).
+	# health, a downed one stays down, and either way the water's own countdown starts (#1779). Not the
+	# void's outright removal either: it is a clock a rescuer can answer (RescueAction hauls the body out).
 	if landing != null and landing.drowned:
 		outcome.drowned = true
 		outcome.popups.append(DROWNING_POPUP)
@@ -892,12 +893,20 @@ static func _resolve_one(action: AttackAction, plan: ResolvedPlan, reactions: Ar
 	var takes_limb := LethalityRules.severs(body, outcome.damage - outcome.non_blow(), outcome.lethality)
 	LethalityRules.land_rung(body, outcome.lethality, outcome.damage)
 	outcome.target_hp_after = LethalityRules.hp_after(outcome.lethality, outcome.hp_before, outcome.damage)
+	# OUT of the water (#1779): a body in its grip that the shove landed somewhere it does not drown. A
+	# killing blow or a void leaves nobody to come ashore, and both read KILLED by here.
+	if landing != null and not landing.drowned and body.water_turns_remaining >= 0 \
+			and outcome.lethality != ResolvedOutcome.Lethality.KILLED:
+		outcome.ashore = true
+		outcome.popups.append(ASHORE_POPUP)
 	if takes_limb:
 		outcome.severed_limb = body.lose_next_limb()
 		outcome.target_hp_after = body.get_current_hp()   # the strip's re-clamp, where one bites
-	# ...and then the water, on whatever the blow left (AttackAction.land's order, #1657).
+	# ...and then the water, in or out, on whatever the blow left (AttackAction.land's order, #1657).
 	if outcome.drowned:
 		LethalityRules.go_under(body)
+	if outcome.ashore:
+		LethalityRules.leave_water(body)
 
 	# --- thread the hit's states forward (R4) ---
 	# Through the live body's own doors and in AttackAction.land's order, after the blow: the removes,
@@ -981,7 +990,8 @@ static func _states_after(held: Array[Elemental.State], removed: Array[Elemental
 # there (ruling 4) -- ice melted beneath them. Asked per cell the landing touches, before and after it:
 # "the landed ground drowns you and the ground before it did not". So a Waterwalker and shallow water
 # never drown, a unit shoved INTO water already drowned on the way in, and a refreeze later in the pass
-# closes over a body that has already gone under. A unit sinks at most once.
+# closes over a body that has already gone under. A unit sinks once, unless a shove brought it ashore
+# in between (_still_under).
 #
 # Called after every action the resolve resolves, as both hosts land after every action they play: a
 # member that does not close its volley lands nothing.
@@ -998,7 +1008,7 @@ static func settle_landing(played: BaseAction, plan: ResolvedPlan, hypo: Diction
 		for effect in landing:
 			touched[effect.cell] = true
 		for unit in ground.units:
-			if not is_instance_valid(unit) or plan.has_sunk(unit):
+			if not is_instance_valid(unit) or _still_under(unit, plan, hypo):
 				continue
 			if projected_lifecycle(unit, hypo) == Unit.LifecycleState.DEAD:
 				continue
@@ -1014,6 +1024,12 @@ static func settle_landing(played: BaseAction, plan: ResolvedPlan, hypo: Diction
 		var wets := RulesService.wets_in(cell, body, ground) \
 				and not Elemental.is_blocked(body.element_states, Elemental.State.WET)
 		_go_under(SinkAction.make(body, cell, played, wets), plan, hypo)
+
+
+# Did this pass already sink the unit, and is it in the water yet? Not one a shove has since brought
+# ashore (#1779): the floor can leave that one again.
+static func _still_under(unit: Unit, plan: ResolvedPlan, hypo: Dictionary) -> bool:
+	return plan.has_sunk(unit) and state_of(unit, hypo).water_turns_remaining >= 0
 
 
 # A sinking lands on the pass's copy of the body through SinkAction.execute's doors, and joins the plan.
@@ -1543,17 +1559,17 @@ static func projected_states(unit: Unit, hypo: Dictionary) -> Array[Elemental.St
 	# be writing into the pass -- or, worse, straight into the live unit's own states.
 	return state_of(unit, hypo).element_states.duplicate()
 
-# Does this pass MOVE the unit's rung -- the alarm's question (#313), re-asked against the hypo's own
+# Does this pass make the unit's rung WORSE -- the alarm's question (#313), re-asked against the hypo's own
 # baseline rather than the live unit (#354). DOWNED moves the lifecycle, KILLED moves it further, and CRISIS moves neither (it is never DOWNED, #158), which is why crisis is asked
-# separately. A unit already down, or already in Crisis, stays put and does not alarm. A hypo with no
-# copy is a unit the pass only moved, so its rung is where it started.
+# separately. A unit already down, or already in Crisis, stays put and does not alarm; nor does one a
+# shove brings ashore (#1779), whose lifecycle moves the other way (Unit.fell_rank). A hypo with no copy is a unit the pass only moved, so its rung is where it started.
 static func plan_fells(unit: Unit, hypo: Dictionary) -> bool:
 	if unit == null or not is_instance_valid(unit) or not hypo.has(unit):
 		return false
 	var h := hypo[unit] as _Hypo
 	if not h.has_copy():
 		return false
-	return h.state.lifecycle_state != h.start_lifecycle or (h.state.in_crisis and not h.start_in_crisis)
+	return Unit.fell_rank(h.state.lifecycle_state) > Unit.fell_rank(h.start_lifecycle) or (h.state.in_crisis and not h.start_in_crisis)
 
 # Does this pass change the unit at all -- WHO the readout is for (#354). Wholly internal to the
 # hypo, so the answer is settled when the plan is and cannot go false as execution applies the very

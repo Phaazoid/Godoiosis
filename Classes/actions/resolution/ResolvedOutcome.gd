@@ -93,10 +93,15 @@ var fall_levels: int = 0    # how far the unit actually FELL (#259 follow-up): t
 var insulated: bool = false
 # Into water this unit cannot stand in (#116): this hit's shove landed there, or (a SinkAction's
 # outcome) the floor left it. Since #1657 the water is not damage and not a rung -- it puts a standing
-# body into DROWNING and a downed one on the water's clock (LethalityRules.go_under / Unit.go_under),
-# after whatever the blow did. Recorded because nothing else can tell afterwards: the rung reads only
-# the blow. Never set beside `removed` — a VOID landing returns before the water is asked.
+# body into DROWNING and starts the water's countdown on any body (LethalityRules.go_under), after
+# whatever the blow did. Recorded because nothing else can tell afterwards: the rung reads only the
+# blow. Never set beside `removed` — a VOID landing returns before the water is asked.
 var drowned: bool = false
+# OUT of the water without a rescue (#1779): a body in the water's grip that this hit's shove landed
+# somewhere it does not drown. Its countdown ends, a drowning unit gets back up and a downed one stays
+# down (LethalityRules.leave_water), after whatever the blow did. Decided once, in the resolver;
+# execution and the readouts read it. Never beside `drowned`, `removed` or a KILLED rung.
+var ashore: bool = false
 # Shoved into a VOID (#259) — gone outright, the #116 kill doctrine. lethality reads KILLED so
 # every reader (AI removal tiers, the KILL icon, lifecycle_for → DEAD) lights up; this flag exists
 # because execution needs its own door — a 0-damage take_damage cannot kill an ACTIVE unit, so
@@ -152,12 +157,14 @@ func non_blow() -> int:
 	return damage if removed else 0
 
 # Which lifecycle this hit or sinking LEAVES its target in, from `current`: the rung's, then the
-# water's (#1657). The one answer for a reader holding only the outcome -- lifecycle_for reads the rung
-# alone and cannot see a drowning, which names no rung.
+# water's, in (#1657) or out (#1779). The one answer for a reader holding only the outcome --
+# lifecycle_for reads the rung alone and cannot see the water, which names no rung.
 func lifecycle_after(current := Unit.LifecycleState.ACTIVE) -> Unit.LifecycleState:
 	var after := LethalityRules.lifecycle_for(lethality, current)
 	if drowned and after == Unit.LifecycleState.ACTIVE:
 		return Unit.LifecycleState.DROWNING
+	if ashore and after == Unit.LifecycleState.DROWNING:
+		return Unit.LifecycleState.ACTIVE
 	return after
 
 # The HP a heal actually gave back (#46): heal_amount is the heal's whole size, and the max-HP cap ate

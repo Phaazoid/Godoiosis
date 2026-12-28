@@ -732,7 +732,9 @@ static func _build_entries() -> Dictionary:
 		"long": "A hit that would fell a unit downs it instead. A "
 			+ "downed unit is helpless: it dies when its %d-turn clock runs out, and a hit that "
 			% Unit.DOWNED_TURNS
-			+ "meets the health it has left finishes it early. Rescue stands it back up."}
+			+ "meets the health it has left finishes it early. Healing stops the clock, and rescue "
+			+ "stands it back up. In deep water it is on the water's clock as well, which healing "
+			+ "never stops: whichever runs out first kills it."}
 	# Its own state, not a down (#1657): the water takes no health and never sets off Crisis.
 	e[Term.DROWNING] = {"category": Category.LIFECYCLE, "title": "Drowning",
 		"short": "In water too deep to stand in: can't act, and drowns in %d turns unless rescued."
@@ -741,7 +743,8 @@ static func _build_entries() -> Dictionary:
 			+ "health, but it drowns when its %d-turn clock runs out, and healing does not stop "
 			% Unit.DROWNING_TURNS
 			+ "the clock. A rescuer beside the water drags it out, back on its feet at the health "
-			+ "it had. A downed body in the water has only %d turn." % Unit.DOWNED_IN_WATER_TURNS}
+			+ "it had. A shove that lands it on solid ground gets it out too. A downed unit in the "
+			+ "water has the same clock beside its own, and a shove out leaves it down."}
 	e[Term.WOUNDED] = {"category": Category.LIFECYCLE, "title": "Wounded",
 		"short": "This unit injures more easily",
 		"long": "After going down once, a unit becomes wounded.  A wounded unit can be maimed more easily."}

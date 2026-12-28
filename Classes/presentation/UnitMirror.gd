@@ -1129,8 +1129,8 @@ func _sync_bar(unit: Unit, sprite: UnitSprite3D, bar: UnitHealthBar, hovered: bo
 	# is DOWNED with no clock, and one gate for both hid it entirely. Lifecycle drives the glyph;
 	# the count keeps the hover card's own `> 0`, since the clock emits 0 in the instant before the
 	# body is lost.
-	var downed := unit.awaits_rescue()   # the drowning clock too (#1657)
-	var downed_turns: int = unit.downed_turns_remaining if downed else -1
+	var downed := unit.awaits_rescue()   # the water's countdown too, whichever kills first (#1779)
+	var downed_turns: int = unit.rescue_turns() if downed else -1
 	var row: Array[Texture2D] = StateIcons.textures_for(_states_shown(unit))
 	if downed:
 		row.append(StateIcons.DOWNED)

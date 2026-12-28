@@ -251,7 +251,7 @@ func test_a_body_awaiting_rescue_shows_no_veins() -> void:
 	for lifecycle: Unit.LifecycleState in [Unit.LifecycleState.DOWNED, Unit.LifecycleState.DROWNING]:
 		assert_object(_worn(unit)).override_failure_message(
 				"the standing unit wears none, so nothing below is asked").is_not_null()
-		unit.restore_lifecycle(lifecycle, 3)
+		unit.restore_lifecycle(lifecycle, 3, -1)
 		_unit_mirror.reconcile(0.1)
 		assert_object(_worn(unit)).override_failure_message(
 				"a %s body still wears them" % Unit.LifecycleState.keys()[lifecycle]).is_null()

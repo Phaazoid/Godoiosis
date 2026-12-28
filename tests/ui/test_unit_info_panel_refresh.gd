@@ -233,6 +233,30 @@ func test_a_revive_takes_the_down_badge_off_the_open_inspect_panel() -> void:
 		"the open panel still reads %s over a unit that is standing" % [_down_badges()]).is_empty()
 
 
+# The badge names the clock that kills FIRST (#1779): a body down in the water reads either, a tie reads
+# DROWNING, and the count is that clock's.
+func test_the_badge_names_the_clock_that_kills_first() -> void:
+	var unit := _standing_unit()
+	assert_object(unit).override_failure_message("the sandbox stood nobody up").is_not_null()
+	unit.force_down()
+	unit.water_turns_remaining = Unit.DROWNING_TURNS
+	unit.downed_turns_remaining = Unit.DROWNING_TURNS - 1
+	var panel: UnitInfoPanelControl = game.unit_info_panel
+	panel.set_unit(unit, true, game._board())
+	assert_array(_clock_badges()).is_equal(["DOWN %d" % (Unit.DROWNING_TURNS - 1)])
+
+	unit.downed_turns_remaining = Unit.DROWNING_TURNS
+	unit.downed_countdown_changed.emit(unit.rescue_turns())
+	await await_idle_frame()
+	assert_array(_clock_badges()).override_failure_message("a tie must read as the water, which a heal cannot stop") \
+		.is_equal(["DROWNING %d" % Unit.DROWNING_TURNS])
+
+	unit.heal(1)
+	await await_idle_frame()
+	assert_array(_clock_badges()).override_failure_message("a healed body in the water reads as safe") \
+		.is_equal(["DROWNING %d" % Unit.DROWNING_TURNS])
+
+
 func test_a_revive_takes_the_downed_glyph_off_the_unit_card() -> void:
 	var unit := _standing_unit()
 	assert_object(unit).override_failure_message("the sandbox stood nobody up").is_not_null()
@@ -327,6 +351,16 @@ func _standing_unit() -> Unit:
 
 
 # The live DOWN badge texts in the inspect panel's limb row; queue_free()d ones are skipped.
+func _clock_badges() -> Array[String]:
+	var found: Array[String] = []
+	for child in game.unit_info_panel.stats_section.limbs_row.get_children():
+		var label := child as Label
+		if label != null and not label.is_queued_for_deletion() \
+				and (label.text.begins_with("DOWN") or label.text.begins_with("DROWNING")):
+			found.append(label.text)
+	return found
+
+
 func _down_badges() -> Array[String]:
 	var found: Array[String] = []
 	var row: HBoxContainer = game.unit_info_panel.stats_section.limbs_row

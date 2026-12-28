@@ -149,6 +149,7 @@ func _seeded_unit() -> Dictionary:
 	state.in_crisis = true
 	state.crisis_surge_pending = true
 	state.downed_turns_remaining = 2
+	state.water_turns_remaining = 1
 
 	var instance := state.instance
 	instance.stats[Stats.Stat.STR] = 9

@@ -172,6 +172,25 @@ func test_a_heal_stabilises_a_body_nobody_can_rescue() -> void:
 	assert_that(aim.target_cell).is_equal((s.body as Unit).movement.cell)
 
 
+# A body in the WATER is no save (#1779): the heal stops its down's clock and it drowns on time anyway.
+func test_a_heal_is_no_save_for_a_body_in_the_water() -> void:
+	var s := _body_board(false)
+	var healer: Unit = s.healer
+	var body: Unit = s.body
+	BB.paint_cell((s.board as Dictionary).grid, body.movement.cell, BB.WATER_ATLAS)
+	body.go_under()
+	assert_int(body.downed_turns_remaining).override_failure_message("fixture: the body's own clock is not running") \
+		.is_greater(0)
+	AITactics.queue_main_actions_for_squad(healer.squad, _ctx(s.board), (s.board as Dictionary).squad_manager)
+
+	var aim := _queued_attack(healer)
+	assert_object(aim).override_failure_message("fixture: the healer must still swing at someone").is_not_null()
+	if aim == null:
+		return
+	assert_that(aim.target_cell).override_failure_message(
+			"the healer spent its turn healing a body that drowns regardless").is_not_equal(body.movement.cell)
+
+
 # #1230: a healer whose profile does not stabilise bodies swings at the enemy beside it instead.
 func test_a_healer_whose_profile_does_not_stabilise_leaves_the_body() -> void:
 	var blunt := AIProfile.new()

@@ -65,6 +65,7 @@ func _snapshot(unit: Unit) -> Dictionary:
 		"in_crisis": body.in_crisis,
 		"surge": body.crisis_surge_pending,
 		"downed_turns": body.downed_turns_remaining,
+		"water_turns": body.water_turns_remaining,
 		"states": body.element_states.duplicate(),
 		"limbs": limbs,
 	}

@@ -868,11 +868,12 @@ static func _lane_str(watch: Watch) -> String:
 # limb that is not its own.
 static func _conditions(unit: Unit, board: BoardContext) -> String:
 	var parts: Array[String] = []
-	if unit.is_downed():
-		parts.append("DOWNED (dies in %d)" % unit.downed_turns_remaining
-				if unit.downed_turns_remaining > 0 else "DOWNED")
-	elif unit.is_drowning():
-		parts.append("DROWNING (drowns in %d)" % unit.downed_turns_remaining)
+	if unit.awaits_rescue():
+		# What it is, then the countdown that kills it first (#1779): a downed body can drown.
+		var word := "DOWNED" if unit.is_downed() else "DROWNING"
+		if unit.rescue_turns() > 0:
+			word += " (%s in %d)" % ["drowns" if unit.drowns_first() else "dies", unit.rescue_turns()]
+		parts.append(word)
 	elif unit.wears_wounded():
 		parts.append("WOUNDED")
 	if unit.in_crisis:

@@ -319,6 +319,23 @@ func test_rescue_picks_the_most_urgent_clock() -> void:
 	assert_object(rescue.target).is_same(urgent)
 
 
+# Urgency is whichever clock kills first (#1779), so the water's counts too.
+func test_rescue_picks_the_body_the_water_takes_first() -> void:
+	var rescuer: Unit = H.spawn_solo(self, _sm, ENEMY, Vector2i(1, 1))
+	var ashore: Unit = H.spawn_solo(self, _sm, ENEMY, Vector2i(0, 1))
+	var sinking: Unit = H.spawn_solo(self, _sm, ENEMY, Vector2i(1, 0))
+	ashore.force_down()
+	sinking.force_down()
+	ashore.downed_turns_remaining = 2
+	sinking.water_turns_remaining = 1   # its down's clock is the longer of the two bodies'
+
+	var units: Array[Unit] = [rescuer, ashore, sinking]
+	assert_bool(AITactics.queue_main_action(rescuer, _board(units), _sm, [BaseAction.ActionType.RESCUE])).is_true()
+	var rescue: RescueAction = rescuer.squad.action_queue[0] as RescueAction
+	assert_object(rescue).is_not_null()
+	assert_object(rescue.target).is_same(sinking)
+
+
 func test_rescue_leaves_a_stabilised_body_for_the_one_still_on_a_clock() -> void:
 	# #1002: a healed body is on NO clock, stored as the -1 sentinel. Read as an ordinary number
 	# that is the most urgent value there is -- so the sort walks past an ally one turn from death

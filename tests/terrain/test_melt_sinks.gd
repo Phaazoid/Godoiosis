@@ -446,16 +446,14 @@ func test_a_berserker_the_melt_sinks_does_not_enter_crisis() -> void:
 
 
 # A body already DOWN on the ice when it melts stays down (dev, #1657: the water is no longer a death),
-# on the water's harsher clock.
-func test_a_downed_body_the_melt_sinks_stays_down_on_the_waters_clock() -> void:
+# with the water's clock running beside its own (#1779).
+func test_a_downed_body_the_melt_sinks_stays_down_on_both_clocks() -> void:
 	var s := _fire_on_the_ice()
 	var hero: Unit = s.hero
 	var foe: Unit = s.foe
 	# The fire is aimed at the cell, so a downed body there would take the hit; make it map-only.
 	_imbue(hero, Elemental.Element.FIRE, EquippableData.TargetMode.MAP)
 	foe.force_down()
-	assert_int(foe.downed_turns_remaining).override_failure_message(
-			"fixture: the down's own clock is already as short as the water's").is_greater(Unit.DOWNED_IN_WATER_TURNS)
 	var plan := _plan(hero.squad)
 	assert_object(_sink_of(plan, foe)).override_failure_message("fixture: the downed body did not sink") \
 		.is_not_null()
@@ -465,7 +463,8 @@ func test_a_downed_body_the_melt_sinks_stays_down_on_the_waters_clock() -> void:
 	await game.order_executor.execute_orders(hero)
 
 	assert_bool(foe.is_downed()).override_failure_message("the water finished the downed body").is_true()
-	assert_int(foe.downed_turns_remaining).is_equal(Unit.DOWNED_IN_WATER_TURNS)
+	assert_int(foe.downed_turns_remaining).is_equal(Unit.DOWNED_TURNS)
+	assert_int(foe.water_turns_remaining).is_equal(Unit.DROWNING_TURNS)
 
 
 # A melt a COUNTER makes sinks the unit it strands right after that counter -- here the attacker,

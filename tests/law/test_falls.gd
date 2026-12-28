@@ -474,7 +474,7 @@ func test_a_tumble_stops_at_the_boards_edge_rather_than_falling_off() -> void:
 # it. "Water stops the shove" is still true -- one cell later, in the drink.
 #
 # Since #1657 the water is not damage. It takes no health and names no rung: a standing body goes
-# DROWNING (out of action, on a rescue clock), a downed one stays down on the water's harsher clock, and
+# DROWNING (out of action, on a rescue clock), a downed one stays down with the water's clock beside its own, and
 # the Crisis gambit never fires for it. What a hit leaves is read through ResolvedOutcome.lifecycle_after,
 # the one answer that folds the water onto the rung.
 
@@ -533,7 +533,7 @@ func test_the_water_never_sets_crisis_off() -> void:
 	assert_bool(d.is_drowning()).override_failure_message("the unit is not drowning in the lake").is_true()
 	assert_int(d.get_current_hp()).override_failure_message(
 			"execution's HP disagrees with the preview (Law #2)").is_equal(outcome.target_hp_after)
-	assert_int(d.downed_turns_remaining).is_equal(Unit.DROWNING_TURNS)
+	assert_int(d.water_turns_remaining).is_equal(Unit.DROWNING_TURNS)
 
 
 # A BLOW that would set Crisis off still does (dev, #1657: only the water never fires it), and the
@@ -559,8 +559,8 @@ func test_a_blow_that_fires_crisis_into_the_water_leaves_it_drowning_in_crisis()
 	assert_int(d.get_current_hp()).is_equal(attack.resolved.target_hp_after)
 
 
-# A blow that downs the unit as it lands in the water: down, on the water's harsher clock (#1657).
-func test_a_blow_that_downs_into_the_water_downs_on_the_waters_clock() -> void:
+# A blow that downs the unit as it lands in the water: down, on both clocks at full (#1779).
+func test_a_blow_that_downs_into_the_water_starts_both_clocks() -> void:
 	var sm := H.make_manager(self)
 	var a := H.spawn_solo(self, sm, PLAYER, Vector2i(1, 0), {}, true, 5)
 	var d := H.spawn_solo(self, sm, ENEMY, Vector2i(2, 0))
@@ -575,7 +575,8 @@ func test_a_blow_that_downs_into_the_water_downs_on_the_waters_clock() -> void:
 	await attack.execute()
 
 	assert_bool(d.is_downed()).is_true()
-	assert_int(d.downed_turns_remaining).is_equal(Unit.DOWNED_IN_WATER_TURNS)
+	assert_int(d.downed_turns_remaining).is_equal(Unit.DOWNED_TURNS)
+	assert_int(d.water_turns_remaining).is_equal(Unit.DROWNING_TURNS)
 
 
 # A blow that is limb-sized on its own still takes the limb when it also throws the unit in the lake.
@@ -647,9 +648,9 @@ func test_frozen_water_catches_the_shove_without_drowning_anyone() -> void:
 	assert_that(_lifecycle(outcome)).is_equal(Unit.LifecycleState.ACTIVE)
 
 
-# A body already down that the water takes STAYS down (dev, #1657: the water is no longer a death) but
-# on the water's harsher clock.
-func test_a_body_already_down_stays_down_in_the_water_on_a_harsher_clock() -> void:
+# A body already down that the water takes STAYS down (dev, #1657: the water is no longer a death), and
+# the water's clock starts beside its own (#1779).
+func test_a_body_already_down_stays_down_in_the_water_on_both_clocks() -> void:
 	# A 0-damage shove, because that is the only kind a downed body ever takes: a damaging hit
 	# finishes it where it lies (#126), and the resolver's provisional rung then leaves nothing to
 	# shove. So this is the REPOSITION case.
@@ -664,8 +665,8 @@ func test_a_body_already_down_stays_down_in_the_water_on_a_harsher_clock() -> vo
 	main.deals_no_damage = true
 	(sm.get_node("../Grid") as TileMapLayer).set_cell(Vector2i(3, 0), 0, DEEP_WATER)
 	d.force_down()
-	assert_int(d.downed_turns_remaining).override_failure_message(
-			"fixture: the down's own clock is already as short as the water's").is_greater(Unit.DOWNED_IN_WATER_TURNS)
+	d.tick_downed_countdown()
+	var down := d.downed_turns_remaining
 	var attack := _resolve_attack(sm, a, d)
 	assert_bool(attack.resolved.knockback_to == Vector2i(3, 0)) \
 		.override_failure_message("the body should be pushed into the water, not left on the bank") \
@@ -675,7 +676,127 @@ func test_a_body_already_down_stays_down_in_the_water_on_a_harsher_clock() -> vo
 	await attack.execute()
 
 	assert_bool(d.is_downed()).override_failure_message("the water finished the body").is_true()
-	assert_int(d.downed_turns_remaining).is_equal(Unit.DOWNED_IN_WATER_TURNS)
+	assert_int(d.downed_turns_remaining).is_equal(down)
+	assert_int(d.water_turns_remaining).is_equal(Unit.DROWNING_TURNS)
+
+
+# --- Out of the water again (#1779) ---
+#
+# A shove that takes a body out of deep water and lands it where it does not drown is ASHORE: decided
+# once in the resolver, read by execution. The victim starts in the water at (2, 0), shoved along +x.
+
+func _in_the_water(knockback := 1, stats := {}, harmless := false) -> Dictionary:
+	var sm := H.make_manager(self)
+	var a := H.spawn_solo(self, sm, PLAYER, Vector2i(1, 0))
+	var d := H.spawn_solo(self, sm, ENEMY, Vector2i(2, 0), stats)
+	var main := (a.get_equipped_weapon() as WeaponInstance).template.main_attack
+	main.knockback = knockback
+	main.deals_no_damage = harmless
+	var grid := sm.get_node("../Grid") as TileMapLayer
+	grid.set_cell(Vector2i(2, 0), 0, DEEP_WATER)
+	return {"sm": sm, "a": a, "d": d, "grid": grid}
+
+
+func test_a_shove_out_of_the_water_stands_a_drowner_back_up() -> void:
+	var s := _in_the_water(1, {Stats.Stat.MHP: 60})
+	var d: Unit = s.d
+	d.go_under()
+	var attack := _resolve_attack(s.sm, s.a, d)
+	assert_bool(attack.resolved.ashore).override_failure_message("the preview leaves the unit drowning on dry land").is_true()
+	assert_bool(attack.resolved.drowned).is_false()
+	assert_that(_lifecycle(attack.resolved, Unit.LifecycleState.DROWNING)).is_equal(Unit.LifecycleState.ACTIVE)
+
+	await attack.execute()
+
+	assert_bool(d.is_active()).override_failure_message("execution left the unit drowning on dry land").is_true()
+	assert_int(d.get_current_hp()).is_equal(attack.resolved.target_hp_after)
+	assert_int(d.rescue_turns()).is_equal(-1)
+	assert_bool(d.squad.has_acted).override_failure_message(
+			"getting back up works like a rescue: the turn is spent").is_true()
+
+
+func test_a_shove_out_of_the_water_leaves_a_downed_body_down() -> void:
+	var s := _in_the_water(1, {}, true)
+	var d: Unit = s.d
+	d.force_down()
+	d.go_under()
+	var attack := _resolve_attack(s.sm, s.a, d)
+	assert_bool(attack.resolved.ashore).is_true()
+	assert_that(_lifecycle(attack.resolved, Unit.LifecycleState.DOWNED)).is_equal(Unit.LifecycleState.DOWNED)
+
+	await attack.execute()
+
+	assert_bool(d.is_downed()).is_true()
+	assert_int(d.water_turns_remaining).override_failure_message("a body on dry land is still drowning").is_equal(-1)
+	assert_int(d.downed_turns_remaining).is_equal(Unit.DOWNED_TURNS)
+	assert_bool(d.squad.has_acted).override_failure_message("a body that stayed down spent a turn").is_false()
+
+
+# The blow is judged before the water, so a drowner downed by the hit that lands it ashore stays down.
+func test_a_blow_that_downs_a_drowner_ashore_leaves_it_down() -> void:
+	var s := _in_the_water()
+	var d: Unit = s.d
+	d.go_under()
+	d.set_current_hp(1)
+	var attack := _resolve_attack(s.sm, s.a, d)
+	assert_that(attack.resolved.lethality).override_failure_message(
+			"fixture: the blow alone should down the unit").is_equal(ResolvedOutcome.Lethality.DOWNED)
+	assert_bool(attack.resolved.ashore).is_true()
+	assert_that(_lifecycle(attack.resolved, Unit.LifecycleState.DROWNING)).is_equal(Unit.LifecycleState.DOWNED)
+
+	await attack.execute()
+
+	assert_bool(d.is_downed()).is_true()
+	assert_int(d.water_turns_remaining).is_equal(-1)
+	assert_int(d.downed_turns_remaining).is_equal(Unit.DOWNED_TURNS)
+
+
+# One deep tile to the next is still in the water: nothing ends and nothing restarts.
+func test_a_shove_along_the_lake_does_not_restart_the_clock() -> void:
+	var s := _in_the_water(1, {Stats.Stat.MHP: 60})
+	var d: Unit = s.d
+	(s.grid as TileMapLayer).set_cell(Vector2i(3, 0), 0, DEEP_WATER)
+	d.go_under()
+	d.tick_downed_countdown()
+	var clock := d.water_turns_remaining
+	var attack := _resolve_attack(s.sm, s.a, d)
+	assert_that(attack.resolved.knockback_path.back()).override_failure_message("fixture: the shove moved nobody") \
+		.is_equal(Vector2i(3, 0))
+	assert_bool(attack.resolved.ashore).is_false()
+
+	await attack.execute()
+
+	assert_bool(d.is_drowning()).is_true()
+	assert_int(d.water_turns_remaining).override_failure_message("a push along the lake restarted the clock").is_equal(clock)
+
+
+# Nobody comes ashore who does not live to: a hole takes the body, or the fall finishes it.
+func test_a_drowner_shoved_into_a_hole_is_never_ashore() -> void:
+	var s := _in_the_water(1, {Stats.Stat.MHP: 60})
+	(s.grid as TileMapLayer).erase_cell(Vector2i(3, 0))
+	(s.d as Unit).go_under()
+	var outcome := _resolve_attack(s.sm, s.a, s.d).resolved
+	assert_bool(outcome.removed).override_failure_message("fixture: the shove never reached the hole").is_true()
+	assert_bool(outcome.ashore).is_false()
+
+
+# A shove that lands a unit already on land is no news.
+func test_a_shove_on_dry_land_is_not_ashore() -> void:
+	var outcome := _resolve(_setup(BoardHeights.new(), 1, Vector2i(1, 0), Vector2i(2, 0)))
+	assert_bool(outcome.knockback_applied).is_true()
+	assert_bool(outcome.ashore).is_false()
+
+
+# The plan does not FELL a unit it stands back up: the health bar's alarm reads this.
+func test_coming_ashore_is_not_a_fall() -> void:
+	var s := _in_the_water(1, {Stats.Stat.MHP: 60})
+	(s.d as Unit).go_under()
+	var plan := ResolvedPlan.new()
+	var attacks: Array[AttackAction] = [H.stamped_attack(s.a, s.d)]
+	plan.attacks = attacks
+	PlanResolver.resolve(plan, _no_reactions, (s.sm as SquadManager).board_source.call())
+	assert_that(PlanResolver.projected_lifecycle(s.d, plan.hypo)).is_equal(Unit.LifecycleState.ACTIVE)
+	assert_bool(PlanResolver.plan_fells(s.d, plan.hypo)).is_false()
 
 
 func test_a_tumble_that_bottoms_out_in_a_lake_ends_in_the_lake() -> void:

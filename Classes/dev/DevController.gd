@@ -369,6 +369,8 @@ func resolve_pending(cell: Vector2i) -> void:
 	match action:
 		PendingAction.MOVE:
 			unit.movement.set_cell(cell)             # set_cell snaps world position too
+			if not RulesService.drowns_in(cell, unit.state, game._board()):
+				unit.leave_water()                   # a body dragged ashore is out of the water (#1779)
 		PendingAction.DUPLICATE:
 			duplicate_unit(unit, cell)
 	# Both arms (#1360): a Move changes where an attacker stands, and a Duplicate copies its gear
