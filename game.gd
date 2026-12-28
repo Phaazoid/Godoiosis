@@ -1061,6 +1061,7 @@ func _on_turn_started(faction: Team.Faction):
 	refresh_guard_markers()   # the ticks lapsed this faction's Guards -- pull their markers with them
 	refresh_watch_markers()   # ...and its untriggered watches (#413)
 	refresh_squad_rings()     # a contact ejection changed membership without any signal a redraw hears
+	refresh_finished_marks()   # here too, for a start that skips the faction or ends the mission (#1776)
 	# The other side moved (#710) -- and AFTER the ticks and the ejection (#1360), which melt ice,
 	# lapse effects and split squads, every one of them something the field reads.
 	drop_threat_field()
@@ -1713,7 +1714,9 @@ func refresh_mission_status() -> void:
 # SAME Pulse cue as Execute Orders once every squad on the active faction has acted or waited.
 # Called from has_acted's write points (SquadManager.set_has_acted's callers), the turn handoff and
 # every active_squad change -- the refresh_mission_status pattern above (#134), a write-point call.
+# The finished ticks read the same facts, so they are redrawn from here (#1776).
 func refresh_end_turn_button() -> void:
+	refresh_finished_marks()
 	var faction: Team.Faction = turn_manager.active_faction()
 	var ai_turn: bool = ai_controller.is_ai_faction(faction)
 	# #541: not on an AI faction's turn -- read off the ACTIVE FACTION, which names whose turn it is from
@@ -1727,6 +1730,25 @@ func refresh_end_turn_button() -> void:
 		and not ai_turn
 		and squad_manager.faction_all_squads_acted(faction))
 	end_turn_button.set_urgent(urgent)
+
+# Who wears the finished tick (#1776): every standing unit of the active faction whose squad has spent
+# its turn. Nobody on an AI faction's turn, and nobody while a pass plays, when the crown is down too.
+# Read off the SQUADS, not the units: a board being torn down keeps its units after its squads go.
+func finished_units() -> Array[Unit]:
+	var finished: Array[Unit] = []
+	var faction: Team.Faction = turn_manager.active_faction()
+	if ai_controller.is_ai_faction(faction) or order_executor.executing_plan != null:
+		return finished
+	for squad: Squad in squad_manager.squads:
+		if not squad.has_acted or squad.leader.get_faction() != faction:
+			continue
+		for member: Unit in squad.get_members():
+			if member.is_active():
+				finished.append(member)
+	return finished
+
+func refresh_finished_marks() -> void:
+	overlay_manager.redraw_finished_marks(finished_units())
 
 # The threat preview queues and rolls back (#710), so its writes round-trip and repaint nothing.
 func _on_active_squad_changed(_squad: Squad) -> void:

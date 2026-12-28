@@ -64,6 +64,9 @@ const KNOBS: Array[Dictionary] = [
 		"tip": "How dark a shadow goes. 1 is as dark as the ambient light allows; 0 makes shadows invisible without turning the shadow pass off."},
 	{"group": "Lighting", "node": "Sun", "prop": "directional_shadow_max_distance", "label": "Shadow draw distance", "min": 10.0, "max": 300.0, "step": 1.0,
 		"tip": "How far from the camera the sun still draws shadows. Lower concentrates the same shadow resolution on what is near, so shadows sharpen -- but push it too low and distant shadows vanish outright."},
+	# The one light only units receive (#1758), so a mood can go dark without losing who is who.
+	{"group": "Lighting", "node": "CameraRig/UnitLight", "prop": "light_energy", "label": "Unit light", "min": 0.0, "max": 4.0, "step": 0.01,
+		"tip": "Extra light on the units alone, shining from the camera's side whichever way it is turned. The ground, props and weather stay as dark as they are. 0 leaves units to the mood's own light; about 0.5 makes them readable on a dark board."},
 
 	# --- Sky ---
 	{"group": "Sky", "node": "WorldEnvironment", "prop": "environment:sky:sky_material:sky_top_color", "label": "Sky top",

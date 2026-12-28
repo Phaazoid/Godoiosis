@@ -130,6 +130,7 @@ func execute_orders(unit):
 	# game.* call reads as Variant and `:=` cannot infer from it.
 	var plan: ResolvedPlan = game.squad_manager.resolve_plan(squad, game._board())
 	executing_plan = plan
+	game.refresh_finished_marks()   # the ticks stand down for the pass, as the crown just did (#1776)
 	game.mission_log.record_pass(squad, plan)   # the one resolved pass, written down once (#53)
 	var move_actions := []
 	var side_channel: Dictionary[BaseAction.ActionType, Array] = {}
@@ -308,6 +309,7 @@ func execute_orders(unit):
 	game.mission_controller.check()
 
 	if not is_instance_valid(squad):
+		game.refresh_end_turn_button()   # the squad is gone, the turn it spent is not (#1776)
 		return
 
 	_end_squad_turn(squad)
@@ -1117,6 +1119,7 @@ func on_unit_downed(unit: Unit) -> void:
 	# we never mutate squads while execute_orders is mid-await.
 	if not _downed_pending.has(unit):
 		_downed_pending.append(unit)
+	game.refresh_finished_marks()   # a body never wears the tick, even before the sweep ejects it
 
 func _process_downed_pending() -> void:
 	if _downed_pending.is_empty():

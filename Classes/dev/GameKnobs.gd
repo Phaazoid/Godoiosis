@@ -1351,6 +1351,25 @@ const CLASS_KNOBS: Array[Dictionary] = [
 		"tip": "The veins and outline of a unit whose main element is Fire or Earth."},
 	{"group": "Crisis on a unit", "label": "Crimson light", "static": "crisis_crimson_pulse", "script": STATUS_LOOK_SCRIPT,
 		"tip": "The light that runs down crimson veins on a beat, and the glow where they start."},
+	# The line round every unit (#1758), read by UnitMirror and pushed to every sprite each frame, so no
+	# arm sweeps.
+	{"group": "Outline on every unit", "label": "Colour", "static": "outline_color", "script": STATUS_LOOK_SCRIPT,
+		"tip": "The line round every unit, yours and the enemy's alike. It keeps this colour in the dark, in rain and in fog."},
+	{"group": "Outline on every unit", "label": "Strength", "static": "outline_strength", "script": STATUS_LOOK_SCRIPT,
+		"min": 0.0, "max": 1.0, "step": 0.01,
+		"tip": "How solid the line is. 0 takes it off every unit, and the dark band with it."},
+	{"group": "Outline on every unit", "label": "Band: seconds to climb", "static": "outline_climb", "script": STATUS_LOOK_SCRIPT,
+		"min": 0.0, "max": 6.0, "step": 0.1,
+		"tip": "Seconds the dark band takes to climb the line from a unit's feet to its head, for every unit together. 0 turns the band off. With reduced flashing on there is never a band."},
+	{"group": "Outline on every unit", "label": "Band: seconds of rest", "static": "outline_rest", "script": STATUS_LOOK_SCRIPT,
+		"min": 0.0, "max": 12.0, "step": 0.1,
+		"tip": "Seconds the line stays plain after a band leaves the head and before the next one starts at the feet."},
+	{"group": "Outline on every unit", "label": "Band: height", "static": "outline_band_height", "script": STATUS_LOOK_SCRIPT,
+		"min": 0.05, "max": 2.0, "step": 0.05,
+		"tip": "How tall the dark band is, soft edges included, as a share of the unit's own height."},
+	{"group": "Outline on every unit", "label": "Band: darkness", "static": "outline_band_darkness", "script": STATUS_LOOK_SCRIPT,
+		"min": 0.0, "max": 1.0, "step": 0.01,
+		"tip": "How dark the middle of the band gets. 1 is near black, which is what shows on snow; 0 leaves the line plain."},
 	# A downed body the ice holds (#1506): FrozenInIce's ring of glass crystals and the faint copy of
 	# the body over it. Read every frame by FrozenInIce.advance, so no arm sweeps. The face colour is
 	# Ice under Element colours.
@@ -2053,6 +2072,8 @@ const GROUP_TABS: Dictionary[String, String] = {
 	"State icons": "Unit HUD",
 	"Cube burst": "Unit HUD",
 	"Heal pop": "Unit HUD",
+	# The line round every unit (#1758): no element's look, so it sits with what else picks a unit out.
+	"Outline on every unit": "Unit HUD",
 	# Its OWN heading on the Unit HUD tab rather than joining the knobs above it (#394): these rows
 	# write a player's real preference and their Save writes a different value again, which is worth
 	# a line of separation from the knobs that simply are what they say.
@@ -2472,6 +2493,12 @@ static func read_static(name: String) -> Variant:
 		"crisis_blue_pulse": return StatusLook.crisis_blue_pulse
 		"crisis_crimson": return StatusLook.crisis_crimson
 		"crisis_crimson_pulse": return StatusLook.crisis_crimson_pulse
+		"outline_color": return StatusLook.outline_color
+		"outline_strength": return StatusLook.outline_strength
+		"outline_climb": return StatusLook.outline_climb
+		"outline_rest": return StatusLook.outline_rest
+		"outline_band_height": return StatusLook.outline_band_height
+		"outline_band_darkness": return StatusLook.outline_band_darkness
 		"in_ice_grow_time": return StatusLook.in_ice_grow_time
 		"in_ice_size": return StatusLook.in_ice_size
 		"in_ice_face_alpha": return StatusLook.in_ice_face_alpha
@@ -3170,6 +3197,24 @@ static func write_static(host: Node3D, name: String, value: Variant) -> void:
 			return
 		"crisis_crimson_pulse":
 			StatusLook.crisis_crimson_pulse = value
+			return
+		"outline_color":
+			StatusLook.outline_color = value
+			return
+		"outline_strength":
+			StatusLook.outline_strength = value
+			return
+		"outline_climb":
+			StatusLook.outline_climb = value
+			return
+		"outline_rest":
+			StatusLook.outline_rest = value
+			return
+		"outline_band_height":
+			StatusLook.outline_band_height = value
+			return
+		"outline_band_darkness":
+			StatusLook.outline_band_darkness = value
 			return
 		"in_ice_grow_time":
 			StatusLook.in_ice_grow_time = value

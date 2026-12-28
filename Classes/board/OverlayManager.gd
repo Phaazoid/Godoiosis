@@ -237,7 +237,9 @@ const ICON_TEXTURES = {
 	# LANCZOS here where the queue-row icon uses NEAREST, and the difference is the ART, not a rule:
 	# that one's features are 2px+ and survive pixel-dropping, this one's are 1px planks that only a
 	# smooth filter keeps legible. Look at the result before picking either.
-	OverlayIcon.IconType.GUARD_WARD: preload("res://Art/Icons/BoardIcons/GuardWardIcon.png")
+	OverlayIcon.IconType.GUARD_WARD: preload("res://Art/Icons/BoardIcons/GuardWardIcon.png"),
+	# A stand-in (dev, 2026-12-28): "a little ugly, but they're perfect for a stand in" (#1776).
+	OverlayIcon.IconType.FINISHED: preload("res://Art/Icons/BoardIcons/FinishedIcon.png")
 }
 
 # The armed-Guard pair's ground mark (#414). Neutral by default now the art is real -- these stay as
@@ -338,6 +340,7 @@ const SQUAD_HUES_ENEMY: Array[Color] = [
 const RING_Z_INDEX := 2       # underfoot: above terrain state (1), below arrows (3) and units (4)
 const ZONE_MARK_Z_INDEX := 1  # a zone's rim, where its wash lay: under the move grid (2) and the emblem
 const HEAD_ICON_Z_INDEX := 8  # the legacy squares' z; code re-asserts it so the toggle round-trips
+const FINISHED_ICON_RISE := 8.0  # flat view: px over the cell's centre, clear of the crown's ink (#1776)
 
 var overlay_map = {}
 var icons_by_unit := {} # { Unit : { IconType : OverlayIcon } }
@@ -1928,6 +1931,8 @@ func _style_icon(icon: OverlayIcon, unit: Unit) -> void:
 			icon.sprite.modulate = GUARD_RING_COLOR
 	else:
 		icon.sprite.z_index = HEAD_ICON_Z_INDEX
+		if icon.icon_type == OverlayIcon.IconType.FINISHED:
+			icon.sprite.position.y = -FINISHED_ICON_RISE
 		if not icon.is_pulsing():
 			icon.sprite.modulate = Color.WHITE
 
@@ -2026,7 +2031,7 @@ func clear_unit_icon_types(types: Array[OverlayIcon.IconType]):
 # Called from the moments the state can move: a pass settling, a faction's turn starting, a board
 # load, and a plan change (the arrows are static sprites where the shield is an OverlayIcon that
 # re-reads its own cell every frame, so a queued move would walk one and leave the other behind).
-# Both views get it free -- OverlayMirror routes every non-CROWN type to GROUND_ICONS.
+# Both views get it free -- OverlayMirror gives it a ground layer of its own.
 #
 # Deliberately NOT routed through #435's standing_rings_drawer, though the two are adjacent: that
 # Callable exists because redraw_squad_unit_icons clears the CROWN/SQUADMEMBER channel WHOLE and has
@@ -2043,6 +2048,13 @@ func redraw_guard_wards(units: Array[Unit]) -> void:
 			continue   # a used Guard protects nobody; drawing it would promise cover that is gone
 		create_unit_icon(unit.guard.ward, OverlayIcon.IconType.GUARD_WARD)
 		_draw_guard_link(unit, unit.guard.ward)
+
+# The tick over every unit whose squad has finished (#1776). Handed the whole set, so a unit that
+# stopped qualifying loses its tick here; game.refresh_finished_marks is the one caller.
+func redraw_finished_marks(units: Array[Unit]) -> void:
+	clear_unit_icon_types([OverlayIcon.IconType.FINISHED])
+	for unit in units:
+		create_unit_icon(unit, OverlayIcon.IconType.FINISHED)
 
 # The blocker's half of the mark: the shared path-arrow trail, one step long, aimed at the ward.
 # The SAME arrows a move draws (dev call) rather than a bespoke connector -- the tail under the

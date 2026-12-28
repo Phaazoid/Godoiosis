@@ -15,6 +15,9 @@ class_name UnitSprite3D
 # Since #358 it also WEARS a unit's element states, and since #965 the Wounded condition: show_status is the one door, and the material it
 # swaps in is StatusArt + unit_status.gdshaderinc, present only while a state shows. texel_to_world
 # is where on the art the world half's effects leave the body from (StatusWorld).
+#
+# `material_overlay` is a second slot with TWO tenants, the outline every unit wears (#1758,
+# show_outline) and a Crisis's veins (#1094), and one writer, _sync_overlay.
 
 signal walk_finished
 
@@ -112,8 +115,12 @@ var _wet := 0.0
 var _chill := 0.0
 var _icicles := 0.0
 var _wounded := 0.0   # #965
-# Crisis (#1094): how much of it shows, and whose veins. Drawn as material_overlay, over whatever
-# material the sprite wears.
+# The outline every unit wears (#1758): how strong it is now, 0 = none.
+var _outline := 0.0
+var _outline_band := StatusLook.NO_BAND
+var _outline_material: ShaderMaterial
+var _outline_bound: Texture2D   # which texture that material was last given
+# Crisis (#1094): how much of it shows, and whose veins.
 var _crisis := 0.0
 var _veins: CrisisVeins
 var _crisis_material: ShaderMaterial
@@ -129,6 +136,7 @@ var _cap_color := Color.WHITE
 
 const STATUS_SHADER := preload("res://Classes/presentation/unit_status.gdshader")
 const CRISIS_SHADER := preload("res://Classes/presentation/unit_crisis.gdshader")
+const OUTLINE_SHADER := preload("res://Classes/presentation/unit_outline.gdshader")
 const STATUS_GHOST_SHADER := preload("res://Classes/presentation/unit_status_ghost.gdshader")
 
 
@@ -283,7 +291,16 @@ func show_status(wet: float, chill: float, icicles: float, clock: float, seed: f
 	_crisis = crisis
 	_veins = veins
 	_sync_material()
-	_sync_crisis()
+	_sync_overlay()
+
+
+# THE one door to the line round this sprite (#1758): how strong it is, and where the dark band climbing
+# it is now (StatusLook.outline_band), pushed every frame by UnitMirror. A sprite nobody pushes to (a
+# demo's, a probe's) wears none.
+func show_outline(strength: float, band: float) -> void:
+	_outline = strength
+	_outline_band = band
+	_sync_overlay()
 
 
 # THE one door to the snow settled on this sprite (#1269): a weather look rather than a state, pushed
@@ -294,6 +311,7 @@ func show_cap(level: float, color: Color) -> void:
 	_cap = level
 	_cap_color = color
 	_sync_material()
+	_sync_overlay()   # the outline gives way to the snow
 
 
 func cap_level() -> float:
@@ -350,29 +368,80 @@ func _sync_material() -> void:
 	_status_material.set_shader_parameter("snow_cap_hue", _cap_color)
 
 
-# The one writer of material_overlay: the Crisis veins while any of them shows. The picture follows
-# `texture` as the status map does, so a walk or an animation frame is picked up on the next push.
-func _sync_crisis() -> void:
+# The one writer of material_overlay, and the one place that says which of its two tenants lies on
+# which: the outline first, the Crisis veins chained after it, so where both light the ring round the
+# body the flash wins. Either stands alone when the other is absent.
+func _sync_overlay() -> void:
+	var outline := _dress_outline()
+	var crisis := _dress_crisis()
+	if outline != null and outline.next_pass != crisis:
+		outline.next_pass = crisis
+	var first := outline if outline != null else crisis
+	if material_overlay != first:
+		material_overlay = first
+
+
+# The outline as this sprite wears it now, or null while it wears none. It follows `texture` as the
+# status map does, so a walk or an animation frame is picked up on the next push.
+func _dress_outline() -> ShaderMaterial:
+	if _outline <= 0.0 or texture == null:
+		return null
+	if _outline_material == null:
+		_outline_material = ShaderMaterial.new()
+		_outline_material.shader = OUTLINE_SHADER
+		_outline_material.render_priority = render_priority
+	if texture != _outline_bound:
+		_outline_bound = texture
+		var frame := StatusArt.frame_of(texture)
+		_outline_material.set_shader_parameter("texture_albedo", StatusArt.sampled_texture(texture))
+		_outline_material.set_shader_parameter("frame_origin", frame.position)
+		_outline_material.set_shader_parameter("frame_size", frame.size)
+		var body := MapSpriteInk.ink_of(texture)   # the band climbs what is drawn, not the canvas
+		_outline_material.set_shader_parameter("body_rows",
+				Vector2(frame.position.y + body.position.y, body.size.y))
+	_outline_material.set_shader_parameter("snow_cap", _cap)
+	StatusLook.push_outline(_outline_material, _outline, _outline_band)
+	return _outline_material
+
+
+# The Crisis veins as this sprite wears them now, or null while none show. The picture follows
+# `texture` too.
+func _dress_crisis() -> ShaderMaterial:
 	if _crisis <= 0.0 or _veins == null or texture == null:
-		if material_overlay != null:
-			material_overlay = null
-		return
+		return null
 	if _crisis_material == null:
 		_crisis_material = ShaderMaterial.new()
 		_crisis_material.shader = CRISIS_SHADER
-		_crisis_material.render_priority = render_priority
+		# One above the sprite's own: both tenants are drawn at one depth, where only the priority says
+		# which comes last.
+		_crisis_material.render_priority = render_priority + 1
 	var picture := _veins.picture(texture)
 	if picture == null:
-		material_overlay = null
-		return
+		return null
 	if picture != _vein_picture:   # one picture per art and Crisis, so a new one means either changed
 		_vein_picture = picture
 		_crisis_material.set_shader_parameter("texture_albedo", StatusArt.sampled_texture(texture))
 		_crisis_material.set_shader_parameter("vein_picture", picture)
 		_crisis_material.set_shader_parameter("frame_origin", StatusArt.frame_of(texture).position)
-	if material_overlay != _crisis_material:
-		material_overlay = _crisis_material
 	StatusLook.push_crisis(_crisis_material, _crisis, _clock, _seed, _veins.element, _veins.steady)
+	return _crisis_material
+
+
+# What the overlay slot holds now, read back off the slot itself: the outline, or null.
+func outline_material() -> ShaderMaterial:
+	return _worn_overlay(OUTLINE_SHADER)
+
+
+# ...and the Crisis veins, or null.
+func crisis_material() -> ShaderMaterial:
+	return _worn_overlay(CRISIS_SHADER)
+
+
+func _worn_overlay(shader: Shader) -> ShaderMaterial:
+	var worn := material_overlay as ShaderMaterial
+	while worn != null and worn.shader != shader:
+		worn = worn.next_pass as ShaderMaterial
+	return worn
 
 
 # The material a state or a bright tint is being drawn with, or null while this sprite wears neither.

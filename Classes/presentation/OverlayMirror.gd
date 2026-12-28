@@ -77,6 +77,10 @@ var _zone_walls: ZoneWalls
 var _last_wall_key: Array = []
 var _walls_staged := false   # a staging was up last frame, so the wall owes one placement home (#1118)
 
+# How far over a leader's crown the finished tick stands (#1776), in world units: the crown's own ink
+# clear of the tick's.
+const TICK_OVER_CROWN := 0.4
+
 # How far the drop pointer stands off the cliff face it hangs on (#431), in cells. A depth-buffer
 # epsilon, not a feel value: big enough that a coplanar wall cannot stipple through it, small
 # enough to be invisible -- roughly a sixteenth of a texture pixel, against a depth precision floor
@@ -656,7 +660,8 @@ func _air_anchor(px: Vector2, from_cell: Vector2i) -> Dictionary:
 
 # Unit markers, routed by TYPE rather than by a style mode (#325 verdict, dev call after playing
 # both, 2026-08-19). CROWN rides ICONS as a head billboard -- leadership is what a unit IS, and
-# nothing has read better over a head than the original crown. Everything else (today, SQUADMEMBER)
+# nothing has read better over a head than the original crown. FINISHED (#1776) rides there too, a
+# step above the crown on a leader wearing both. Everything else (today, SQUADMEMBER)
 # rides GROUND_ICONS as a surface decal in the squad's own hue, texture and tint arriving BY COPY
 # from the 2D sprite, so the hue is authored in one place and never re-derived here.
 #
@@ -665,9 +670,6 @@ func _air_anchor(px: Vector2, from_cell: Vector2i) -> Dictionary:
 # a cell stamped when the marker was built.
 #
 # The leader wears BOTH: a ring because they are a member, the crown because they lead.
-#
-# No per-type y-stagger any more. It existed to keep several head-icon types off each other's
-# plane; CROWN is the channel's only tenant now, so there is nothing to stagger against.
 func _icons(om: OverlayManager) -> void:
 	var heads: Array[Dictionary] = []
 	var ground: Array[Dictionary] = []
@@ -682,6 +684,11 @@ func _icons(om: OverlayManager) -> void:
 					icon.sprite.modulate)
 			if type == OverlayIcon.IconType.CROWN:
 				entry["pos"] = _crown_base(icon.unit, icon.current_cell())
+				heads.append(entry)
+			elif type == OverlayIcon.IconType.FINISHED:
+				entry["pos"] = _crown_base(icon.unit, icon.current_cell())
+				if by_type.has(OverlayIcon.IconType.CROWN):
+					entry["pos"] += Vector3.UP * TICK_OVER_CROWN
 				heads.append(entry)
 			elif type == OverlayIcon.IconType.GUARD_WARD:
 				# Its own layer, not because it is a different KIND of markup -- it is a ground decal

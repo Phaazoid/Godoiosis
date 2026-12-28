@@ -65,6 +65,9 @@ class_name UnitMirror
 # that stands for the unit. Since #965 a unit's CONDITION rides beside them on the same clock: a
 # standing Wounded unit bleeds (Unit.wears_wounded, asked here for the sprite and the bar row alike),
 # and one in Crisis wears the veins this node deals it (CrisisVeins, #1094).
+#
+# Since #1758 every sprite here wears the pale outline, ghosts and the move-hover stand-in included, and
+# the dark band climbing it is asked once a frame on that same clock (StatusLook.outline_band).
 
 const PIXELS_PER_CELL := float(GridUtils.TILE_SIZE)  # 16 — grid.map_to_local's metric
 
@@ -354,6 +357,8 @@ var _ghost_units: Array[int] = []
 var _cap_level := 0.0
 var _cap_color := Color.WHITE
 var _breathing := false
+# Where the band on every unit's outline is this frame (#1758).
+var _outline_band := StatusLook.NO_BAND
 # What a worn state throws into the world around the unit (#358 slice 2). A child for the debris'
 # reason: it is board-wide, and it is fed from this node's own per-frame pass.
 var _status_world: StatusWorld
@@ -440,6 +445,7 @@ func reconcile(delta := 0.0) -> void:
 	# same way -- a static read per unit would be N reads answering one question.
 	var unhovered_numbers := PlayerSettings.is_on(PlayerSettings.Setting.UNHOVERED_BAR_NUMBERS)
 	_steady = PlayerSettings.is_on(PlayerSettings.Setting.PHOTOSENSITIVITY)   # once, likewise (#1094)
+	_outline_band = StatusLook.outline_band(_status_clock, _steady)
 	_push_debris_knobs()
 	_settle_snow(delta)
 	var live: Dictionary[int, bool] = {}
@@ -549,6 +555,7 @@ func _sync_status(unit: Unit, id: int, sprite: UnitSprite3D, delta: float) -> vo
 	sprite.show_status(level.x, level.y, level.z, _status_clock, status_seed(id), condition.x,
 			condition.z, _veins.get(id))
 	sprite.show_cap(_cap_level, _cap_color)
+	sprite.show_outline(StatusLook.outline_strength, _outline_band)
 
 
 # How much of its Crisis a unit shows (#1094). The veins are placed as it ENTERS one and kept until it
@@ -615,6 +622,7 @@ func _sync_ghost_status() -> void:
 				condition.z, _veins.get(id))
 		# A ghost stands in for its unit, so it wears the snow; a move-hover stand-in (id 0) stays plain.
 		ghost.show_cap(_cap_level if ghost.visible and id != 0 else 0.0, _cap_color)
+		ghost.show_outline(StatusLook.outline_strength, _outline_band)
 
 
 # Zero means INSTANT, never a division.
