@@ -247,6 +247,13 @@ const KNOBS: Array[Dictionary] = [
 	{"group": "Camera handling", "node": "CameraRig", "prop": "zoom_out_slack", "label": "Zoom-out slack", "min": 0.5, "max": 3.0, "step": 0.05,
 		"tip": "How far past the whole board you may zoom out. 1.0 means the board exactly fills the view at full zoom-out; above 1 lets you pull back and see it sitting in the world."},
 
+	# --- Zoomed-out look (#1766) ---
+	# How a mood holds past the distance it was tuned at. Not mood: every mood holds the same way.
+	{"group": "Zoomed-out look", "node": "CameraRig", "prop": "hold_look_from", "label": "Hold the look from (distance)", "min": 4.0, "max": 60.0, "step": 0.5,
+		"tip": "How far back the camera may sit before the game starts holding the mood's look. At this distance and closer, fog and blur are exactly what the Moods tab says. Further out, the fog thins so the board keeps the haze it has here, and the blur starts to fade.\n\nLower clears the haze sooner; higher leaves more haze far out."},
+	{"group": "Zoomed-out look", "node": "CameraRig", "prop": "blur_fade", "label": "Blur fade", "min": 0.0, "max": 2.0, "step": 0.05,
+		"tip": "How fast the blur leaves the board as you zoom out: how many tiles of sharp ground are gained for each tile the camera moves back past the distance above. At 0 the sharp part never grows, so half the board blurs when zoomed out."},
+
 	# --- Playback framing (#394, off Camera handling) ---
 	#
 	# It was filed among the camera knobs and is not one of them: handling is what the PLAYER'S hand
@@ -2064,6 +2071,7 @@ const GROUP_TABS: Dictionary[String, String] = {
 	"Gas: light": "Gas",
 	"Gas: puffs and floor": "Gas",
 	"Camera handling": "Camera",
+	"Zoomed-out look": "Camera",
 	"Playback framing": "Playback",
 	"World": "World",
 	"Dust motes": "World",

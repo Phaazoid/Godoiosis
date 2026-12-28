@@ -141,6 +141,79 @@ func test_a_board_that_authors_nothing_still_opens_on_its_own_units() -> void:
 			"no player units on the loaded board — this case proved nothing").is_greater(0)
 
 
+# #1766: nobody is placed until the deployment phase puts them there, and the board used to answer
+# that by opening on all of itself. The zone is a CORNER, so centring the shot on it would hang half
+# the view off the edge.
+func test_with_nobody_placed_a_board_opens_on_its_deployment_zone() -> void:
+	var cells: Array[Vector2i] = _corner_cells(3)
+	_scene.fit_camera()
+	var whole: float = _rig.max_distance
+
+	await _load_unmanned(cells)
+
+	assert_float(_camera3d.position.z).override_failure_message(
+			"it still opened on the whole board").is_less(whole - 1.0)
+	for cell: Vector2i in cells:
+		assert_bool(_camera3d.is_position_in_frustum(
+				BoardSpace.surface_point(cell, _game.board_heights))).override_failure_message(
+				"deployment cell %s is off-camera at the opening" % cell).is_true()
+	var board: AABB = _scene._board_volume()
+	var half: float = minf(_scene.opening_view_cells, minf(board.size.x, board.size.z)) * 0.5
+	assert_float(_rig.position.x).override_failure_message(
+			"the shot hangs off the board's west edge").is_greater_equal(board.position.x + half - 0.001)
+	assert_float(_rig.position.z).override_failure_message(
+			"the shot hangs off the board's north edge").is_greater_equal(board.position.z + half - 0.001)
+
+
+func test_with_nobody_placed_and_no_zone_a_board_still_opens_whole() -> void:
+	await _load_unmanned([])
+	assert_float(_camera3d.position.z).is_equal_approx(_rig.max_distance, 0.001)
+
+
+# #1766: the angle carried over, so the same mission opened differently depending on the last one.
+func test_a_board_with_no_start_opens_at_the_scenes_angle_whatever_came_before() -> void:
+	_manager().current_camera_start = null
+	var plain := _manager().capture_scenario("test_camera_start")
+	_manager().apply_scenario(plain)
+	await await_idle_frame()
+	var yaw := _rig.rotation_degrees.y
+	var distance := _camera3d.position.z
+	var ceiling := _rig.max_distance
+
+	await _round_trip(_authored_pose())
+	assert_float(absf(_rig.rotation_degrees.y - yaw)).override_failure_message(
+			"the turned board never turned, so this case proves nothing").is_greater(1.0)
+
+	_manager().apply_scenario(plain)
+	await await_idle_frame()
+	assert_float(_rig.rotation_degrees.y).override_failure_message(
+			"the last board's angle carried over").is_equal_approx(yaw, 0.001)
+	assert_float(_rig.home_yaw_degrees()).override_failure_message(
+			"R still turns back to the last board's angle").is_equal_approx(yaw, 0.001)
+	# Fitted at the angle it is seen at, not at the one it came from.
+	assert_float(_camera3d.position.z).is_equal_approx(distance, 0.001)
+	assert_float(_rig.max_distance).is_equal_approx(ceiling, 0.001)
+
+
+# The live board with its units taken off and `cells` as its only deployment zone.
+func _load_unmanned(cells: Array[Vector2i]) -> void:
+	_manager().current_camera_start = null
+	var captured := _manager().capture_scenario("test_camera_start")
+	captured.unit_entries.clear()
+	captured.zones = {} if cells.is_empty() else {
+			"landing": {"kind": ZoneManager.Kind.DEPLOYMENT, "cells": cells}}
+	_manager().apply_scenario(captured)
+	await await_idle_frame()
+
+
+# The painted cells nearest the board's own north-west corner.
+func _corner_cells(count: int) -> Array[Vector2i]:
+	var cells: Array[Vector2i] = []
+	cells.assign(_game.grid.get_used_cells())
+	cells.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return a.x + a.y < b.x + b.y)
+	return cells.slice(0, count)
+
+
 func test_clearing_the_board_forgets_the_last_missions_start() -> void:
 	# spawn_sandbox() lands in clear_board with no ScenarioData, so without the zeroing it would
 	# open on whatever the last mission authored — the same trap #253 and #150 each had to close.

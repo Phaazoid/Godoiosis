@@ -17,6 +17,7 @@ values = {
 "CameraRig|fit_margin_cells": 1.0,
 "CameraRig|focus_band_far": 4.0,
 "CameraRig|focus_band_near": 5.0,
+"CameraRig|fog_density": 0.028,
 "DustMotes|brightness": 0.5,
 "DustMotes|density": 0.0,
 "DustMotes|tint": Color(1, 0.9, 0.72, 1),
@@ -50,6 +51,5 @@ values = {
 "WorldEnvironment|environment:tonemap_white": 1.0,
 "WorldEnvironment|environment:volumetric_fog_albedo": Color(0.95, 0.85, 0.5, 1),
 "WorldEnvironment|environment:volumetric_fog_anisotropy": 0.45,
-"WorldEnvironment|environment:volumetric_fog_density": 0.028,
 "WorldEnvironment|environment:volumetric_fog_enabled": true
 }

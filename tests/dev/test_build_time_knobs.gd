@@ -80,6 +80,8 @@ const READ_LIVE: Dictionary[String, String] = {
 	"CameraRig:max_pitch_degrees": AT_INPUT,
 	"CameraRig:min_pitch_degrees": AT_INPUT,
 	"CameraRig:playback_distance": AT_PLAYBACK,
+	"CameraRig:hold_look_from": EVERY_FRAME,   # _apply_distance_look
+	"CameraRig:blur_fade": EVERY_FRAME,
 	# The march and its light: GasMirror._params() packs every one of these per submit.
 	"GasMirror:resolution": EVERY_FRAME,
 	"GasMirror:steps": EVERY_FRAME,

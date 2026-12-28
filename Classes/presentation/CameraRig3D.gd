@@ -67,6 +67,10 @@ class_name CameraRig3D
 # re-derived as offsets around the camera's live distance to the rig, so the focus
 # band stays glued to the diorama. The band widths are the exports below; blur
 # AMOUNT stays a hand-tuned knob on the camera's CameraAttributes.
+#
+# Past hold_look_from the look HOLDS (#1766): the band widens and the fog thins as the camera pulls
+# back, so a mood tuned close up still reads zoomed out. _apply_distance_look is the one place both
+# are worked out, and at that distance or closer it answers the mood's own numbers exactly.
 
 # Feel knobs, every one (the tuning rule -- these were consts until 4d).
 @export var yaw_step := 90.0
@@ -209,6 +213,17 @@ static func scale_of(setting: PlayerSettings.Setting) -> float:
 @export var focus_band_near := 5.0
 @export var focus_band_far := 4.0
 
+# The mood's fog (#1766), authored here for board_pitch_degrees' reason: the environment's own density
+# is DERIVED from it every frame, so a knob naming that one would read, and save, a rescaled number.
+@export var fog_density := 0.015
+
+# How the look holds as the camera pulls back (#1766). One answer for every mood, so GameKnobs rows.
+@export var hold_look_from := 14.0   # nothing changes at this distance or closer
+@export var blur_fade := 0.5         # cells of sharp band gained per cell past it; 0 = the band never widens
+
+# The fog's home, the host's to hand over (GasMirror's shape); null on a bare rig, which draws no fog.
+var environment: Environment = null
+
 # False while something else owns the camera -- an AI turn, a menu. Deliberately NOT
 # set_process(false): the host still drives position, and the smoothing and DoF
 # tracking in _process have to keep running under it.
@@ -269,6 +284,7 @@ var _drop := 0.0
 var _target_drop := 0.0
 var _home_position := Vector3.ZERO
 var _home_yaw_degrees := 0.0
+var _scene_yaw_degrees := 0.0   # as the scene authored it; what face_scene_yaw goes back to
 var _home_distance := 14.0
 
 # The view playback BORROWED, put back when it gives the camera up (dev, 2026-08-26: "the camera
@@ -351,6 +367,7 @@ func _ready() -> void:
 	_target_aim = position
 	_home_position = position
 	_home_yaw_degrees = _target_yaw_degrees
+	_scene_yaw_degrees = _target_yaw_degrees
 	_home_distance = _target_distance
 
 
@@ -918,9 +935,10 @@ func frame(volume: AABB, bounds := AABB()) -> void:
 	hold_at(_aim_at(box))
 	set_zoom(_fit_distance(box))
 	_camera.position.z = _target_distance
+	_apply_distance_look()   # now, not next frame: a picture may be taken of this one
 
 	# R means "back to the opening shot". Position and distance are board facts and come
-	# from the fit; yaw is a scene fact and stays whatever the scene authored.
+	# from the fit; yaw is a scene fact, and a host opening a new board calls face_scene_yaw first.
 	#
 	# The AIM rather than `position`, which also carries the tear-out lift: home is a place on the
 	# board, and flying back to one taken mid-diorama would put the opening shot in the sky.
@@ -962,6 +980,7 @@ func pose(aim: Vector3, yaw_degrees: float, distance: float, bounds: AABB) -> vo
 	hold_at(aim)
 	set_zoom(distance)
 	_camera.position.z = _target_distance
+	_apply_distance_look()
 
 	# R means "back to the opening shot", and an authored opening shot INCLUDES its yaw -- so unlike
 	# frame(), which leaves yaw to the scene, this adopts all three.
@@ -969,6 +988,16 @@ func pose(aim: Vector3, yaw_degrees: float, distance: float, bounds: AABB) -> vo
 	_home_yaw_degrees = _target_yaw_degrees
 	_home_distance = _target_distance
 	drop_stashed_view()
+
+
+# Back to the angle the SCENE authored, and R with it (#1766): a board with no start of its own must not
+# open at the last board's. Snapped, and called BEFORE frame(), for pose()'s reason: the bounds fit
+# reads the camera's own basis. Not folded into frame(), whose other caller (the gallery's
+# whole-board picture) means to keep the board's authored angle.
+func face_scene_yaw() -> void:
+	_target_yaw_degrees = _scene_yaw_degrees
+	rotation_degrees.y = _scene_yaw_degrees
+	_home_yaw_degrees = _scene_yaw_degrees
 
 
 # Which way this LEVEL is meant to be looked at: the opening shot's yaw, authored (pose) or the
@@ -1362,8 +1391,7 @@ func _process(scaled_delta: float):
 	if not is_equal_approx(next_pitch, _pitch_degrees):
 		_pitch_degrees = next_pitch
 		_pitch.rotation_degrees.x = next_pitch
-	_attributes.dof_blur_near_distance = maxf(0.5, _camera.position.z - focus_band_near)
-	_attributes.dof_blur_far_distance = _camera.position.z + focus_band_far
+	_apply_distance_look()
 
 	var pan := Vector2.ZERO
 	if manual_input_enabled:
@@ -1432,6 +1460,21 @@ func _process(scaled_delta: float):
 	# CameraTrace owns the "has anything moved, and has long enough passed" decision -- one rule in
 	# one place instead of a guard at each writer.
 	trace.sample(_trace_channels(), Time.get_ticks_msec())
+
+
+# Everything in the look that depends on how far back the camera sits, off its LIVE distance.
+#
+# FOG is per cell of air, so it is thinned to put the same amount of it in front of the board at any
+# zoom past the hold. The BLUR's sharp band is a fixed depth, so it is widened until the board is
+# inside it. Neither writes a value a mood authors.
+func _apply_distance_look() -> void:
+	var distance := _camera.position.z
+	var widened := maxf(0.0, distance - hold_look_from) * blur_fade
+	_attributes.dof_blur_near_distance = maxf(0.5, distance - (focus_band_near + widened))
+	_attributes.dof_blur_far_distance = distance + focus_band_far + widened
+	if environment != null:
+		environment.volumetric_fog_density = \
+				fog_density if distance <= hold_look_from else fog_density * hold_look_from / distance
 
 
 func _lerp_angle_degrees(from_degrees: float, to_degrees: float, weight: float) -> float:

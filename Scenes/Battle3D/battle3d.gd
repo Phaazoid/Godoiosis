@@ -224,6 +224,7 @@ func _ready() -> void:
 	_gas.camera = _camera
 	_gas.sun = $Sun
 	_gas.environment = ($WorldEnvironment as WorldEnvironment).environment
+	_rig.environment = _gas.environment   # it owns the fog's density (#1766)
 	_gas.lights_source = _board_mirror.lights
 	_gas.stands_down = func() -> bool: return view == View.FLAT_2D
 	game.mission_status_panel.set_hint_live(MissionStatusPanel.GAS_ACTION, _gas.floor_available)
@@ -833,6 +834,7 @@ func fit_camera() -> void:
 	if start != null:
 		_rig.pose(start.aim, start.yaw_degrees, start.distance, board)
 		return
+	_rig.face_scene_yaw()   # before the fit, which reads the camera's own basis
 	_rig.frame(_opening_volume(board), board)
 
 
@@ -851,8 +853,12 @@ func capture_camera_start() -> CameraPose:
 
 # The opening shot: the player's own units with opening_view_cells of board around them,
 # passed as the SHOT while the board is passed as the bounds — so the game opens on the
-# squad and zooming out still reaches the far corner. Falls back to the whole board when
-# a scenario opens with no player units (the sandbox, demo_mode).
+# squad and zooming out still reaches the far corner.
+#
+# With nobody placed yet it opens on the DEPLOYMENT zone (#1766), where the party is about to stand,
+# at the zone's own ground (the whole board's height would push the camera back for a cliff that is
+# not in the shot) and slid back inside the board's edges. The whole board is the last resort: no
+# units and no zone (the sandbox, demo_mode).
 func _opening_volume(board: AABB) -> AABB:
 	var lo := Vector2.INF
 	var hi := -Vector2.INF
@@ -864,14 +870,33 @@ func _opening_volume(board: AABB) -> AABB:
 		var at := Vector2(unit.movement.cell)
 		lo = lo.min(at)
 		hi = hi.max(at)
-	if is_inf(lo.x):
-		return board
+	var ground := Vector2(board.position.y, board.end.y)   # lowest, highest
+	var on_zone := is_inf(lo.x)
+	if on_zone:
+		ground = Vector2(INF, -INF)
+		for cell: Vector2i in game.zone_manager.cells_of_kind(ZoneManager.Kind.DEPLOYMENT):
+			lo = lo.min(Vector2(cell))
+			hi = hi.max(Vector2(cell))
+			var surface := BoardSpace.surface_point(cell, game.board_heights).y
+			ground = Vector2(minf(ground.x, surface), maxf(ground.y, surface))
+		if is_inf(lo.x):
+			return board
 	# Cells span [x, x+1], so an occupied footprint is one wider than its corner spread.
 	var span := maxf(opening_view_cells, maxf(hi.x - lo.x, hi.y - lo.y) + 1.0)
 	var center := (lo + hi + Vector2.ONE) * 0.5
+	if on_zone:
+		center.x = _slid_inside(center.x, span, board.position.x, board.end.x)
+		center.y = _slid_inside(center.y, span, board.position.z, board.end.z)
 	return AABB(
-		Vector3(center.x - span * 0.5, board.position.y, center.y - span * 0.5),
-		Vector3(span, board.size.y, span))
+		Vector3(center.x - span * 0.5, ground.x, center.y - span * 0.5),
+		Vector3(span, ground.y - ground.x, span))
+
+
+# The centre nearest `at` that keeps a shot `span` wide between two edges; the middle when it is wider.
+static func _slid_inside(at: float, span: float, from: float, to: float) -> float:
+	if to - from <= span:
+		return (from + to) * 0.5
+	return clampf(at, from + span * 0.5, to - span * 0.5)
 
 
 # Everything that has to be re-derived when the board's EXTENT moves -- a brush stroke growing or

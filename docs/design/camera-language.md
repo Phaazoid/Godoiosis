@@ -5,7 +5,7 @@ NAMES things and POINTS at the code that owns them. It deliberately does not re-
 came to be — [`visual-clarity.md`](visual-clarity.md) holds the round-by-round history in its
 camera sections (#520 through #705), and a second telling here would drift from the first.
 
-**Canon checked through #1346 (2026-10-21).**
+**Canon checked through #1346 (2026-10-21); #1766 (the scene's own yaw at a board load) folded in 2026-12-27.**
 
 ## Why this page exists
 
@@ -43,7 +43,7 @@ position = _aim + _lift + Vector3(0.0, -_drop, 0.0) + flourish()
 | **drop** | how far below the board the shot has ridden a falling body | `_drop` / `_target_drop` | `drop_to` · zeroed directly by `stash_view` (live and target), `restore_view` (target: the climb) and `drop_stashed_view` (live and target: a board swap's cut) |
 | **distance** | how far the camera sits back from the aim; after any hand gesture, the distance to the ground at the centre of the screen | `_camera.position.z` / `_target_distance` | `set_zoom` — the door every framing, the wheel and `restore_view` use. R writes the home distance directly, and `return_to_snapshot` (#705) puts a held one back; `_reseat_pivot` relabels it, moving nothing |
 | **dolly** | the director's push-in for the beat now playing, an ADDEND on distance | `_dolly` | `dolly_to` |
-| **yaw** | which way the rig faces | `rotation_degrees.y` / `_target_yaw_degrees` | `aim_along` (carrying the clearance **turn**) · `align_to_detent` · `pose` (snap) · `restore_view` · the hand (orbit, Q/E, R) |
+| **yaw** | which way the rig faces | `rotation_degrees.y` / `_target_yaw_degrees` | `aim_along` (carrying the clearance **turn**) · `align_to_detent` · `pose` (snap) · `face_scene_yaw` (snap, a load with no saved start, #1766) · `restore_view` · the hand (orbit, Q/E, R) |
 | **pitch** | the tilt | `_pitch_degrees` / `_target_pitch_degrees` | the hand (drag, R) · `aim_along` (the stoop) · `restore_view` · `board_pitch_degrees` (its setter snaps) |
 | **flourish** | the impact shake plus resting sway, a DISPLACEMENT over where the camera looks | `_shake_amplitude`, `_sway_elapsed` | `shake` |
 
@@ -228,7 +228,7 @@ camera, and on what occasion — because an ungated mover is the bug class the w
 | `battle3d._mirror_camera()` | every frame under playback, polling `cam.*` causes | `hold_at`, `drop_to`, `lift_to` / `cut_lift`, `aim_along`, `dolly_to`; through `_apply_shot`: `stash_view` + `align_to_detent` (the claim), `set_zoom` / `widen_to_fit`, `restore_view` (the release); through `_sync_dev_pause`: `return_to_snapshot` |
 | `battle3d._on_impact()` | a blow lands — an EVENT | `shake` |
 | `battle3d._center_rig_on()` | recentre / the return pan / an objective row's click — an EVENT | `glide_to` |
-| `battle3d.fit_camera()` | a board loads, a look is applied, or the Moods tab's Re-fit | `frame` / `pose` |
+| `battle3d.fit_camera()` | a board loads, a look is applied, or the Moods tab's Re-fit | `face_scene_yaw` + `frame`, or `pose` |
 | `CameraRig3D._unhandled_input` / `_process`, and `battle3d._handle_brush_zoom` | the player's own hand | orbit, tilt, wheel, Q/E, R, WASD, the middle-drag pan (`hold_at`, #1037), and Ctrl+wheel while brushing (`zoom_by`) |
 
 The **causes** the 2D `CameraController` publishes: `playback_locked` (the gate), `shot_cells`,
