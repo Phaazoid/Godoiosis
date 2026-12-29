@@ -118,9 +118,9 @@ const PIXELS_PER_CELL := float(GridUtils.TILE_SIZE)  # 16 — grid.map_to_local'
 # How far the TOP face of every cube is darkened. The one thing that tells the top apart from the
 # front; taking the black cage off it instead left "a green mass with black painted on" (dev).
 @export var hp_block_top_shade := 0.15
-# Whether the grid turns to face the camera. OFF by default (dev: "The health bars are 3D, they
-# should not billboard towards the camera") — held in place it sits on the board's own axes like the
-# voxel props, and goes edge-on at some yaws, which is what keeping it in place means.
+# Whether the grid turns to face the camera. ON by default (dev, 2026-12-28: "I like the way they
+# are now", replacing his earlier "should not billboard"). Off, it sits on the board's own axes like
+# the voxel props and goes edge-on at some yaws, which is what keeping it in place means.
 @export var hp_grid_faces_camera := true
 # Two FLAT colours, not a ramp (dev feel-check, 2026-08-15): the fill is what the unit HAS, and the
 # missing colour what it has LOST — a cube in both cases, since the readout draws no backing for one

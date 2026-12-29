@@ -6,7 +6,7 @@
 
 **Format:** *Name (posture · lean)* — fantasy. Starter = day-one ability; Main = main-tier; Sub = sub-tier; ceilings/MOV where they define the job. Taxonomy tags: [A]ction [R]eaction [P]assive [M]ovement.
 
-**Canon checked through #1336 (2026-10-20); #696 (veins built) folded in 2026-11-07.**
+**Canon checked through #1336 (2026-10-20); #696 (veins built) folded in 2026-11-07; #505 on hold folded in 2026-12-29.**
 
 *(The tiers, starters, posture, ceilings and job MOV in this format were PARKED by #61's descope, 2026-07-20 — [jobs.md](jobs.md) → *Parked*. A built job is `id`, `display_name`, `stat_nudges` and `ability_pool`; the sketches keep the vocabulary.)*
 
@@ -48,7 +48,7 @@
 22. **Filcher** *(loner · —)* — (FFT Thief, de-RNG'd). Starter: **Slip** [M] (move through enemy-occupied cells, can't stop there). Main: **Strip** [A] (take a weapon/item from an adjacent DOWNED unit — deterministic theft, dark and fitting). Sub: **Cutpurse**.
 23. **Signal Officer** *(team · —)* — (FE Dancer, de-magic'd). Main: **Semaphore** [A] (one squadmate who has already moved may queue a second *move* — never a second main action). ⚠ Watch-list: action-economy manipulation; queue idempotency must hold.
 24. **Landwright** *(any · —)* — (FFT Geomancer, de-magic'd): terrain literacy without aura. Main: **Read the Ground** [P] (+damage from elevation/favorable tile states), **Shovel Work** [A] (mundane tile flips only — mud↔dust; ⚠ fence: real transmutation stays alchemy's monopoly). Sub: **Surefoot** [M].
-25. **Skirmisher** *(loner · —)* — the flanker; future-proofing hooks. Main: **Backstrike** [P] (+N when attacking a target's rear facing — the seam CLAUDE.md already carved; [#505](https://github.com/Phaazoid/Godoiosis/issues/505), open), **Opportunist** [P] (+damage vs targets in any elemental state — exploitation, not immunity). Ceiling: MHP.
+25. **Skirmisher** *(loner · —)* — the flanker; future-proofing hooks. Main: **Backstrike** [P] (+N when attacking a target's rear facing — the seam CLAUDE.md already carved; [#505](https://github.com/Phaazoid/Godoiosis/issues/505), on hold until the dev decides whether backstrikes are in the game), **Opportunist** [P] (+damage vs targets in any elemental state — exploitation, not immunity). Ceiling: MHP.
 26. **Adjutant** *(team · —)* — the second-in-command. Main: **Aide-de-camp** [P] (half my LDR adds to my leader's squad budget; **one Adjutant per squad**). Solves "big squads need one giant-LDR unit" — ⚠ runaway-squad watch (the reason LDR-training was banned; bounded + elective here, but grill the numbers).
 
 ## C. Abilities seeking jobs (the reverse prong — Iosis-unique mechanics wanting owners)

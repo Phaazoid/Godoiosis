@@ -55,7 +55,7 @@ Only for issues you are actually advancing this run — never one you merely rea
 
 Keep each issue to **one reviewable diff**, and don't leave the tree holding several issues' worth of unreviewed edits.
 
-Honor the design laws — no randomness; the action queue never lies (preview == execution; derived actions are computed, not stored); future AI uses the player's `SquadManager.queue_action` API. Don't bake anything still fluid (elemental specifics, runes, final weapon numbers) into a "fix."
+Honor the design laws — no randomness in combat; the action queue never lies (preview == execution; derived actions are computed, not stored); future AI uses the player's `SquadManager.queue_action` API. Don't bake anything still fluid (elemental specifics, runes, final weapon numbers) into a "fix."
 
 ## 3. Post the comment — provenance is mandatory
 

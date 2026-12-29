@@ -2,7 +2,7 @@
 
 **RATIFIED DIRECTION (grilled 2026-08-20, dev + Claude); numbers playtest-tunable. ALL THREE ARE BUILT: [#414](https://github.com/Phaazoid/Godoiosis/issues/414) Guard (2026-08-21), then [#412](https://github.com/Phaazoid/Godoiosis/issues/412) (queue order becomes real) + [#413](https://github.com/Phaazoid/Godoiosis/issues/413) (Overwatch) together on one branch (2026-08-26).** #412 and #413 landed together because #412's clock half has no consumer without Overwatch, and Overwatch is what defines the shape the walk has to answer — building it blind would have been a coin flip. All three sat on the **Demo** milestone.
 
-**Canon checked through #1461 (2026-10-23); #1440's watch main folded in 2026-10-23; #894's frozen effect tiles folded in 2026-10-30; a load keeps the arm order (#1565) folded in 2026-11-03; only an entry trips a watch (#1654) folded in 2026-11-11; a watch shot passes over a downed body (#1654) folded in 2026-12-28.**
+**Canon checked through #1461 (2026-10-23); #1440's watch main folded in 2026-10-23; #894's frozen effect tiles folded in 2026-10-30; a load keeps the arm order (#1565) folded in 2026-11-03; only an entry trips a watch (#1654) folded in 2026-11-11; a watch shot passes over a downed body (#1654) folded in 2026-12-28; the friendly Overwatch idea added 2026-12-29.**
 
 **Why these exist (the throughline, dev 2026-08-19):** push the player from *"does my queued plan work"* toward genuinely predicting what the ENEMY PHASE will do — more of the puzzle living in anticipating reactive/triggered events, not just resolving an already-known queue. A reactive defense (Guard) and a reactive attack (Overwatch) are the two halves of one idea, which is why they share a grammar and a doc. Secondary motives, both real: **Overwatch is Carbine identity** ("finally give Carbines a real feel"), and **Guard is heritage** — an adaptation of the guarding feature from the GameMaker-era demo (the pre-squad parallel battle system; most of that build died, guarding was always loved).
 
@@ -161,3 +161,7 @@ Both new action types ship declared **`NEVER` in every archetype table** (the `t
 - **Downed crossers never triggering** — "probably," pending AI self-preservation exploration.
 - **Rescue-into-the-line as a trigger** — recorded future content (the funny one).
 - **What a halted-but-alive crosser's remaining orders do** — parked with the stopping-shot content pass.
+
+## Captured ideas (not rulings, not scheduled)
+
+- **A friendly Overwatch: a watch that heals or buffs an ally (dev, 2026-12-29).** *"we already have the tools for it with overwatch. We could easily implement a friendly overwatch to heal or buff allies."* It is why [#514](https://github.com/Phaazoid/Godoiosis/issues/514) (orders that wait until after counters) was dropped. The buff half needs [#113](https://github.com/Phaazoid/Godoiosis/issues/113), attacks that apply an effect. Reactive healing on counters was removed as too strong ([#1135](https://github.com/Phaazoid/Godoiosis/issues/1135)), so a plan should say what this costs the healer.

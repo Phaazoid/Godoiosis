@@ -5,7 +5,7 @@ NAMES things and POINTS at the code that owns them. It deliberately does not re-
 came to be — [`visual-clarity.md`](visual-clarity.md) holds the round-by-round history in its
 camera sections (#520 through #705), and a second telling here would drift from the first.
 
-**Canon checked through #1346 (2026-10-21); #1766 (the scene's own yaw at a board load) folded in 2026-12-27; #421 (a queued move glides to its unit) folded in 2026-12-28.**
+**Canon checked through #1346 (2026-10-21); #1766 (the scene's own yaw at a board load) folded in 2026-12-27; #421 (a queued move glides to its unit) folded in 2026-12-28; #972 confirmed closed 2026-12-29.**
 
 ## Why this page exists
 
@@ -170,7 +170,7 @@ content, neither is a magic number.
   nothing turns the camera until the next pan; whatever then comes into the way (a lunge's peak, a
   tumble) is HIDDEN. `battle3d._clear_the_shot` passes `can_turn` only while `cam.is_panning()` and
   the beat has an aim line, and the per-frame step in `ShotClearance.step` can only hide. (A tumble
-  that bends behind a wall is still an open bug, [#972](https://github.com/Phaazoid/Godoiosis/issues/972).)
+  that bends behind a wall is covered the same way: the wall is hidden. [#972](https://github.com/Phaazoid/Godoiosis/issues/972) is closed.)
 - **blocker** — a terrain column, a prop or a unit a sight line passes through. A column is a box
   from the board's underside to its drawn top, never "everything below the top". A unit is its art
   AND its health readout, as two boxes (`ShotClearance.Body.blocks`), because from the battle zoom's

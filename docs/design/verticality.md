@@ -6,7 +6,7 @@ grill-style. Every ruling below is his; the rationale is recorded because almost
 re-derivable from the code. Numbers (tolerances, drop damage, the 2D offset) are deliberately absent —
 they are feel values and get knobs, not guesses (`CLAUDE.md` → the tuning rule).
 
-**Canon checked through #1415 (2026-10-22); #1500 (a shove's flight and tumble meet bodies where the pass has them) folded in 2026-10-25; #1585 (adjacent melee asks the edge movement asks) folded in 2026-11-03; #1660 slice 2 (the wind leans on a shove) folded in 2026-11-12; #1657 (drowning becomes its own state) folded in 2026-11-12; #1779 (a shove can bring a drowner ashore) folded in 2026-12-28.**
+**Canon checked through #1415 (2026-10-22); #1500 (a shove's flight and tumble meet bodies where the pass has them) folded in 2026-10-25; #1585 (adjacent melee asks the edge movement asks) folded in 2026-11-03; #1660 slice 2 (the wind leans on a shove) folded in 2026-11-12; #1657 (drowning becomes its own state) folded in 2026-11-12; #1779 (a shove can bring a drowner ashore) folded in 2026-12-28; the flat 2D view is a dev tool (#292) folded in 2026-12-29.**
 
 The one-line version: **a cell has a height, height changes only via ramps, ramps are chokepoints
 rather than tolls, and what height buys you is REACH — not damage, not to-hit.**
@@ -1127,7 +1127,7 @@ Two costs that *do* scale with span, neither of them art:
 
 ## The 2D bill
 
-*(Unbuilt, all of it: [#266](https://github.com/Phaazoid/Godoiosis/issues/266), open.)*
+*(Unbuilt, all of it, and **no longer owed**: the dev ruled on 2026-12-29 that the flat 2D view is a dev tool for now, which replaces the ruling below. Catching it up is a far-future idea, [#266](https://github.com/Phaazoid/Godoiosis/issues/266); the ruling is on [#292](https://github.com/Phaazoid/Godoiosis/issues/292).)*
 
 Dev ruling, 2026-08-14 on #218: elevation is **not a 3D-only feature** — the flat 2D view has to
 render and play it, and the cost is *"new sprites to represent height differences."* This sharpens the

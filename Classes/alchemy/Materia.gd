@@ -33,8 +33,8 @@ static func alkahest() -> Array[Elemental.Element]:
 # outline (#699) draws it, through sources_near. A carried vial (#697) is NOT positional and never
 # enters: it unions in at the call site, beside whatever this returns.
 #
-# No TERRAIN offers Air or Aether (dev, 2026-09-05). Air's "what counts as high ground" is parked as its
-# own question; Aether waits on authored content, because a living TREE is not a source. A vein is that
+# No TERRAIN offers Air or Aether (dev, 2026-09-05). Air's source is ruled to be rich enough AIR (#783,
+# not built yet), never the height of the ground; Aether waits on authored content, because a living TREE is not a source. A vein is that
 # authored content: an air or aether vein is the one place either comes from.
 static func sources_at(cell: Vector2i, board: BoardContext) -> Array[Elemental.Element]:
 	var found: Array[Elemental.Element] = []
