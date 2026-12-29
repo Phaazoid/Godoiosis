@@ -187,7 +187,7 @@ func test_the_ring_greys_undeploy_on_the_vip_and_the_arm_refuses_it_anyway() -> 
 		"the VIP's ring lists no Undeploy at all -- a menu greys what it can explain, never hides it"
 		).is_false()
 	assert_bool(bool(row.get("disabled", false))).is_true()
-	assert_str(String(row.get("tooltip", ""))).contains(UiText.wrap(reason))
+	assert_str(String(row.get("tooltip", ""))).contains(ActionMenuController.wrap_readout(reason, true))
 
 	# Somebody else's row stays live: the refusal is about the VIP, not the phase.
 	var other := _ring_node(game.main_action_menu.build_tree(_unit(NAMES[0])), MainActionMenu.UNDEPLOY)

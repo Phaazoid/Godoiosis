@@ -43,6 +43,20 @@ func test_wrap_handles_empty_text_and_a_nonsense_width() -> void:
 	assert_str(UiText.wrap("unchanged", 0)).is_equal("unchanged")
 
 
+# The pixel twin (#421's ring readout): the same breaks, judged by how wide a line DRAWS.
+func test_wrap_px_keeps_every_line_inside_the_pixels_and_loses_no_word() -> void:
+	var font := ThemeDB.fallback_font
+	var text := "iiii WWWW iiii WWWW\nMMMM iiii MMMM"
+	var room := font.get_string_size("WWWW iiii", HORIZONTAL_ALIGNMENT_LEFT, -1.0, 16).x
+	var wrapped := UiText.wrap_px(text, font, 16, room)
+	assert_int(wrapped.count("\n")).override_failure_message("nothing wrapped").is_greater(1)
+	for line in wrapped.split("\n"):
+		assert_float(font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 16).x) \
+				.override_failure_message("'%s' draws wider than its room" % line).is_less_equal(room)
+	assert_str(wrapped.replace("\n", " ")).is_equal(text.replace("\n", " "))
+	assert_str(UiText.wrap_px(wrapped, font, 16, room)).is_equal(wrapped)
+
+
 func test_wrap_is_idempotent() -> void:
 	# The property tests/ui/test_tooltip_rendering.gd's whole law rests on: it asserts
 	# `wrap(t) == t` to mean "t is already display-safe", which is only a valid reading if

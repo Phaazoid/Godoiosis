@@ -5,7 +5,7 @@ NAMES things and POINTS at the code that owns them. It deliberately does not re-
 came to be — [`visual-clarity.md`](visual-clarity.md) holds the round-by-round history in its
 camera sections (#520 through #705), and a second telling here would drift from the first.
 
-**Canon checked through #1346 (2026-10-21); #1766 (the scene's own yaw at a board load) folded in 2026-12-27; #421 (a queued move glides to its unit) folded in 2026-12-28; #972 confirmed closed 2026-12-29.**
+**Canon checked through #1346 (2026-10-21); #1766 (the scene's own yaw at a board load) folded in 2026-12-27; #421 (a queued move glides to its unit, the ring beside it) folded in 2026-12-28; #972 confirmed closed 2026-12-29.**
 
 ## Why this page exists
 
@@ -227,7 +227,7 @@ camera, and on what occasion — because an ungated mover is the bug class the w
 |---|---|---|
 | `battle3d._mirror_camera()` | every frame under playback, polling `cam.*` causes | `hold_at`, `drop_to`, `lift_to` / `cut_lift`, `aim_along`, `dolly_to`; through `_apply_shot`: `stash_view` + `align_to_detent` (the claim), `set_zoom` / `widen_to_fit`, `restore_view` (the release); through `_sync_dev_pause`: `return_to_snapshot` |
 | `battle3d._on_impact()` | a blow lands — an EVENT | `shake` |
-| `battle3d._center_rig_on()` | recentre / the return pan / a ring opened mid-screen (a queue row, the squad cycle, a queued move) / an objective row's click — an EVENT | `glide_to` |
+| `battle3d._center_rig_on()` | recentre / the return pan / a ring opened beside its unit (a queue row, the squad cycle, a queued move) / an objective row's click — an EVENT | `glide_to` |
 | `battle3d.fit_camera()` | a board loads, a look is applied, or the Moods tab's Re-fit | `face_scene_yaw` + `frame`, or `pose` |
 | `CameraRig3D._unhandled_input` / `_process`, and `battle3d._handle_brush_zoom` | the player's own hand | orbit, tilt, wheel, Q/E, R, WASD, the middle-drag pan (`hold_at`, #1037), and Ctrl+wheel while brushing (`zoom_by`) |
 
