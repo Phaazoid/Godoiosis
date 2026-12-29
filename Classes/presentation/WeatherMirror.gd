@@ -242,7 +242,6 @@ func unit_snow() -> Color:
 	return Color(_look.unit_cap_color.r, _look.unit_cap_color.g, _look.unit_cap_color.b, 1.0)
 
 
-# The grade drawn over the board right now (#1269).
 # The sky's energy with no strike in it, which _glow raises: what units are kept bright against (#1758).
 func resting_sky() -> float:
 	if _sky_base >= 0.0:
@@ -250,6 +249,7 @@ func resting_sky() -> float:
 	return sky.energy_multiplier if sky != null else 0.0
 
 
+# The grade drawn over the board right now (#1269).
 func grade() -> WeatherGrade:
 	return _grade
 
