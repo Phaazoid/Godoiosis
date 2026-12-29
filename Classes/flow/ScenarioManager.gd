@@ -310,7 +310,8 @@ func restore_board(snapshot: BoardSnapshot) -> void:
 # REFERENCE to that file with no state captured, so every load re-reads the character as it is
 # then. Default false keeps every other caller (BugReporter's #87 mid-battle snapshot above all)
 # a byte-exact capture. Ad-hoc units snapshot fully in both modes; nothing else holds them. An
-# authored save also writes no fire countdowns (#1483), no mission latches and no live turn (#1599).
+# authored save also writes no fire countdowns (#1483), no mission latches, no live turn (#1599) and no
+# spent squads (#1130).
 # board: the board to write, the live one when null. The dev header hands an authored save the board AS
 # AUTHORED (BoardHistory.authored, #1507), so what play did to the tile states and gas stays out of it;
 # every other caller writes the live board.
@@ -434,8 +435,9 @@ func capture_entry(unit: Unit, authored := false) -> ScenarioUnitEntry:
 		entry.squad_name = unit.squad.squad_name
 		entry.squad_archetype = unit.squad.archetype
 		entry.squad_zone = unit.squad.zone_name
-		entry.squad_has_acted = unit.squad.has_acted   # #87: a spent squad reloads spent
-		if not authored:   # #1564: the live post; an authored save keeps the spawn-cell rule
+		if not authored:
+			entry.squad_has_acted = unit.squad.has_acted   # #87: a spent squad reloads spent
+			# #1564: the live post; an authored save keeps the spawn-cell rule
 			entry.squad_home_saved = true
 			entry.squad_home_cell = unit.squad.home_cell
 

@@ -110,6 +110,8 @@ var _battle_begun := false
 #     leave the phase without passing through commit, so a hide written at commit would strand the
 #     next mission with no End Turn button (CameraController._set_playback_cinematic's shape).
 #     The inspect dock's gear gate rides it for the same reason (#1351): read-only in the phase.
+#     So does the zone redraw (#1130): the board load drew the zones before the phase opened, and
+#     hidden_zone_names answers differently on each side of this flag.
 var _deploying := false:
 	set(value):
 		if _deploying == value:
@@ -117,6 +119,7 @@ var _deploying := false:
 		_deploying = value
 		game.set_battle_hud_hidden(value)
 		game.refresh_dock_gate()
+		game.overlay_manager.redraw_zones(game.zone_manager, hidden_zone_names())
 
 
 func _init() -> void:
@@ -174,11 +177,28 @@ func captured_zone_names() -> Array[String]:
 # A claimed CAPTURE zone is done with; a DEPLOYMENT zone is done with the moment a turn starts,
 # because it says where you MAY PLACE units and placement is over. Both are "this zone has stopped
 # being information", which is why they are one list and not two mechanisms.
+#
+# An exit painted wholly under the start tiles is not information YET (#1130): while units are being
+# placed those tiles say "start here", and the exit shows from turn 1. An authoring session is
+# neither placing nor begun, so it still sees both.
 func hidden_zone_names() -> Array[String]:
 	var hidden: Array[String] = mission.captured_zones.duplicate()
 	if _battle_begun:
 		hidden.append_array(game.zone_manager.zone_names_of(ZoneManager.Kind.DEPLOYMENT))
+	elif _deploying:
+		hidden.append_array(_exits_under_the_start())
 	return hidden
+
+
+# The EXTRACTION zones with every cell inside a DEPLOYMENT zone. One cell elsewhere and the player has
+# somewhere to be headed, so the whole zone draws.
+func _exits_under_the_start() -> Array[String]:
+	var start: Array[Vector2i] = game.zone_manager.cells_of_kind(ZoneManager.Kind.DEPLOYMENT)
+	var covered: Array[String] = []
+	for exit_name: String in game.zone_manager.zone_names_of(ZoneManager.Kind.EXTRACTION):
+		if game.zone_manager.cells_in(exit_name).all(func(cell: Vector2i) -> bool: return start.has(cell)):
+			covered.append(exit_name)
+	return covered
 
 func is_contested() -> bool:
 	return mission.contested

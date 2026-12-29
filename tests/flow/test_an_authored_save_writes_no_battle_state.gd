@@ -2,7 +2,8 @@
 # play did to the battle. The mission's latches -- the round count, `contested`, the captured zones --
 # are what play did and nothing authors them, so an authored save writes none of them. The turn is
 # written as the board was LOADED with (ScenarioManager.current_opening_faction), never the turn the
-# save was made on. A full capture (a save slot, a bug report) still writes every one of them live.
+# save was made on. A squad that has acted is the same kind of fact (#1130): it is written by a full
+# capture alone. A full capture (a save slot, a bug report) still writes every one of them live.
 #
 # What it cannot see: the dev header itself. Its Update reaches capture_scenario with authored true
 # (ScenarioHeader._save), the door both cases call.
@@ -101,6 +102,28 @@ func test_an_authored_save_writes_no_latch_and_the_turn_the_board_opened_on() ->
 			"a full capture lost the captured zones").contains_exactly(["North"])
 	assert_int(full.active_faction).override_failure_message("a full capture lost the live turn").is_equal(
 			Team.Faction.ENEMY)
+
+
+# Level_1 shipped with four squads marked as already acted, because an Update made mid-turn wrote it.
+func test_an_authored_save_writes_no_spent_squad() -> void:
+	_board()
+	var spent: Array[Unit] = []
+	for unit: Unit in game.units_root.get_children():
+		unit.squad.has_acted = true
+		spent.append(unit)
+	assert_array(spent).override_failure_message("precondition: the board spawned nobody").is_not_empty()
+
+	var authored: ScenarioData = sm.capture_scenario("authored", true)
+	assert_int(authored.unit_entries.size()).is_equal(spent.size())
+	for entry: ScenarioUnitEntry in authored.unit_entries:
+		assert_bool(entry.squad_has_acted).override_failure_message(
+				"an authored save marked a squad as already acted").is_false()
+
+	var full: ScenarioData = sm.capture_scenario("full")
+	assert_int(full.unit_entries.size()).is_equal(spent.size())
+	for entry: ScenarioUnitEntry in full.unit_entries:
+		assert_bool(entry.squad_has_acted).override_failure_message(
+				"a full capture forgot that a squad had acted").is_true()
 
 
 # A board authored to open on the enemy keeps that opening under Update, whoever's turn it is when the

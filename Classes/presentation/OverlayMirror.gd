@@ -151,6 +151,7 @@ func _process(_delta: float) -> void:
 	_squad_lines(om)
 	_tether_moments(om)
 	_arrows(om)
+	overlays.poll_path_arrows()   # a leaning arrow follows the camera (#227)
 
 	var kb_trails: Array[Dictionary] = []
 	var kb_ghosts: Array[Dictionary] = []
