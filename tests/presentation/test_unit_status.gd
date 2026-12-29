@@ -69,6 +69,18 @@ func _param(material: ShaderMaterial, key: String) -> float:
 	return value
 
 
+# The states this sprite is DRAWN wearing (x = wet, y = chill, z = icicles, w = wounded), off the material
+# it carries. Since #1758 every unit carries that material for its light, so having one says nothing.
+func _worn(sprite: UnitSprite3D) -> Vector4:
+	var material := sprite.status_material()
+	var worn := Vector4.ZERO
+	if material != null:
+		for lane in 4:
+			var value: Variant = material.get_shader_parameter(["wet", "chill", "icicles", "wounded"][lane])
+			worn[lane] = value if value != null else 0.0
+	return worn
+
+
 # A figure drawn in '#' on '.': a head, a torso, an arm held out to the left, and two legs.
 func _figure() -> Image:
 	return _art([
@@ -283,16 +295,16 @@ func test_a_wet_unit_wears_the_status_and_it_fades_in() -> void:
 	assert_float(_unit_mirror.status_level(unit).x).is_equal(1.0)
 
 
-func test_a_unit_wearing_no_state_keeps_the_engine_material() -> void:
+func test_a_unit_wearing_no_state_is_drawn_wearing_none() -> void:
 	var unit := _spawn(PLAYER, Vector2i(2, 2))
 	await _settle()
 	assert_bool(unit.element_states.is_empty()).override_failure_message(
 			"the fixture unit arrived wearing a state, so this case cannot see the dry path").is_true()
 	_unit_mirror.reconcile(1.0)
-	assert_object(_unit_mirror.sprite_for(unit).material_override).is_null()
+	assert_that(_worn(_unit_mirror.sprite_for(unit))).is_equal(Vector4.ZERO)
 
 
-func test_a_state_that_ends_fades_out_and_hands_the_sprite_back() -> void:
+func test_a_state_that_ends_fades_out_and_leaves_the_sprite() -> void:
 	var unit := _spawn(PLAYER, Vector2i(2, 2))
 	await _settle()
 	StatusLook.status_fade_time = 1.0
@@ -301,11 +313,11 @@ func test_a_state_that_ends_fades_out_and_hands_the_sprite_back() -> void:
 	unit.remove_element_state(WET)
 	_unit_mirror.reconcile(0.5)
 	var sprite := _unit_mirror.sprite_for(unit)
-	assert_object(sprite.status_material()).override_failure_message(
-			"the material left the instant the state did, so there was no fade out").is_not_null()
+	assert_float(_worn(sprite).x).override_failure_message(
+			"the wet left the sprite the instant the state did, so there was no fade out").is_greater(0.0)
 	_unit_mirror.reconcile(1.0)
-	assert_object(sprite.material_override).override_failure_message(
-			"a unit wearing nothing still carries the status material").is_null()
+	assert_that(_worn(sprite)).override_failure_message(
+			"a unit wearing nothing is still drawn wearing something").is_equal(Vector4.ZERO)
 	# What the SPRITE wears; the damp blot (w) dries on its own, longer clock.
 	var level := _unit_mirror.status_level(unit)
 	assert_that(Vector3(level.x, level.y, level.z)).is_equal(Vector3.ZERO)
@@ -365,8 +377,8 @@ func test_a_standing_wounded_unit_bleeds_and_it_fades_in() -> void:
 	StatusLook.status_fade_time = 1.0
 	var unit := _spawn(PLAYER, Vector2i(2, 2))
 	await _settle()
-	assert_object(_unit_mirror.sprite_for(unit).status_material()).override_failure_message(
-			"a unit that never went down already wears something").is_null()
+	assert_that(_worn(_unit_mirror.sprite_for(unit))).override_failure_message(
+			"a unit that never went down already wears something").is_equal(Vector4.ZERO)
 	unit.force_down()
 	unit.revive()
 	_unit_mirror.reconcile(0.5)
@@ -396,7 +408,7 @@ func test_a_body_awaiting_rescue_does_not_bleed_until_it_is_stood_up() -> void:
 		assert_bool(unit.wounded).is_true()
 		assert_that(_unit_mirror.condition_level(unit)).override_failure_message(
 				"a %s body still bleeds" % Unit.LifecycleState.keys()[lifecycle]).is_equal(Vector4.ZERO)
-		assert_object(sprite.status_material()).is_null()
+		assert_that(_worn(sprite)).is_equal(Vector4.ZERO)
 		unit.revive()
 		_unit_mirror.reconcile(0.1)
 
@@ -504,12 +516,12 @@ func test_the_move_hover_stand_in_stays_plain() -> void:
 		shown += 1
 		assert_int(_unit_mirror.ghost_unit_id(ghost)).override_failure_message(
 				"the move-hover stand-in claims to BE the unit").is_equal(0)
-		assert_object(ghost.material_override).override_failure_message(
-				"the move-hover stand-in wears the unit's state").is_null()
+		assert_that(_worn(ghost)).override_failure_message(
+				"the move-hover stand-in wears the unit's state").is_equal(Vector4.ZERO)
 	assert_int(shown).override_failure_message(
 			"no hover stand-in reached the diorama, so this case saw nothing").is_greater(0)
-	assert_object(_unit_mirror.sprite_for(unit).status_material()).override_failure_message(
-			"the real sprite, still on screen beside the stand-in, lost its state").is_not_null()
+	assert_float(_worn(_unit_mirror.sprite_for(unit)).x).override_failure_message(
+			"the real sprite, still on screen beside the stand-in, lost its state").is_greater(0.0)
 	game.exit_current_mode()
 
 
@@ -556,8 +568,8 @@ func test_a_capping_snow_caps_a_dry_unit_fading_in_its_colour() -> void:
 			"the cap is drawn in %s, not the look's unit cap colour" % [hue]).is_true()
 	_set_weather(Weather.Kind.CLEAR)
 	_unit_mirror.reconcile(2.0)
-	assert_object(sprite.material_override).override_failure_message(
-			"the snow left and the unit still wears the status material").is_null()
+	assert_float(_param(sprite.status_material(), "snow_cap")).override_failure_message(
+			"the snow left and the unit is still drawn capped").is_equal(0.0)
 
 
 func test_a_ghost_wears_the_cap_and_the_hover_stand_in_does_not() -> void:

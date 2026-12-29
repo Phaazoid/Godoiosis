@@ -1,16 +1,17 @@
-// A unit sprite wearing an element state (#358) or the Wounded condition (#965). Included by unit_status.gdshader (real sprites) and
+// Every unit's own material: the light that keeps it readable in the dark (#1758), and the element state
+// (#358) or Wounded condition (#965) it wears. Included by unit_status.gdshader (real sprites) and
 // unit_status_ghost.gdshader (planning ghosts), which differ only in render_mode.
 //
 // THE FIRST HALF IS THE HAND COPY OF THE ENGINE'S OWN Sprite3D MATERIAL, sprite_material.gdshaderinc
-// (shared with the wind's plant sway, #1286). A sprite only carries this material while it wears a
-// state, a tint brighter than its art (#1251) or the weather's snow cap (#1269), so everything else
-// keeps the engine's.
+// (shared with the wind's plant sway, #1286), and light() at the foot rests on a second copy, of how the
+// engine lights it (sprite_light.gdshaderinc). Only a sprite nobody pushes to keeps the engine's own.
 //
 // The second half draws the state from StatusArt's effect map. Tint goes to ALBEDO, so it is lit
 // with the sprite; the bright marks go to EMISSION, so they still read on a dark board. Every mark
 // sits on the art's own texel grid, and time is status_time, never TIME, so a hitstop freezes it.
 
 #include "res://Classes/presentation/sprite_material.gdshaderinc"
+#include "res://Classes/presentation/sprite_light.gdshaderinc"
 #include "res://Classes/presentation/snow_cap.gdshaderinc"
 
 uniform sampler2D status_map : filter_nearest, repeat_enable;
@@ -45,12 +46,19 @@ uniform float blood_streak_min = 0.22;
 uniform float blood_streak_max = 0.54;
 // The tint's part above 1.0 (#1251), which the vertex colour cannot carry. (1, 1, 1) = none.
 uniform vec3 overbright = vec3(1.0);
+// The least light this sprite is lit with, less what the sky gives it (UnitBrightness, #1758). 0 = off.
+uniform float fill_to = 0.0;
+// How far the art's own colour is pushed out ahead of a weather that greys the picture (#1758). 1 = not.
+uniform float colour_back = 1.0;
 // Snow settled on the head and shoulders (#1269): a WEATHER look, not a state, so it has no glow and
 // no clock. Where it lies is snow_cap.gdshaderinc's rule. frame_origin is the shown frame's top-left in
 // the sampled sheet.
 uniform float snow_cap = 0.0;
 uniform vec4 snow_cap_hue : source_color = vec4(1.0);
 uniform vec2 frame_origin = vec2(0.0);
+
+// What the engine's reflection table says for this pixel, handed from fragment() to light().
+varying float reflectance;
 
 // StatusArt stores icicle depth as k / ICICLE_SCALE.
 const float ICICLE_SCALE = 8.0;
@@ -98,6 +106,10 @@ void fragment() {
 	// space and clipped at white. Skipped at (1, 1, 1), so the replica half above is untouched.
 	if (any(greaterThan(overbright, vec3(1.0)))) {
 		rgb = status_to_linear(min(status_to_display(rgb) * overbright, vec3(1.0)));
+	}
+	if (colour_back > 1.0) {
+		vec3 shown = status_to_display(rgb);
+		rgb = status_to_linear(clamp(mix(vec3(dot(shown, vec3(0.299, 0.587, 0.114))), shown, colour_back), 0.0, 1.0));
 	}
 	float alpha = albedo.a * albedo_tex.a;
 	vec3 glow = vec3(0.0);
@@ -168,4 +180,20 @@ void fragment() {
 	SPECULAR = specular;
 	ROUGHNESS = roughness;
 	ALPHA *= alpha;
+	reflectance = sprite_rough_reflectance(clamp(dot(NORMAL, VIEW), 0.0001, 1.0));
+}
+
+// Lit as the engine lights it, until the light aimed at units alone (UnitLight) comes round: the one
+// NEGATIVE light in the game, so nothing else can be taken for it. By then the sun and an aurora are in
+// DIFFUSE_LIGHT, shadow included, and what they fell short of is made up. Fire, lamps and a strike come
+// after it (UnitLight keeps that order), so they still add on top.
+void light() {
+	if (LIGHT_COLOR.r < 0.0) {
+		if (fill_to > 0.0) {
+			DIFFUSE_LIGHT += vec3(max(fill_to - dot(DIFFUSE_LIGHT, vec3(0.2126, 0.7152, 0.0722)), 0.0));
+		}
+	} else {
+		sprite_light(NORMAL, LIGHT, VIEW, LIGHT_COLOR, LIGHT_IS_DIRECTIONAL, ATTENUATION, SPECULAR_AMOUNT,
+				ALBEDO, ROUGHNESS, METALLIC, specular, reflectance, DIFFUSE_LIGHT, SPECULAR_LIGHT);
+	}
 }

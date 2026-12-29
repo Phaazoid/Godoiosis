@@ -205,6 +205,7 @@ func _ready() -> void:
 	_side = DirectionalLight3D.new()
 	_side.shadow_enabled = true
 	_side.visible = false
+	_side.add_to_group(UnitLight.ADDS_ON_TOP)   # a strike lights units over their minimum (#1758)
 	add_child(_side)
 	if _volume.has_volume():
 		cover_volume(_volume)
@@ -239,6 +240,13 @@ func unit_snow() -> Color:
 	if not _draws(WeatherLook.CAPS) or not _look.caps_units:
 		return Color(1.0, 1.0, 1.0, 0.0)
 	return Color(_look.unit_cap_color.r, _look.unit_cap_color.g, _look.unit_cap_color.b, 1.0)
+
+
+# The sky's energy with no strike in it, which _glow raises: what units are kept bright against (#1758).
+func resting_sky() -> float:
+	if _sky_base >= 0.0:
+		return _sky_base
+	return sky.energy_multiplier if sky != null else 0.0
 
 
 # The grade drawn over the board right now (#1269).

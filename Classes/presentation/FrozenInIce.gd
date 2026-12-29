@@ -21,7 +21,7 @@ const GLASS_SHADER := preload("res://Classes/presentation/frozen_in_ice.gdshader
 class Casing:
 	var sprite: UnitSprite3D
 	var ring: MeshInstance3D
-	var body: Sprite3D
+	var body: UnitSprite3D
 	var grown := 0.0
 	var held := false   # reported since the last advance
 
@@ -75,13 +75,14 @@ func _place(casing: Casing, lean: Color) -> void:
 	casing.ring.scale = Vector3(size * lerpf(0.6, 1.0, rise), maxf(size * rise, 0.001), size * lerpf(0.6, 1.0, rise))
 	var body := casing.body
 	body.visible = shown and sprite.texture != null
-	body.texture = sprite.texture
+	body.show_still(sprite.texture)
+	body.share_light_of(sprite)   # its own copy of the minimum (#1758), or it goes dark over a lit body
 	body.flip_h = sprite.flip_h
 	body.offset = sprite.offset
 	body.pixel_size = sprite.pixel_size
 	body.position = sprite.position
-	body.modulate = Color(sprite.modulate.r * lean.r, sprite.modulate.g * lean.g, sprite.modulate.b * lean.b,
-			StatusLook.in_ice_body_alpha * rise)
+	body.set_tint(Color(sprite.modulate.r * lean.r, sprite.modulate.g * lean.g, sprite.modulate.b * lean.b,
+			StatusLook.in_ice_body_alpha * rise))
 
 
 func _push_glass() -> void:
@@ -104,13 +105,8 @@ func _build(sprite: UnitSprite3D, seed: float) -> Casing:
 	add_child(casing.ring)
 	# A ghost's settings (UnitMirror.set_ghosts, #317): translucent, so render_priority is what sorts it
 	# over the ice.
-	casing.body = Sprite3D.new()
-	casing.body.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
-	casing.body.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	casing.body = UnitSprite3D.new()
 	casing.body.alpha_cut = SpriteBase3D.ALPHA_CUT_DISABLED
-	casing.body.shaded = true
-	casing.body.layers = BoardOverlays.UNIT_RENDER_LAYER
-	casing.body.render_priority = BoardOverlays.UNIT_RENDER_PRIORITY
 	casing.body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(casing.body)
 	return casing
@@ -132,7 +128,7 @@ func ring_for(id: int) -> MeshInstance3D:
 	return casing.ring if casing != null else null
 
 
-func body_for(id: int) -> Sprite3D:
+func body_for(id: int) -> UnitSprite3D:
 	var casing: Casing = _casings.get(id)
 	return casing.body if casing != null else null
 

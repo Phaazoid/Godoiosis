@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://tools/unit_brightness/unit_brightness.gd" id="1_ubri"]
+
+[node name="UnitBrightnessProbe" type="Node"]
+script = ExtResource("1_ubri")
