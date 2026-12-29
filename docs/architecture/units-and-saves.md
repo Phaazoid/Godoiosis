@@ -41,7 +41,8 @@ Moved verbatim out of [`CLAUDE.md`](../../CLAUDE.md) on 2026-10-20, when that fi
 **An authored save writes none of the mission's latches ([#1599](https://github.com/Phaazoid/Godoiosis/issues/1599), 2026-11-03).**
 - `rounds_elapsed`, `contested` and `captured_zones` are left at their defaults, so the board opens where a mission start does (`MissionState.reset`). Nothing authors them, and #1558 latches `contested` before every pass and burn anyway.
 - `active_faction` is written as the board was LOADED with: `ScenarioManager.current_opening_faction`, the declared authored half of that field. `apply_scenario` sets it, `clear_board` rests it on the player, and the live turn stays `TurnManager`'s.
-- A full capture writes all four live, as before.
+- **No squad is written as already acted ([#1130](https://github.com/Phaazoid/Godoiosis/issues/1130), 2026-12-29).** `capture_entry` writes `squad_has_acted` for a full capture alone. Level_1 had shipped four such squads and the verticality fixture one; both files were re-saved through the writer, which changed nothing else.
+- A full capture writes all of them live, as before.
 - The committed boards that had baked them were re-saved once through the writer. Before that, Terraces opened on round 2, contested, and mission 2 opened on the enemy's turn.
 
 ## Carry-over between missions, and player save slots

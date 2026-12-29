@@ -1870,3 +1870,54 @@ func _albedo_of(overlays: BoardOverlays, layer: BoardOverlays.Layer) -> Texture2
 	var marker := _one_marker(overlays, layer) as MeshInstance3D
 	var material := marker.material_override as StandardMaterial3D
 	return null if material == null else material.albedo_texture
+
+
+# --- Path arrow styles (#227) -------------------------------------------------------------------
+
+# One arrow per kind of ground -- flat, a ramp, a corner cell -- as OverlayMirror hands them over.
+func _arrow_entries() -> Array[Dictionary]:
+	var entries: Array[Dictionary] = []
+	var shapes: Array[Vector4i] = [Vector4i.ZERO,
+		Terrain.corners_of_ramp(0, Terrain.RampRise.EAST), Terrain.corners_of_ramp(0, Terrain.RampRise.SOUTH),
+		Terrain.corners_of_form(0, Terrain.CORNER_NE), Terrain.corners_of_form(0, Terrain.CORNER_SW)]
+	for i in shapes.size():
+		var surface := BoardSpace.lie_on(Vector3i(i * 2, 0, 0), shapes[i])
+		entries.append({"pos": surface.origin, "texture": GridUtils.ERROR_ICON, "modulate": Color.WHITE,
+			"basis": surface.basis, "corners": shapes[i]})
+	return entries
+
+
+func _placements(overlays: BoardOverlays, layer: BoardOverlays.Layer) -> Array[Transform3D]:
+	var placed: Array[Transform3D] = []
+	for quad: MeshInstance3D in overlays._pool_for(layer):
+		placed.append(quad.transform)
+	return placed
+
+
+func test_switching_the_arrow_style_and_back_leaves_every_arrow_where_it_was() -> void:
+	var overlays := _bare_overlays()
+	overlays.set_markers(BoardOverlays.Layer.PATH_ARROWS, _arrow_entries())
+	overlays.set_markers(BoardOverlays.Layer.KNOCKBACK, _arrow_entries())
+	var flat := _placements(overlays, BoardOverlays.Layer.PATH_ARROWS)
+	assert_array(flat).is_equal(_placements(overlays, BoardOverlays.Layer.KNOCKBACK))   # one recipe, unstyled
+	overlays.path_arrow_style = BoardOverlays.PathArrowStyle.RAISED
+	var raised := _placements(overlays, BoardOverlays.Layer.PATH_ARROWS)
+	for i in flat.size():
+		assert_bool(raised[i] == flat[i]).override_failure_message("arrow %d did not move" % i).is_false()
+	assert_array(_placements(overlays, BoardOverlays.Layer.KNOCKBACK)).override_failure_message(
+			"the shove trail moved with the path arrows' style").is_equal(flat)
+	overlays.path_arrow_style = BoardOverlays.PathArrowStyle.FLAT
+	assert_array(_placements(overlays, BoardOverlays.Layer.PATH_ARROWS)).override_failure_message(
+			"back on Flat, an arrow is not exactly where it started").is_equal(flat)
+
+
+func test_a_raised_arrow_is_the_flat_one_straight_up_by_the_height() -> void:
+	var overlays := _bare_overlays()
+	overlays.set_markers(BoardOverlays.Layer.PATH_ARROWS, _arrow_entries())
+	var flat := _placements(overlays, BoardOverlays.Layer.PATH_ARROWS)
+	overlays.path_arrow_style = BoardOverlays.PathArrowStyle.RAISED
+	var raised := _placements(overlays, BoardOverlays.Layer.PATH_ARROWS)
+	for i in flat.size():
+		assert_that(raised[i].basis).is_equal(flat[i].basis)
+		assert_vector(raised[i].origin).is_equal_approx(
+				flat[i].origin + Vector3.UP * overlays.path_arrow_height, Vector3.ONE * 0.0001)

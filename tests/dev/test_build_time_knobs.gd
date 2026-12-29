@@ -213,6 +213,24 @@ func test_the_lift_and_billboard_knobs_reach_a_squad_already_drawn() -> void:
 	await _assert_all_reach("BoardOverlays", ["squad_line_width"], _cone_extent.bind(BoardOverlays.Layer.TETHERS))
 
 
+# The path arrow style and its height (#227), over arrows a real queued move drew.
+func test_the_path_arrow_rows_reach_arrows_already_on_the_board() -> void:
+	var unit := _spawn(PLAYER, Vector2i(2, 2))
+	game.enter_move_mode(unit)
+	game.selected_unit = unit
+	game._on_left_click(Vector2i(4, 2))
+	await _settle()
+	assert_array(_arrow_placements()).override_failure_message(
+			"no arrows were drawn -- this case cannot see the styles").is_not_empty()
+	var flat := _arrow_placements()
+	_overlays.path_arrow_style = BoardOverlays.PathArrowStyle.RAISED
+	assert_array(_arrow_placements()).is_not_equal(flat)
+	await _assert_all_reach("BoardOverlays", ["path_arrow_height"], _arrow_placements)
+	_overlays.path_arrow_style = BoardOverlays.PathArrowStyle.FLAT
+	await _settle()
+	assert_array(_arrow_placements()).is_equal(flat)
+
+
 func test_the_reach_mark_width_reaches_a_cone_already_drawn() -> void:
 	var foe: Unit = game.spawn_unit(H.make_unit_data({}, ENEMY), Vector2i(3, 2))
 	assert_object(foe).is_not_null()   # fixture setup, not the claim
@@ -364,6 +382,14 @@ func _ring_and_outline_heights() -> Array:
 	var ring := (_overlays._pool_for(BoardOverlays.Layer.GROUND_ICONS)[0] as Node3D).position.y
 	var outline: Array[PackedVector3Array] = _overlays.lines_of(BoardOverlays.Layer.COHESION_EDGE)
 	return [ring, outline[0][0].y]
+
+
+func _arrow_placements() -> Array[Transform3D]:
+	var placed: Array[Transform3D] = []
+	for node: Node3D in _overlays._pool_for(BoardOverlays.Layer.PATH_ARROWS):
+		if node.visible:
+			placed.append(node.transform)
+	return placed
 
 
 func _crown() -> Sprite3D:

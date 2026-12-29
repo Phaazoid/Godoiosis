@@ -207,7 +207,6 @@ limb_states = Dictionary[int, int]({
 2: 0,
 3: 0
 })
-squad_has_acted = true
 
 [sub_resource type="Resource" id="Resource_lt316"]
 script = ExtResource("4_3y2qc")

@@ -159,9 +159,17 @@ func test_a_roster_mission_stops_in_the_phase_instead_of_starting() -> void:
 		"the mission fell straight through to turn 1").is_true()
 	assert_int(game.game_state).is_equal(game.GameState.PRE_MISSION)
 	# Nobody's turn has begun, which is what the deployment zone's own visibility rule reads -- so
-	# the player can still see where they may place (#736).
+	# the player can still see where they may place (#736). Asked of the start zones themselves: an
+	# exit painted under them IS on this list while placing (#1130).
+	var starts: Array[String] = game.zone_manager.zone_names_of(ZoneManager.Kind.DEPLOYMENT)
+	assert_array(starts).override_failure_message("precondition: no start zone was painted").is_not_empty()
+	var drawn: Array[String] = []
+	for zone: Dictionary in game.overlay_manager.drawn_zones:
+		drawn.append(zone["name"])
 	assert_array(mc.hidden_zone_names()).override_failure_message(
-		"the deployment zone stopped being drawn before the player could use it").is_empty()
+		"the deployment zone stopped being drawn before the player could use it").not_contains(starts)
+	assert_array(drawn).override_failure_message(
+		"the board is not drawing where the player may place").contains(starts)
 
 
 func test_committing_starts_the_mission_and_closes_the_phase() -> void:

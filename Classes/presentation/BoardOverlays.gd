@@ -302,7 +302,8 @@ const LAYERS: Dictionary[Layer, Dictionary] = {
 	# NB `"inset"` goes LAST -- see _texture_for.
 	Layer.PAYLOAD: {"color": Color(1, 1, 0, 1), "sort": 4, "kind": Kind.FILL, "inset": true},
 	Layer.TARGET_PICK: {"color": Color.WHITE, "sort": 5, "kind": Kind.SPRITE},
-	Layer.PATH_ARROWS: {"color": Color.WHITE, "sort": 6, "kind": Kind.SPRITE},
+	# `path_style`: this layer alone wears path_arrow_style (#227); the shove trail below never does.
+	Layer.PATH_ARROWS: {"color": Color.WHITE, "sort": 6, "kind": Kind.SPRITE, "path_style": true},
 	Layer.KNOCKBACK: {"color": Color.WHITE, "sort": 6, "kind": Kind.SPRITE},
 	# The aim's sight line (#258) -- a laser polyline at the trajectory's own heights, not cell
 	# markup. Colour arrives per set_line call (the 2D SightTrace2D verdict colours, copied by the
@@ -441,6 +442,12 @@ enum SelectorDepth { LEVEL, HALF }
 # a crown over the standard sprite with no readout up sits exactly where the old 0.85 put it.
 @export var billboard_lift := 0.225: set = _set_billboard_lift
 @export var billboard_pixel_size := 1.0 / 32.0: set = _set_billboard_pixel_size
+
+# How a path arrow sits on its tile (#227), swapped live. FLAT lies on the ground like all markup;
+# RAISED is the same quad path_arrow_height higher, a dev setting to play with.
+enum PathArrowStyle { FLAT, RAISED }
+@export var path_arrow_style: PathArrowStyle = PathArrowStyle.FLAT: set = _set_path_arrow_style
+@export var path_arrow_height := 0.25: set = _set_path_arrow_height   # RAISED only; world units, a cell is 1.0
 
 # Bumped whenever a number something UPSTREAM composes into what it hands this node moves: a lift, a
 # billboard's size or clearance, a beam width a cone's radius is a multiple of. Monotonic and
@@ -589,6 +596,16 @@ func _set_billboard_lift(value: float) -> void:
 func _set_billboard_pixel_size(value: float) -> void:
 	billboard_pixel_size = value
 	geometry_version += 1
+
+
+func _set_path_arrow_style(value: PathArrowStyle) -> void:
+	path_arrow_style = value
+	_restyle_path_arrows()
+
+
+func _set_path_arrow_height(value: float) -> void:
+	path_arrow_height = value
+	_restyle_path_arrows()
 
 
 func _set_bracket_arm(value: float) -> void:
@@ -1801,6 +1818,8 @@ func _apply_marker(spec: Dictionary, node: Node3D, marker: Dictionary) -> void:
 	# the clearance and float it off the join it exists to make (#431).
 	var lift_dir: Vector3 = marker.get("lift_dir", Vector3.UP)
 	quad.transform = Transform3D(tilt * Basis.from_scale(art), pos + lift_dir * _lift_of(spec))
+	if spec.get("path_style", false) and path_arrow_style == PathArrowStyle.RAISED:
+		quad.position.y += path_arrow_height
 	var material := quad.material_override as StandardMaterial3D
 	material.albedo_texture = texture
 	material.albedo_color = tint
@@ -1814,6 +1833,16 @@ func _apply_marker(spec: Dictionary, node: Node3D, marker: Dictionary) -> void:
 	material.cull_mode = BaseMaterial3D.CULL_DISABLED if marker.get("double_sided", false) \
 			else BaseMaterial3D.CULL_BACK
 	_apply_atlas_uv(material, texture)
+
+
+# Place the arrows already standing again, from their own entries: the style or its slider moved.
+func _restyle_path_arrows() -> void:
+	if not _marker_data.has(Layer.PATH_ARROWS):
+		return
+	var markers: Array = _marker_data[Layer.PATH_ARROWS]
+	var pool: Array = _pool_for(Layer.PATH_ARROWS)
+	for i in mini(markers.size(), pool.size()):
+		_apply_marker(LAYERS[Layer.PATH_ARROWS], pool[i] as Node3D, markers[i])
 
 
 # A 3D material samples the WHOLE image behind an AtlasTexture -- a region is a 2D-only notion --
