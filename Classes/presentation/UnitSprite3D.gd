@@ -13,7 +13,8 @@ class_name UnitSprite3D
 # ART_FACES_SCREEN_RIGHT is the one const to invert if the art reads the other way.
 #
 # Since #358 it also WEARS a unit's element states, and since #965 the Wounded condition: show_status is the one door, and the material it
-# swaps in is StatusArt + unit_status.gdshaderinc, present only while a state shows. texel_to_world
+# swaps in is StatusArt + unit_status.gdshaderinc. Every sprite UnitMirror pushes to wears that material,
+# state or none, for the light that keeps it readable in the dark (#1758, show_light). texel_to_world
 # is where on the art the world half's effects leave the body from (StatusWorld).
 #
 # `material_overlay` is a second slot with TWO tenants, the outline every unit wears (#1758,
@@ -105,16 +106,23 @@ var _animator := SpriteAnimator.new()
 # Where the playing set says its character stands inside a card, in card-local texels (#634).
 # Vector2(-1, -1) = the set does not say, and the still pivot is used unchanged.
 var _animation_ground := Vector2(-1, -1)
-# The element-state material (#358), built the first time this sprite needs it and kept for the
-# next. Carried as material_override ONLY while a state shows or the tint is brighter than the art
-# (#1251), so every other frame is the engine's own sprite material, untouched.
+# The unit material (#358, #1758), built the first time this sprite needs it and kept. Worn as
+# material_override from the first show_light on; a sprite nobody pushes to wears it only while a state,
+# a tint brighter than its art (#1251) or snow does, and the engine's own sprite material otherwise.
 var _status_material: ShaderMaterial
-var _status_bound: Texture2D   # which texture the material's two samplers were last bound to
+var _status_bound: Texture2D   # which texture the material draws
+var _status_mapped: Texture2D  # ...and which one its effect map is of, bound only once a state needs it
+var _states_worn := false      # whether the material was last told of any state
 # What show_status was last handed, so either door can re-decide the material on its own.
 var _wet := 0.0
 var _chill := 0.0
 var _icicles := 0.0
 var _wounded := 0.0   # #965
+# The light this sprite is kept at (#1758): what it fills up to, and the colour a weather's greying is
+# answered with. `_lit` is whether anybody pushes it at all.
+var _lit := false
+var _fill := 0.0
+var _colour_back := 1.0
 # The outline every unit wears (#1758): how strong it is now, 0 = none.
 var _outline := 0.0
 var _outline_band := StatusLook.NO_BAND
@@ -278,8 +286,7 @@ func set_walking_visual(walking: bool) -> void:
 
 # THE one door to what this sprite shows of a unit's element states and its conditions, Wounded and
 # Crisis: fade levels 0..1 and the status clock, pushed every frame by UnitMirror. It READS `texture`
-# and never writes it, so _apply_state_texture stays the one writer, and a texture swap (walk art, downed art, a frame
-# animation's borrow) is rebound on the next push with nothing to announce it.
+# and never writes it, so _apply_state_texture stays the one writer.
 func show_status(wet: float, chill: float, icicles: float, clock: float, seed: float,
 		wounded := 0.0, crisis := 0.0, veins: CrisisVeins = null) -> void:
 	_wet = wet
@@ -301,6 +308,23 @@ func show_outline(strength: float, band: float) -> void:
 	_outline = strength
 	_outline_band = band
 	_sync_overlay()
+
+
+# THE one door to how bright this sprite is kept (#1758): the light its shader fills up to (0 = leave it to
+# the board's own) and how far its colour is pushed out ahead of a weather that greys the picture (1 =
+# not), both UnitBrightness's. Pushed every frame by UnitMirror, to ghosts too.
+func show_light(fill: float, colour_back: float) -> void:
+	if _lit and is_equal_approx(fill, _fill) and is_equal_approx(colour_back, _colour_back):
+		return
+	_lit = true
+	_fill = fill
+	_colour_back = colour_back
+	_sync_material()
+
+
+# The same light as another sprite, for a copy of it (FrozenInIce's).
+func share_light_of(other: UnitSprite3D) -> void:
+	show_light(other._fill, other._colour_back)
 
 
 # THE one door to the snow settled on this sprite (#1269): a weather look rather than a state, pushed
@@ -335,11 +359,11 @@ func tint() -> Color:
 			modulate.a)
 
 
-# The one writer of material_override: the status material while a state shows, the tint is brighter
-# than the art or snow has settled, the engine's own otherwise.
+# The one writer of material_override: the unit material once this sprite is pushed a light, and before
+# that only while a state shows, the tint is brighter than the art or snow has settled.
 func _sync_material() -> void:
-	var states := _wet > 0.0 or _chill > 0.0 or _icicles > 0.0 or _wounded > 0.0 or _cap > 0.0
-	if (not states and _overbright == Vector3.ONE) or texture == null:
+	var states := _wet > 0.0 or _chill > 0.0 or _icicles > 0.0 or _wounded > 0.0
+	if texture == null or not (_lit or states or _cap > 0.0 or _overbright != Vector3.ONE):
 		if material_override != null:
 			material_override = null
 		return
@@ -353,16 +377,23 @@ func _sync_material() -> void:
 		else:
 			_status_material.shader = STATUS_SHADER
 	if texture != _status_bound:
-		var map := StatusArt.map_for(texture)
-		if map == null:
-			return
 		_status_bound = texture
 		_status_material.set_shader_parameter("texture_albedo", texture)
-		_status_material.set_shader_parameter("status_map", map.texture)
 		_status_material.set_shader_parameter("frame_origin", StatusArt.frame_of(texture).position)
+	# The map is a scan of the art, so only a sprite with a state to draw pays for it, not every frame of
+	# every walk and swing.
+	if states and texture != _status_mapped:
+		var map := StatusArt.map_for(texture)
+		if map != null:
+			_status_mapped = texture
+			_status_material.set_shader_parameter("status_map", map.texture)
 	if material_override != _status_material:
 		material_override = _status_material
-	StatusLook.push(_status_material, _wet, _chill, _icicles, _clock, _seed, _wounded)
+	if states or _states_worn:   # once more after the last state ends, to take it off
+		StatusLook.push(_status_material, _wet, _chill, _icicles, _clock, _seed, _wounded)
+		_states_worn = states
+	_status_material.set_shader_parameter("fill_to", _fill)
+	_status_material.set_shader_parameter("colour_back", _colour_back)
 	_status_material.set_shader_parameter("overbright", _overbright)
 	_status_material.set_shader_parameter("snow_cap", _cap)
 	_status_material.set_shader_parameter("snow_cap_hue", _cap_color)
@@ -444,7 +475,8 @@ func _worn_overlay(shader: Shader) -> ShaderMaterial:
 	return worn
 
 
-# The material a state or a bright tint is being drawn with, or null while this sprite wears neither.
+# The unit material this sprite is being drawn with, or null while it wears the engine's own. Every pushed
+# sprite wears one, so whether a STATE shows is that material's `wet`, `chill` and the rest, never this.
 func status_material() -> ShaderMaterial:
 	return material_override as ShaderMaterial
 
@@ -516,6 +548,7 @@ func _show_animation_frame() -> void:
 	if frame == null:
 		return
 	texture = frame
+	_sync_material()   # the unit material draws its own copy: a push later is a frame of the old art
 	# Re-derived per frame rather than set once at play(): `flip_h` is written from OUTSIDE this
 	# class -- by the walk below and by UnitMirror re-facing every sprite on a camera turn -- so a
 	# pivot cached at play time is a diff key that goes stale silently the moment a unit turns.
@@ -600,6 +633,7 @@ func _apply_state_texture() -> void:
 	var wanted := _state_texture()
 	if texture != wanted:
 		texture = wanted
+		_sync_material()
 
 
 # A pooled planning ghost (UnitMirror.set_ghosts) shows ONE authored still and has no unit behind

@@ -225,3 +225,19 @@ func _carded_sheet(ground: Vector2) -> SpriteFrames:
 		sheet.add_frame(&"swing", ImageTexture.create_from_image(img), held)
 	sheet.set_meta(&"ground_point", ground)
 	return sheet
+
+
+# Every unit is drawn with a material of its own since #1758, which holds its own copy of the art. Bound on
+# the next push rather than with the frame, a swing would start, and end, on one frame of the wrong picture.
+func test_the_unit_material_draws_every_frame_as_it_is_shown() -> void:
+	var sprite: UnitSprite3D = auto_free(UnitSprite3D.new())
+	sprite.show_still(ImageTexture.create_from_image(Image.create(8, 8, false, Image.FORMAT_RGBA8)))
+	sprite.show_light(0.5, 1.0)
+	var still := sprite.texture
+	sprite.play_animation(_sheet(false), &"swing")
+	assert_object(sprite.texture).override_failure_message("fixture: the swing shows the still").is_not_same(still)
+	for step in 3:
+		assert_object(sprite.status_material().get_shader_parameter("texture_albedo")).override_failure_message(
+				"%d step(s) in, the material draws a texture the sprite is not showing" % step).is_same(sprite.texture)
+		sprite._process(0.6)
+	assert_object(sprite.texture).override_failure_message("fixture: the swing never ended").is_same(still)

@@ -162,6 +162,10 @@ func test_the_ring_and_the_body_copy_stand_on_their_own_layers() -> void:
 	assert_int(copy.render_priority).override_failure_message(
 			"the copy does not sort over the ice it is meant to show through") \
 		.is_greater(BoardOverlays.EFFECT_RENDER_PRIORITY)
+	assert_object(copy.status_material()).override_failure_message(
+			"the copy wears no unit material, so it goes dark over a body kept bright").is_not_null()
+	assert_float(copy.status_material().get_shader_parameter("fill_to")).is_equal( \
+			_mirror.sprite_for(foe).status_material().get_shader_parameter("fill_to"))
 	assert_object(copy.texture).override_failure_message("the copy draws a different art from the body") \
 		.is_same(_mirror.sprite_for(foe).texture)
 	assert_bool(ring.visible and copy.visible).override_failure_message(

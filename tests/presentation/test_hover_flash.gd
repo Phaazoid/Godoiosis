@@ -227,7 +227,7 @@ func test_nothing_flashes_while_the_board_is_not_the_players() -> void:
 # --- The 3D view -------------------------------------------------------------------------------------
 
 # The wire: the hovered unit's 3D sprite wears its brightness, through the material, at the peak.
-func test_the_peak_reaches_the_3d_sprite_and_rest_drops_the_material() -> void:
+func test_the_peak_reaches_the_3d_sprite_and_rest_takes_it_off() -> void:
 	var hero := _spawn(PLAYER, Vector2i(2, 2))
 	_spawn(PLAYER, Vector2i(6, 6))
 	await _point_at(hero.movement.cell)
@@ -243,8 +243,8 @@ func test_the_peak_reaches_the_3d_sprite_and_rest_drops_the_material() -> void:
 
 	await _point_at(Vector2i(6, 6))
 	_unit_mirror.reconcile()
-	assert_object(sprite.material_override).override_failure_message(
-			"a sprite back at rest kept the status material").is_null()
+	assert_that(material.get_shader_parameter("overbright")).override_failure_message(
+			"a sprite back at rest is still drawn brighter than its art").is_equal(Vector3.ONE)
 
 
 # The split, on a bare sprite: the vertex colour keeps what it can hold, the material the rest.

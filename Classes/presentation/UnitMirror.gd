@@ -322,6 +322,10 @@ var heights: BoardHeights
 
 var _mirrored: Dictionary[int, UnitSprite3D] = {}
 var _bars: Dictionary[int, UnitHealthBar] = {}   # #229; keyed like _mirrored, never by object ref
+# How bright every sprite here is kept (#1758), UnitBrightness's answer for the board as it is drawn now,
+# written each frame by battle3d. A host that never writes them leaves units to the board's own light.
+var light_fill := 0.0
+var colour_back := 1.0
 var _ghosts: Array[UnitSprite3D] = []
 var _camera_right := Vector3.ZERO   # last camera basis facing was judged against
 # What each unit's HP was last frame (#314), keyed like _mirrored. Updated for EVERY live unit,
@@ -556,6 +560,7 @@ func _sync_status(unit: Unit, id: int, sprite: UnitSprite3D, delta: float) -> vo
 			condition.z, _veins.get(id))
 	sprite.show_cap(_cap_level, _cap_color)
 	sprite.show_outline(StatusLook.outline_strength, _outline_band)
+	sprite.show_light(light_fill, colour_back)
 
 
 # How much of its Crisis a unit shows (#1094). The veins are placed as it ENTERS one and kept until it
@@ -623,6 +628,7 @@ func _sync_ghost_status() -> void:
 		# A ghost stands in for its unit, so it wears the snow; a move-hover stand-in (id 0) stays plain.
 		ghost.show_cap(_cap_level if ghost.visible and id != 0 else 0.0, _cap_color)
 		ghost.show_outline(StatusLook.outline_strength, _outline_band)
+		ghost.show_light(light_fill, colour_back)
 
 
 # Zero means INSTANT, never a division.

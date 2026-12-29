@@ -130,6 +130,7 @@ var _veins: VeinMirror = null
 var _weather: WeatherMirror = null
 var _wind: WindMirror = null
 var _dust_motes: DustMotes = null
+var _brightness := UnitBrightness.new()   # how much light units are owed (#1758)
 # Which grid VERTEX the pointer is nearest (#427 slice 4). Stored beside the cell rather than derived
 # from it: it changes as the cursor crosses the MIDDLE of a cell, so the cell early-out below would
 # freeze it for the whole tile.
@@ -1206,6 +1207,7 @@ func _process(_delta: float) -> void:
 	_sync_brush_ghost()
 	_sync_bracket_tint()
 	_mirror_camera()
+	_keep_units_bright()
 	# The shock's flash rides here rather than inside _drive_transition, which returns early the
 	# moment no tear-out is flying -- i.e. for every frame a shock is ever struck on. Cheap when
 	# nothing is flashing: _apply_whiteout returns on its first line while the level is 0 and the
@@ -1213,6 +1215,14 @@ func _process(_delta: float) -> void:
 	if not BoardSpace.flight_active():
 		_push_whiteout()
 	_drive_crawl()
+
+
+# The minimum every unit is kept at (#1758), asked here because this scene alone holds the mood, the weather
+# and the camera together. A mirror pushes it; UnitBrightness decides it.
+func _keep_units_bright() -> void:
+	var environment: Environment = ($WorldEnvironment as WorldEnvironment).environment
+	_unit_mirror.light_fill = _brightness.fill(environment, _weather.resting_sky(), _camera.position.z, _weather.grade())
+	_unit_mirror.colour_back = UnitBrightness.colour_back(_weather.grade())
 
 
 # The 3D view follows the action by MIRRORING the 2D camera, which is already the

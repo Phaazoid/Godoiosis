@@ -1,13 +1,15 @@
-# The light only units receive (#1758): UnitLight in Battle3D.tscn, a plain node with no script, whose
-# strength is a row of every Mood. What the shipped numbers look like, and whether the ground really
-# stays dark, need a window: the dummy renderer lights nothing.
+# The light aimed at units alone (#1758): UnitLight in Battle3D.tscn, the signal a unit's shader tops itself
+# up on. It has to say so (negative), reach units and nothing else, and come round after the sun and an
+# aurora but before a strike's own light.
+#
+# The order here is the order UnitLight PUTS the lights in. That the engine then hands them over that way
+# is measured in a window by tools/unit_brightness/ (`only=order`): the dummy renderer lights nothing.
 extends GdUnitTestSuite
 
 const SCENE_PATH := "res://Scenes/Battle3D/Battle3D.tscn"
 
 var _board := SharedBoard.new(SCENE_PATH)
-var _rig: CameraRig3D
-var _light: DirectionalLight3D
+var _light: UnitLight
 
 
 func before() -> void:
@@ -16,8 +18,7 @@ func before() -> void:
 
 func before_test() -> void:
 	await _board.reset(self)
-	_rig = _board.scene.get_node("CameraRig") as CameraRig3D
-	_light = _board.scene.get_node("CameraRig/UnitLight") as DirectionalLight3D
+	_light = _board.scene.get_node("CameraRig/UnitLight") as UnitLight
 
 
 func after_test() -> void:
@@ -44,23 +45,41 @@ func test_it_casts_no_shadow_and_stays_out_of_the_fog_and_the_sky() -> void:
 	assert_int(_light.sky_mode).is_equal(DirectionalLight3D.SKY_MODE_LIGHT_ONLY)
 
 
-# From the camera's side at every heading, so no side of the board leaves the units dark; level at every
-# tilt, so tilting the view does not dim them.
-func test_it_turns_with_the_camera_and_ignores_the_tilt() -> void:
-	var camera := _board.scene.get_node("CameraRig/Pitch/Camera") as Camera3D
-	var seen: Array[Vector3] = []
-	for yaw: float in [0.0, 90.0, 215.0]:
-		_rig._target_yaw_degrees = yaw
-		_rig.rotation_degrees.y = yaw
-		for pitch: float in [-25.0, -70.0]:
-			_rig.board_pitch_degrees = pitch
-			await await_idle_frame()
-			var ahead := -camera.global_basis.z
-			assert_float(ahead.y).override_failure_message("fixture: the camera never tilted").is_less(-0.3)
-			var shines := -_light.global_basis.z
-			var level := Vector3(ahead.x, 0.0, ahead.z).normalized()
-			assert_float(shines.distance_to(level)).override_failure_message(
-					"at yaw %s, tilt %s the light shines %s; the camera looks along %s" % [yaw, pitch, shines, level]) \
-					.is_less(0.001)
-			seen.append(shines)
-	assert_float(seen[0].distance_to(seen[2])).override_failure_message("fixture: the camera never turned").is_greater(0.5)
+func test_it_is_the_one_light_a_unit_reads_as_the_signal() -> void:
+	assert_bool(_light.light_negative and _light.visible).override_failure_message(
+			"the unit light is hidden or not negative, so no unit is ever topped up").is_true()
+	assert_float(_light.light_energy).is_greater(0.0)
+	var others := 0
+	for node in _board.scene.find_children("*", "Light3D", true, false):
+		if node != _light:
+			others += 1
+			assert_bool((node as Light3D).light_negative).override_failure_message(
+					"%s is negative too, so units would top up on it" % node.get_path()).is_false()
+	assert_int(others).override_failure_message("fixture: the board has no other light").is_greater(0)
+
+
+func test_an_aurora_that_joins_late_is_still_counted_and_a_strike_still_adds() -> void:
+	var weather := _board.scene.get_node("WeatherMirror") as WeatherMirror
+	_assert_order(weather, "as the board opens")
+	_board.game.scenario_manager.current_weather = Weather.Kind.AETHERIC_STORM
+	await await_idle_frame()
+	_assert_order(weather, "with an aurora switched on")
+	var aurora := weather.aurora()._light
+	var home := aurora.get_parent()
+	home.remove_child(aurora)
+	home.add_child(aurora)
+	_assert_order(weather, "with an aurora's light joining last of all")
+	var other: DirectionalLight3D = auto_free(DirectionalLight3D.new())
+	_board.scene.add_child(other)
+	assert_array(_light.after).override_failure_message(
+			"a light that joined late comes after the unit light, so it lights units twice").not_contains([other])
+	_board.scene.remove_child(other)
+
+
+func _assert_order(weather: WeatherMirror, when: String) -> void:
+	assert_array(_light.after).override_failure_message(
+			"%s, a strike's side light comes before the unit light, so the top-up swallows it" % when) \
+			.contains([weather._side])
+	assert_array(_light.after).override_failure_message(
+			"%s, the aurora comes after the unit light, so it lights units twice" % when) \
+			.not_contains([weather.aurora()._light])

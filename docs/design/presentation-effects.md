@@ -2,7 +2,7 @@
 
 **Status: an idea wall plus two locked decisions.** *(It has outgrown the name: the Decisions section below now holds twenty-six built or ruled sections and most of this file, and the idea wall is the four Tiers after it.)* Solicited by the dev on 2026-08-12, the day Stage 0 (#203) passed its GO gate: *"a full thought experiment, all ideas on the wall."* Nothing below the Decisions section is a commitment — it is the candidate pool for #176's stage 5 and beyond *([#176](https://github.com/Phaazoid/Godoiosis/issues/176) closed 2026-10-08; an idea from the pool is now filed as its own issue when it is taken up, as #551 and #1460 are)*, kept so it can't evaporate from chat. The look-dev scene (`Scenes/LookDev/LookDev.tscn`) is the standing playground where any of it gets prototyped before it's real — and since #212 (2026-08-15) the **Moods tab** in the dev-tools window tunes the *shipping* view live, so a value on this wall can be judged on a real board rather than in the diorama. **It is a playground, not a scratch scene ([#393](https://github.com/Phaazoid/Godoiosis/issues/393), 2026-08-19)** — seven presentation suites *(nine now, plus a law test)* fixture on it, `Battle3D.tscn` loads its MeshLibrary, and `BoardMirror`/`BoardOverlays` read textures out of `Art/LookDev/`, so it is edited with the same care as shipping code. Its four moods stopped being a second copy at the same time: `look_dev.gd` held them as a hardcoded `PRESETS` table, seeded from the same values four of the twelve `LookPreset` files now carry, and it resolves them by NAME through `LookKnobs` instead.
 
-**Canon checked through #1489 (2026-10-24); #1509 (a drawn weather leaves the look preset alone) folded in 2026-10-27; #894 (the ground ghost over the aim fill) folded in 2026-10-30; #1601 (a cancelled first aim takes its ground ghosts) folded in 2026-11-03; #1315 (meshlib item ids are stable by name) folded in 2026-11-05; #1506 (a body the ice holds, drawn frozen into it) folded in 2026-11-07; #1660 (the snows' rules) folded in 2026-11-11; #1660 slice 2 (the wind a rule beside its look) folded in 2026-11-12; #1657 (drowning becomes its own state) folded in 2026-11-12; #1319 slice 8 (Smoked on every list of a unit's states) folded in 2026-11-30; #965 (a Wounded unit bleeds) folded in 2026-12-25; #1094 (a unit in Crisis shows glowing veins) folded in 2026-12-26; #1630 + #584 (frozen tiles get their own ice) folded in 2026-12-25; #1538 and #1460 (ozone and heat haze on crisp tiles) folded in 2026-12-26; #1308 (ball lightning) folded in 2026-12-26; #551 (dust motes) folded in 2026-12-26; #1766 (the look zoomed out, the opening on the deployment zone) folded in 2026-12-27; #1758 (an outline on every unit) folded in 2026-12-28.**
+**Canon checked through #1489 (2026-10-24); #1509 (a drawn weather leaves the look preset alone) folded in 2026-10-27; #894 (the ground ghost over the aim fill) folded in 2026-10-30; #1601 (a cancelled first aim takes its ground ghosts) folded in 2026-11-03; #1315 (meshlib item ids are stable by name) folded in 2026-11-05; #1506 (a body the ice holds, drawn frozen into it) folded in 2026-11-07; #1660 (the snows' rules) folded in 2026-11-11; #1660 slice 2 (the wind a rule beside its look) folded in 2026-11-12; #1657 (drowning becomes its own state) folded in 2026-11-12; #1319 slice 8 (Smoked on every list of a unit's states) folded in 2026-11-30; #965 (a Wounded unit bleeds) folded in 2026-12-25; #1094 (a unit in Crisis shows glowing veins) folded in 2026-12-26; #1630 + #584 (frozen tiles get their own ice) folded in 2026-12-25; #1538 and #1460 (ozone and heat haze on crisp tiles) folded in 2026-12-26; #1308 (ball lightning) folded in 2026-12-26; #551 (dust motes) folded in 2026-12-26; #1766 (the look zoomed out, the opening on the deployment zone) folded in 2026-12-27; #1758 (an outline on every unit, and the minimum units are kept at) folded in 2026-12-28.**
 
 ---
 
@@ -1019,9 +1019,9 @@ off `MAIN_CAM_INV_VIEW_MATRIX` (which is what keeps shadows consistent), and `mo
 the sRGB vertex colour. **Measured pixel-identical** (0 differing pixels) for a real sprite (prepass,
 cast shadow, flip, faction tint), a ghost and an atlas frame, by `tools/sprite_parity/`, which needs
 a window and so is a TOOL rather than a test. **The engine stays authoritative: re-run that probe
-after any engine upgrade.** Two things bound the risk. The override is carried ONLY while a unit
-wears a state or a tint brighter than its art (#1251, below) *(or a settled snow cap, #1269)*, so every other sprite is the engine's
-own. And the ghost variant sets
+after any engine upgrade.** **Since #1758 every unit wears it, state or none**, for the light it is
+kept at, so the copy now includes the engine's lighting (`sprite_light.gdshaderinc`) and the probe
+measures that too, under a second sun, a lamp and a spot. The ghost variant sets
 `render_priority` itself, because the engine applies it to its OWN material only when `alpha_cut` is
 DISABLED (#317) and never to an override.
 
@@ -1269,23 +1269,30 @@ darkening from bottom to top instead, and picked it from mocks. **3D only**, on 
   #1758 stays open until the dev has seen it in play.
 - **Knobs:** *Outline on every unit*, on the Game tab's Unit HUD page.
 
-#### Units have a light of their own in a dark mood ([#1758](https://github.com/Phaazoid/Godoiosis/issues/1758), BUILT 2026-12-28)
+#### Units are never drawn darker than a minimum ([#1758](https://github.com/Phaazoid/Godoiosis/issues/1758), BUILT 2026-12-28)
 
-On a night board units were silhouettes, outline or not. The dev, from mocks at three strengths, took the
-middle one. **3D only.**
+On a night board units were silhouettes, outline or not. The first answer was a light of their own whose
+strength each mood set. It did not hold: a mood's number cannot know the weather over it, and an ash storm
+sank units on any board, by day too. The dev, from mocks at three strengths, 2026-12-28: *"I like 60,
+though. let's go with that."* **3D only.**
 
-- **`UnitLight` in `Battle3D.tscn`** (and in `LookDev.tscn`, which wears the same moods): a
-  `DirectionalLight3D` whose cull mask is `BoardOverlays.UNIT_RENDER_LAYER` alone, with no shadow, no shine
-  and no part in the fog or the sky. The ground, props and weather keep their darkness. No script.
-- **It hangs under `CameraRig`, not under `Pitch`**, so it turns with the camera and ignores the tilt.
-  Units read the same from every side; before, they went nearly black from the sides the moon was behind.
-- **Its strength is one row of a mood** (*Unit light*, Moods tab, Lighting), set by eye and by measure,
-  never computed from what the mood lacks: tonemap and contrast make one light land very differently, so
-  Storm needs about twice Night's for the same result. A mood without the row wears the default's 0.
-- **Lit today:** Night, Storm, Forest Fire and Opus 1 Nigredo, each to about the brightness Night's units
-  read at. Dawn and Overcast already read above that from every side, so they stay at 0.
-- **Fire and lightning still add on top.** Health bars, their debris and the crown are unshaded, so it does
-  not touch them.
+- **One minimum for the whole game: 60 of 255**, a unit's art averaged on screen. It holds in every mood and
+  weather, from every side, in shadow or out of it. A unit already brighter does not change. Nor do the
+  ground, the props and the weather. Planning stand-ins and the copy of a body in the ice get it too.
+- **Fire, lamps and lightning still add on top**, so a flash still flashes on a unit.
+- **Colour is put back where a weather greys the picture**: half of what it takes (1.6 times the art's own
+  in an ash storm), off the weather's greying as it eases. A mood that is grey is meant to be, so a mood's
+  own saturation is never answered.
+- **The haze over a unit does not count toward the minimum.** It lifts brightness without making anyone
+  easier to see. So a hazy board reads a little above 60, and a blizzard, whose white bands are not in the
+  sum either, a good way above.
+- **It is worked out, never read off the screen** (`UnitBrightness`), so it cannot flicker or lag. A mood
+  has no say in it: the *Unit light* row left the Moods tab and every mood file.
+- **Measured** by `tools/unit_brightness/`: the 11 moods in use, in clear weather and the five darkest, from
+  four sides. The darkest reading is 64.
+- **Knobs:** *Unit brightness*, on the Game tab's Unit HUD page. #1758 stays open until the dev has seen
+  units on snow and pale ground.
+- How it works → `docs/architecture/presentation.md` → *The minimum units are kept at*.
 
 #### A body the ice holds is drawn frozen INTO it ([#1506](https://github.com/Phaazoid/Godoiosis/issues/1506), BUILT 2026-11-07)
 

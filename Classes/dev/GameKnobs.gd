@@ -537,6 +537,7 @@ const STAGING_DUST_SCRIPT := "res://Classes/presentation/StagingDust.gd"
 const ARC_LIGHTNING_SCRIPT := "res://Classes/presentation/ArcLightning.gd"
 const SHOCK_SPARKS_SCRIPT := "res://Classes/presentation/ShockSparks.gd"
 const STATUS_LOOK_SCRIPT := "res://Classes/presentation/StatusLook.gd"
+const UNIT_BRIGHTNESS_SCRIPT := "res://Classes/presentation/UnitBrightness.gd"
 const VEIN_LOOK_SCRIPT := "res://Classes/presentation/VeinLook.gd"
 const ICE_SURFACE_SCRIPT := "res://Classes/presentation/IceSurface.gd"
 
@@ -1351,6 +1352,14 @@ const CLASS_KNOBS: Array[Dictionary] = [
 		"tip": "The veins and outline of a unit whose main element is Fire or Earth."},
 	{"group": "Crisis on a unit", "label": "Crimson light", "static": "crisis_crimson_pulse", "script": STATUS_LOOK_SCRIPT,
 		"tip": "The light that runs down crimson veins on a beat, and the glow where they start."},
+	# How bright every unit is kept (#1758): game-wide, so a mood has no say. battle3d reads both every
+	# frame, so no arm sweeps.
+	{"group": "Unit brightness", "label": "Minimum brightness", "static": "minimum_brightness", "script": UNIT_BRIGHTNESS_SCRIPT,
+		"min": 0.0, "max": 160.0, "step": 1.0,
+		"tip": "Units darker than this are brought up to it, in every mood and weather and from every side, shadow included. Units already brighter are left alone, and so are the ground and the props. It is the average brightness of a unit's art on screen, out of 255. 0 turns it off."},
+	{"group": "Unit brightness", "label": "Colour kept in weather", "static": "colour_kept", "script": UNIT_BRIGHTNESS_SCRIPT,
+		"min": 0.0, "max": 1.0, "step": 0.05,
+		"tip": "How much of the colour that snow, ash or any other greying weather takes out of the picture is put back on units. 0 lets them grey with the board; 1 keeps their full colour."},
 	# The line round every unit (#1758), read by UnitMirror and pushed to every sprite each frame, so no
 	# arm sweeps.
 	{"group": "Outline on every unit", "label": "Colour", "static": "outline_color", "script": STATUS_LOOK_SCRIPT,
@@ -2074,6 +2083,7 @@ const GROUP_TABS: Dictionary[String, String] = {
 	"Heal pop": "Unit HUD",
 	# The line round every unit (#1758): no element's look, so it sits with what else picks a unit out.
 	"Outline on every unit": "Unit HUD",
+	"Unit brightness": "Unit HUD",
 	# Its OWN heading on the Unit HUD tab rather than joining the knobs above it (#394): these rows
 	# write a player's real preference and their Save writes a different value again, which is worth
 	# a line of separation from the knobs that simply are what they say.
@@ -2493,6 +2503,8 @@ static func read_static(name: String) -> Variant:
 		"crisis_blue_pulse": return StatusLook.crisis_blue_pulse
 		"crisis_crimson": return StatusLook.crisis_crimson
 		"crisis_crimson_pulse": return StatusLook.crisis_crimson_pulse
+		"minimum_brightness": return UnitBrightness.minimum_brightness
+		"colour_kept": return UnitBrightness.colour_kept
 		"outline_color": return StatusLook.outline_color
 		"outline_strength": return StatusLook.outline_strength
 		"outline_climb": return StatusLook.outline_climb
@@ -3197,6 +3209,12 @@ static func write_static(host: Node3D, name: String, value: Variant) -> void:
 			return
 		"crisis_crimson_pulse":
 			StatusLook.crisis_crimson_pulse = value
+			return
+		"minimum_brightness":
+			UnitBrightness.minimum_brightness = value
+			return
+		"colour_kept":
+			UnitBrightness.colour_kept = value
 			return
 		"outline_color":
 			StatusLook.outline_color = value

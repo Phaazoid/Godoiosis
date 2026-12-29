@@ -30,6 +30,11 @@ func _ready() -> void:
 	failures += await _parity("real sprite (prepass, shadow, flip, faction tint)", _real_sprite())
 	failures += await _parity("ghost (alpha, priority)", _ghost())
 	failures += await _parity("atlas frame", _atlas_frame())
+	var lights := _more_lights()
+	failures += await _parity("real sprite under a second sun, a lamp and a spot", _real_sprite())
+	failures += await _parity("ghost under the same", _ghost())
+	for light in lights:
+		light.queue_free()
 	failures += await _sway_parity("plant (prepass, shadow, atlas region)", _plant(), false)
 	failures += await _sway_parity("plant's snow cap (alpha, priority)", _plant_cap(), true)
 	await _lean()
@@ -65,6 +70,28 @@ func _stage() -> void:
 	_camera = Camera3D.new()
 	add_child(_camera)
 	_frame(Vector3(0.6, 1.4, 2.2))
+
+
+# What a unit can stand in besides the sun: an aurora's kind of light, a fire's and a beam. light() in
+# unit_status.gdshaderinc restates the engine's lighting (sprite_light.gdshaderinc), so each kind is asked.
+func _more_lights() -> Array[Light3D]:
+	var second := DirectionalLight3D.new()
+	second.rotation_degrees = Vector3(-15, -20, 0)
+	second.light_color = Color(0.4, 0.9, 0.7)
+	second.light_energy = 0.6
+	var lamp := OmniLight3D.new()
+	lamp.position = Vector3(0.5, 0.3, 0.6)
+	lamp.light_color = Color(1.0, 0.6, 0.3)
+	lamp.omni_range = 2.0
+	var beam := SpotLight3D.new()
+	beam.position = Vector3(-0.8, 1.2, 1.0)
+	beam.spot_range = 4.0
+	beam.shadow_enabled = true
+	var lights: Array[Light3D] = [second, lamp, beam]
+	for light in lights:
+		add_child(light)
+	beam.look_at(Vector3(0, 0.4, 0))
+	return lights
 
 
 func _frame(from: Vector3) -> void:
@@ -103,16 +130,10 @@ func _atlas_frame() -> UnitSprite3D:
 func _parity(label: String, sprite: UnitSprite3D) -> int:
 	add_child(sprite)
 	var engine := await _grab()
-	var material := ShaderMaterial.new()
-	if sprite.alpha_cut == SpriteBase3D.ALPHA_CUT_DISABLED:
-		material.shader = UnitSprite3D.STATUS_GHOST_SHADER
-		material.render_priority = sprite.render_priority
-	else:
-		material.shader = UnitSprite3D.STATUS_SHADER
-	material.set_shader_parameter("texture_albedo", sprite.texture)
-	material.set_shader_parameter("status_map", StatusArt.map_for(sprite.texture).texture)
-	StatusLook.push(material, 0.0, 0.0, 0.0, 0.0, 0.0)
-	sprite.material_override = material
+	sprite.show_light(0.0, 1.0)   # the real door, with the minimum (#1758) off
+	if sprite.status_material() == null:
+		print("  %s: show_light put no unit material on, so nothing was compared" % label)
+		return 1
 	var replica := await _grab()
 	sprite.queue_free()
 	var diff := _diff(engine, replica)
