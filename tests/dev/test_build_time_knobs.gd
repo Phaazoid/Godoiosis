@@ -213,8 +213,7 @@ func test_the_lift_and_billboard_knobs_reach_a_squad_already_drawn() -> void:
 	await _assert_all_reach("BoardOverlays", ["squad_line_width"], _cone_extent.bind(BoardOverlays.Layer.TETHERS))
 
 
-# The path arrow style and its two sliders (#227), over arrows a real queued move drew. The leaning one
-# also has to follow the camera, which nothing announces: the mirror's poll is the only wire.
+# The path arrow style and its height (#227), over arrows a real queued move drew.
 func test_the_path_arrow_rows_reach_arrows_already_on_the_board() -> void:
 	var unit := _spawn(PLAYER, Vector2i(2, 2))
 	game.enter_move_mode(unit)
@@ -227,17 +226,6 @@ func test_the_path_arrow_rows_reach_arrows_already_on_the_board() -> void:
 	_overlays.path_arrow_style = BoardOverlays.PathArrowStyle.RAISED
 	assert_array(_arrow_placements()).is_not_equal(flat)
 	await _assert_all_reach("BoardOverlays", ["path_arrow_height"], _arrow_placements)
-	_overlays.path_arrow_style = BoardOverlays.PathArrowStyle.LEANING
-	await _assert_all_reach("BoardOverlays", ["path_arrow_lean"], _arrow_placements)
-
-	var rig := _scene.get_node("CameraRig") as CameraRig3D
-	var was := rig.rotation_degrees.y
-	var leaning := _arrow_placements()
-	rig.pose(rig.position, was + 70.0, rig.max_distance, AABB())
-	await _settle()
-	assert_array(_arrow_placements()).override_failure_message(
-			"the camera turned and the leaning arrows did not").is_not_equal(leaning)
-	rig.pose(rig.position, was, rig.max_distance, AABB())
 	_overlays.path_arrow_style = BoardOverlays.PathArrowStyle.FLAT
 	await _settle()
 	assert_array(_arrow_placements()).is_equal(flat)

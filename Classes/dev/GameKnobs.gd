@@ -48,7 +48,7 @@ const SELECTOR_DEPTH := {"group": "Lift, brackets & icons", "node": "BoardOverla
 const KNOBS: Array[Dictionary] = [
 	# --- Board markup ---
 	# fill_lift and lift_step raise every ground marker together, arrows included. What the path
-	# arrows own alone is path_arrow_style and its two sliders (#227), under Arrows & trails.
+	# arrows own alone is path_arrow_style and its height (#227), under Arrows & trails.
 	{"group": "Lift, brackets & icons", "node": "BoardOverlays", "prop": "fill_lift", "label": "Marker lift", "min": 0.0, "max": 0.5, "step": 0.001,
 		"tip": "How far every ground marker floats above the tile's top face. Enough to beat z-fighting (the flickering where two surfaces share a plane) and no more -- too much and the markup visibly hovers."},
 	{"group": "Lift, brackets & icons", "node": "BoardOverlays", "prop": "lift_step", "label": "Per-layer lift step", "min": 0.0, "max": 0.05, "step": 0.0005,
@@ -422,14 +422,12 @@ const KNOBS: Array[Dictionary] = [
 	{"group": "Water (shared)", "node": "BoardMirror", "prop": "water_shore_fade_range", "label": "Shore fade", "min": 1.0, "max": 8.0, "step": 0.1,
 		"tip": "How far from land, in cells, the two Shore darken dials take to reach full. Longer is a gentler gradient out to sea; it does nothing at all while both of those are 0."},
 
-	# How a path arrow sits on its tile (#227), swapped live so the three can be compared in play.
+	# How a path arrow sits on its tile (#227), swapped live.
 	{"group": "Arrows & trails", "node": "BoardOverlays", "prop": "path_arrow_style", "label": "Path arrow style",
-		"options": ["Flat", "Raised", "Leaning"],
-		"tip": "How a move's path arrows sit on the 3D board. Flat lies on the ground. Raised is the same arrow floating higher, by the height below. Leaning tips each arrow up toward the camera, by the lean below, and turns with it. It switches arrows already on the board. The shove trail stays flat."},
+		"options": ["Flat", "Raised"],
+		"tip": "How a move's path arrows sit on the 3D board. Flat lies on the ground. Raised is the same arrow floating higher, by the height below. It switches arrows already on the board. The shove trail stays flat."},
 	{"group": "Arrows & trails", "node": "BoardOverlays", "prop": "path_arrow_height", "label": "Raised: height", "min": 0.0, "max": 1.0, "step": 0.01,
-		"tip": "How far above the ground a Raised path arrow floats, in cells. Does nothing in the other two styles."},
-	{"group": "Arrows & trails", "node": "BoardOverlays", "prop": "path_arrow_lean", "label": "Leaning: tilt", "min": 0.0, "max": 80.0, "step": 1.0,
-		"tip": "How far a Leaning path arrow tips up off its tile, in degrees. 0 is flat, and it stops once the arrow squarely faces you. Does nothing in the other two styles."},
+		"tip": "How far above the ground a Raised path arrow floats, in cells. Does nothing while the style is Flat."},
 
 	# The gas volume and puffs (#508). Every row is read each frame or rebuilds, so all are live. What
 	# one GAS looks like is its GasLook file under Resources/GasLooks/; these are what every gas shares.

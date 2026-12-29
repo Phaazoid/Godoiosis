@@ -2,7 +2,7 @@
 
 **Status: LIVING LIST (created 2026-07-05 at the dev's request).** The curated queue of design decisions awaiting a grill session — *not* an exhaustive dump of every open fork (each design doc keeps its own). Claude maintains this; when a session completes, its entry moves to **Done** with the date and where the canon landed. Detailed context for the A-items: [coherence-audit-2026-07-05.md](coherence-audit-2026-07-05.md).
 
-**Canon checked through #1336 (2026-10-20); #696 (veins built) folded in 2026-11-07; #699 (built) folded in 2026-11-08; *Waiting on a pick* added 2026-12-26; #551 (dust motes, built) folded in 2026-12-26; four answered picks (#421, #724, #1044, #1654) removed 2026-12-28; the *Quick* list answered and cleared 2026-12-29, path arrows (#227) last; the bigger action queue (#1039) put off until more playtesters raise it, removed 2026-12-29.**
+**Canon checked through #1336 (2026-10-20); #696 (veins built) folded in 2026-11-07; #699 (built) folded in 2026-11-08; *Waiting on a pick* added 2026-12-26; #551 (dust motes, built) folded in 2026-12-26; four answered picks (#421, #724, #1044, #1654) removed 2026-12-28; the *Quick* list answered and cleared 2026-12-29, path arrows (#227) last: they stay flat, and arrows with volume are put off; the bigger action queue (#1039) put off until more playtesters raise it, removed 2026-12-29.**
 
 ## Next up — meaty sessions
 

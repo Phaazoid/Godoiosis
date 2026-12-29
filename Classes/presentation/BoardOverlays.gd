@@ -443,13 +443,11 @@ enum SelectorDepth { LEVEL, HALF }
 @export var billboard_lift := 0.225: set = _set_billboard_lift
 @export var billboard_pixel_size := 1.0 / 32.0: set = _set_billboard_pixel_size
 
-# How a path arrow sits on its tile (#227), a live swap so the dev can compare them in play. FLAT lies
-# on the ground like all markup; RAISED is the same quad path_arrow_height higher; LEANING tips it
-# path_arrow_lean degrees up off its ground toward the camera, and turns with the camera.
-enum PathArrowStyle { FLAT, RAISED, LEANING }
+# How a path arrow sits on its tile (#227), swapped live. FLAT lies on the ground like all markup;
+# RAISED is the same quad path_arrow_height higher, a dev setting to play with.
+enum PathArrowStyle { FLAT, RAISED }
 @export var path_arrow_style: PathArrowStyle = PathArrowStyle.FLAT: set = _set_path_arrow_style
 @export var path_arrow_height := 0.25: set = _set_path_arrow_height   # RAISED only; world units, a cell is 1.0
-@export var path_arrow_lean := 35.0: set = _set_path_arrow_lean       # LEANING only; degrees
 
 # Bumped whenever a number something UPSTREAM composes into what it hands this node moves: a lift, a
 # billboard's size or clearance, a beam width a cone's radius is a multiple of. Monotonic and
@@ -610,11 +608,6 @@ func _set_path_arrow_height(value: float) -> void:
 	_restyle_path_arrows()
 
 
-func _set_path_arrow_lean(value: float) -> void:
-	path_arrow_lean = value
-	_restyle_path_arrows()
-
-
 func _set_bracket_arm(value: float) -> void:
 	bracket_arm = value
 	_reshape_brackets()
@@ -702,7 +695,6 @@ var _grid_texture: ImageTexture
 # ...and InsetSquare's, for the payload layer (#1058 D2b). Same lazy, wholesale-replaced shape.
 var _inset_texture: ImageTexture
 
-var _leaned_to := Basis.IDENTITY   # the camera turn the leaning path arrows were last placed for (#227)
 var _beams_animating := true   # the last composed photosensitivity read; see poll_beam_motion
 
 var _markers: Dictionary[Layer, Array] = {}       # layer -> node pool (all kinds)
@@ -1826,12 +1818,8 @@ func _apply_marker(spec: Dictionary, node: Node3D, marker: Dictionary) -> void:
 	# the clearance and float it off the join it exists to make (#431).
 	var lift_dir: Vector3 = marker.get("lift_dir", Vector3.UP)
 	quad.transform = Transform3D(tilt * Basis.from_scale(art), pos + lift_dir * _lift_of(spec))
-	if spec.get("path_style", false):
-		match path_arrow_style:
-			PathArrowStyle.RAISED:
-				quad.position.y += path_arrow_height
-			PathArrowStyle.LEANING:
-				quad.transform = _leaned(quad.transform, marker.get("corners", Vector4i.ZERO))
+	if spec.get("path_style", false) and path_arrow_style == PathArrowStyle.RAISED:
+		quad.position.y += path_arrow_height
 	var material := quad.material_override as StandardMaterial3D
 	material.albedo_texture = texture
 	material.albedo_color = tint
@@ -1847,54 +1835,14 @@ func _apply_marker(spec: Dictionary, node: Node3D, marker: Dictionary) -> void:
 	_apply_atlas_uv(material, texture)
 
 
-# A flat arrow tipped toward the camera (#227): turned about the camera's own level axis, never past
-# squarely facing it (a ramp can already face it), then raised just enough that no corner dips below
-# the tile it lies on. The ground is asked at each tipped corner
-# (Terrain.height_at_uv), so a ramp or a corner cell clears by its own slope.
-func _leaned(placed: Transform3D, corners: Vector4i) -> Transform3D:
-	var looker := _looker()
-	var right := Vector3(looker.x.x, 0.0, looker.x.z).normalized()
-	var facing := placed.basis.y.slide(right).signed_angle_to(looker.z.slide(right), right)
-	var tipped := Basis(right, clampf(facing, 0.0, deg_to_rad(path_arrow_lean))) * placed.basis
-	var middle := Terrain.height_at_uv(corners, 0.5, 0.5)
-	var folded := not Terrain.is_planar_form(corners)
-	var rise := 0.0
-	for uv in QUAD_UVS:
-		var corner := Vector3(uv.x - 0.5, 0.0, uv.y - 0.5) * BoardSpace.CELL_SIZE
-		if folded:   # a corner cell's quad carries its fold in the mesh, never in the basis
-			corner.y = (Terrain.height_at_uv(corners, uv.x, uv.y) - middle) * BoardSpace.ROW_HEIGHT
-		corner = tipped * corner
-		var over := Vector2(corner.x, corner.z) / BoardSpace.CELL_SIZE + Vector2(0.5, 0.5)
-		over = over.clamp(Vector2.ZERO, Vector2.ONE)
-		var ground := (Terrain.height_at_uv(corners, over.x, over.y) - middle) * BoardSpace.ROW_HEIGHT
-		rise = maxf(rise, ground - corner.y)
-	return Transform3D(tipped, placed.origin + Vector3.UP * rise)
-
-
-# Which way the camera looks from: its right is the axis a leaning arrow tips about, its back what the
-# arrow tips toward. Level, south of the board, when nothing is looking.
-func _looker() -> Basis:
-	var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
-	return Basis.IDENTITY if camera == null else camera.global_basis
-
-
-# Place the arrows already standing again, from their own entries: a style or slider moved, or the
-# camera turned under a leaning one.
+# Place the arrows already standing again, from their own entries: the style or its slider moved.
 func _restyle_path_arrows() -> void:
 	if not _marker_data.has(Layer.PATH_ARROWS):
 		return
-	_leaned_to = _looker()
 	var markers: Array = _marker_data[Layer.PATH_ARROWS]
 	var pool: Array = _pool_for(Layer.PATH_ARROWS)
 	for i in mini(markers.size(), pool.size()):
 		_apply_marker(LAYERS[Layer.PATH_ARROWS], pool[i] as Node3D, markers[i])
-
-
-# Once a frame from the mirror, after the arrows are handed over. A leaning arrow is the one marker
-# whose placement depends on the camera, so it is placed again only when the camera has turned.
-func poll_path_arrows() -> void:
-	if path_arrow_style == PathArrowStyle.LEANING and not _looker().is_equal_approx(_leaned_to):
-		_restyle_path_arrows()
 
 
 # A 3D material samples the WHOLE image behind an AtlasTexture -- a region is a 2D-only notion --
