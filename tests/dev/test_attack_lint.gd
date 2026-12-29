@@ -538,3 +538,34 @@ func test_no_shipped_carving_shoves_without_a_push() -> void:
 		for row in _shove_rows(carvings[key]):
 			offenders.append("%s: %s" % [key, row["text"]])
 	assert_array(offenders).is_empty()
+
+
+# --- conditions (#113) ---------------------------------------------------------------------------
+
+func _condition_findings(attack: AttackData) -> String:
+	var texts: Array[String] = []
+	for row in AttackLint.check(attack):
+		texts.append(row.text)
+	return "\n".join(texts)
+
+
+# A carving that only gives a condition is a whole attack: nothing here may call it broken.
+func test_a_cast_that_only_gives_a_condition_is_sound() -> void:
+	var cast := WeaponAttackData.new()
+	cast.deals_no_damage = true
+	cast.hits_allies = true
+	cast.applies_state = Elemental.State.STONE_ARMOR
+	cast.state_amount = 3
+	assert_str(_condition_findings(cast)).not_contains("condition")
+	assert_bool(cast.is_helpful_cast()).is_true()
+
+
+func test_a_condition_nothing_will_read_is_reported() -> void:
+	var heal := WeaponAttackData.new()
+	heal.heals = true
+	heal.applies_state = Elemental.State.STONE_ARMOR
+	assert_str(_condition_findings(heal)).contains("never gives a condition")
+	var unread := WeaponAttackData.new()
+	unread.applies_state = Elemental.State.AQUA_RING   # no number of its own
+	unread.state_amount = 3
+	assert_str(_condition_findings(unread)).contains("sets a condition strength")

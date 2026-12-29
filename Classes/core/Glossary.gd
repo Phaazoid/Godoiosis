@@ -38,7 +38,8 @@ enum Term {
 	ACTION, RUNE, SQUAD_ACTIONS, DEPLOY, UNDEPLOY, REPOSITION, PLACEMENT,
 	# Elemental -- affinity then aura, in the order a reader needs them: which elements you can touch
 	# at all, then how hard you hit with one (#930 put both on screen for the first time).
-	ELEMENTS, AFFINITY, AURA, WET, CHILLED, SMOKED, REACTIONS, ATMOSPHERE, SOURCE, EMPOWERED,
+	ELEMENTS, AFFINITY, AURA, WET, CHILLED, SMOKED,
+	STONE_ARMOR, AQUA_RING, WIND_WALKER, REACTIONS, ATMOSPHERE, SOURCE, EMPOWERED,
 	# Terrain
 	TERRAIN_KINDS, WATER_TILE, SHALLOW_WATER, BURNING, SCORCHED, FROZEN, COVER, QUICKLIME, BRICK,
 	THUNDERSTONE, GYPSUM, QUICKSILVER, HELD, QUICKENED,
@@ -144,6 +145,9 @@ static func term_for_element_state(state: Elemental.State) -> Term:
 		Elemental.State.WET: Term.WET,
 		Elemental.State.CHILLED: Term.CHILLED,
 		Elemental.State.SMOKED: Term.SMOKED,
+		Elemental.State.STONE_ARMOR: Term.STONE_ARMOR,
+		Elemental.State.AQUA_RING: Term.AQUA_RING,
+		Elemental.State.WIND_WALKER: Term.WIND_WALKER,
 	}
 	return MAP[state]
 
@@ -598,6 +602,26 @@ static func _build_entries() -> Dictionary:
 			% int(Elemental.paired_stat_mods(Elemental.State.SMOKED).get(Stats.Stat.COH, 0))
 			+ "unit stands in %s smoke%s. A burning plant gives " % [_smoke_blinds_in(), _smoke_harmless()]
 			+ "off thick smoke, and an Air hit clears it."}
+	# #113: the conditions an attack gives. Their numbers are their files', so a retune re-words these.
+	e[Term.STONE_ARMOR] = {"category": Category.ELEMENTAL, "title": "Stone Armor",
+		"short": "Clad in rock for more Defence, until a blunt hit breaks it.",
+		"long": "A shell of stone over whatever the unit already wears: %s, more from an empowered "
+			% Elemental.effect_text(Elemental.State.STONE_ARMOR)
+			+ "cast. A blunt hit breaks it, though the armor still counts against that hit. Walking "
+			+ "past rock starts its turns over, and they don't run down while the unit stands beside "
+			+ "some. A second cast starts them over too, and keeps the stronger armor."}
+	e[Term.AQUA_RING] = {"category": Category.ELEMENTAL, "title": "Aqua Ring",
+		"short": "Ringed in moving water: a slash does no damage.",
+		"long": "Moving water turns a blade aside: %s, whatever the blade is and however hard it "
+			% Elemental.effect_text(Elemental.State.AQUA_RING)
+			+ "swings. It stops nothing else, a fall included, and the unit is left Wet, which "
+			+ "electricity likes. Walking past open water starts its turns over, and they don't run "
+			+ "down while the unit stands beside some."}
+	e[Term.WIND_WALKER] = {"category": Category.ELEMENTAL, "title": "Wind Walker",
+		"short": "The wind at its back: its next move goes further.",
+		"long": "The wind carries the unit's next move: %s, more from an empowered cast. It waits "
+			% Elemental.effect_text(Elemental.State.WIND_WALKER)
+			+ "for that move however long it takes. Holding still or being shoved doesn't use it up."}
 	e[Term.REACTIONS] = {"category": Category.ELEMENTAL, "title": "Reactions",
 		"short": "Element meets state, always the same way: reactions are fixed rules, never chance.",
 		"long": "When an attack's element meets a state the target holds, the reaction changes "

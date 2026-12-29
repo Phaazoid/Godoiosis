@@ -12,6 +12,10 @@ var states_removed: Array[Elemental.State] = []
 # Authored duration overrides for states_added entries (max across fired reactions). Absent = the
 # state's default clock (Elemental.default_turns); only meaningful for paired states.
 var state_turns: Dictionary[Elemental.State, int] = {}
+# How strong each state in states_added is, for one with a number of its own (#113): what the body holds
+# once it lands, so a weaker recast over a stronger one says the stronger. Absent = the state's own.
+# It travels wherever state_turns does.
+var state_amounts: Dictionary[Elemental.State, int] = {}
 var popups: Array[String] = []
 # The reactions that FIRED this hit, whole (#685 — was `reaction_icons: Array[Texture2D]`). The queue
 # row wants two facts per reaction — its authored word and the element that triggered it — and the
@@ -91,6 +95,9 @@ var fall_levels: int = 0    # how far the unit actually FELL (#259 follow-up): t
 # -- applies exactly: `elements` holds what SURVIVED, so an insulated hit and a non-elemental swing
 # both arrive with it empty and only this tells them apart.
 var insulated: bool = false
+# The target takes no damage of this hit's KIND (#113, Aqua Ring against a slash), so the blow dealt none
+# and DEF was never asked. `mitigation` alone reads 0 either way.
+var kind_immune: bool = false
 # Into water this unit cannot stand in (#116): this hit's shove landed there, or (a SinkAction's
 # outcome) the floor left it. Since #1657 the water is not damage and not a rung -- it puts a standing
 # body into DROWNING and starts the water's countdown on any body (LethalityRules.go_under), after

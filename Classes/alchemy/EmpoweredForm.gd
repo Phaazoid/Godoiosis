@@ -24,6 +24,8 @@ extends Resource
 @export var swing := false
 @export var power_bonus := 0
 @export var knockback_bonus := 0
+# How strong the condition the carving gives is when the form fires (#113). 0 keeps the carving's.
+@export var state_amount := 0
 # The form's tile effect, its life and its shape. Read only when an effect is set (NONE keeps the base's).
 @export var tile_effect: Elemental.Element = Elemental.Element.NONE
 @export_range(1, 9) var tile_effect_turns: int = 2
@@ -47,6 +49,8 @@ func lay_over(form: TransmutationData) -> void:
 		form.swing = swing
 	form.power += power_bonus
 	form.knockback = maxi(0, form.knockback + knockback_bonus)
+	if state_amount != 0:
+		form.state_amount = state_amount
 	if tile_effect != Elemental.Element.NONE:
 		form.tile_effect = tile_effect
 		form.tile_effect_turns = tile_effect_turns
@@ -61,7 +65,7 @@ func lay_over(form: TransmutationData) -> void:
 # not a change: it says WHEN, not WHAT.
 func changes_anything() -> bool:
 	return display_name != "" or popup != "" or attack_shape != null or power_bonus != 0 \
-		or knockback_bonus != 0 or tile_effect != Elemental.Element.NONE or not gases.is_empty()
+		or knockback_bonus != 0 or state_amount != 0 or tile_effect != Elemental.Element.NONE or not gases.is_empty()
 
 
 # The rows the Attack Editor hides because lay_over would not read them (#695 slice 2), AttackData's
@@ -82,7 +86,7 @@ static func property_sections() -> Array[Dictionary]:
 		{"title": "Identity", "fields": PackedStringArray(["display_name", "popup"])},
 		{"title": "When it fires", "fields": PackedStringArray(["requires"])},
 		{"title": "Shape", "fields": PackedStringArray(["attack_shape", "swing"])},
-		{"title": "On hit", "fields": PackedStringArray(["power_bonus", "knockback_bonus", "gases"])},
+		{"title": "On hit", "fields": PackedStringArray(["power_bonus", "knockback_bonus", "state_amount", "gases"])},
 		{"title": "Tile effect", "fields": PackedStringArray(["tile_effect", "tile_effect_turns", "tile_effect_shape"])},
 	]
 
@@ -95,6 +99,7 @@ static func property_tips() -> Dictionary:
 		"swing": "Whether the form's shape stops at the first body it meets. Read only with a shape set.",
 		"power_bonus": "Added to the carving's power when the form fires. The form never also gets the +1 empowerment bonus.",
 		"knockback_bonus": "Added to the carving's shove when the form fires (never below 0).",
+		"state_amount": "How strong the condition the carving gives is when the form fires, in place of the carving's own amount. 0 = the carving's own. Does nothing on a carving that gives no condition.",
 		"tile_effect": "The tile effect the form lays. None = the carving's own.",
 		"tile_effect_turns": "How many rounds the form's tile effect lasts. Read only with a tile effect set.",
 		"tile_effect_shape": "Where the form's tile effect lands, if not where it strikes. Read only with a tile effect set.",

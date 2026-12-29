@@ -38,9 +38,23 @@ static func of(outcome: ResolvedOutcome, fired: AttackData = null) -> Array[Fact
 		if state == Elemental.State.NONE:
 			continue
 		var name := Elemental.state_display_name(state)
-		facts.append(Fact.new(QueueStyle.state_ink(state), name, name,
-				UiText.wrap("%s -- %s" % [name, Glossary.short(Glossary.term_for_element_state(state))]),
+		# The amount is the outcome's own, so an empowered cast says the empowered number (#113).
+		var gives := Elemental.effect_text(state, outcome.state_amounts.get(state, 0), outcome.state_turns.get(state, 0))
+		facts.append(Fact.new(QueueStyle.state_ink(state), ActionQueueRow.state_badge(state), name,
+				UiText.wrap("%s -- %s%s" % [name, Glossary.short(Glossary.term_for_element_state(state)),
+						"" if gives == "" else "\n" + gives]),
 				StateIcons.texture_of(state)))
+	# A good condition this ended (#113), broken by the hit or spent by the walk. Only those: a reaction
+	# clearing Wet is already told by the reaction.
+	for state in outcome.states_removed:
+		var rules := Elemental.rules_of(state)
+		if rules == null or not rules.helps:
+			continue
+		var spent := rules.spent_by_move
+		var word := ("%s is used up" if spent else "%s breaks") % Elemental.state_display_name(state)
+		facts.append(Fact.new(QueueStyle.state_ink(state),
+				ActionQueueRow.BADGE_STATE_SPENT if spent else ActionQueueRow.BADGE_STATE_BROKEN,
+				word, UiText.wrap(word), StateIcons.texture_of(state)))
 
 	# The guard asks the ACCESSOR whether there is a word, not the raw popup.
 	for reaction: ElementalReaction in outcome.fired_reactions:
@@ -63,6 +77,8 @@ static func of(outcome: ResolvedOutcome, fired: AttackData = null) -> Array[Fact
 		facts.append(_event(ActionQueueRow.BADGE_WHIFFED, PlanResolver.WHIFFED_POPUP))
 	if outcome.insulated:
 		facts.append(_event(ActionQueueRow.BADGE_INSULATED, PlanResolver.INSULATED_POPUP))
+	if outcome.kind_immune:   # #113: the blow's kind does nothing to this body
+		facts.append(_event(ActionQueueRow.BADGE_IMMUNE, PlanResolver.KIND_IMMUNE_POPUP))
 	# A fully held shove draws no trail, so this is the queue's whole account of it (Law #2).
 	if outcome.knockback_held > 0:
 		facts.append(_event(ActionQueueRow.BADGE_HELD % outcome.knockback_held,

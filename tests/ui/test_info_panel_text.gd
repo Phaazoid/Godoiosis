@@ -277,3 +277,13 @@ func test_armour_and_a_mod_each_get_their_own_line() -> void:
 		"the plate's line must carry the plate's own +3, not the gear total: %s" % [lines]).contains("+3")
 	assert_str(mod_line).override_failure_message(
 		"the mod's -1 is missing or credited elsewhere: %s" % [lines]).contains("-1")
+
+
+# --- held conditions (#113) ---
+
+func test_a_held_condition_is_a_line_of_its_own_in_both_tooltips() -> void:
+	# Last in MOV, because it is added after the leg throttle: the lines read in the order they apply.
+	var mov: String = InfoPanel.mov_tooltip(4, 0, 0, 1, ["Wind Walker +1"] as Array[String])
+	assert_int(mov.find("Wind Walker +1")).is_greater(mov.find("Halved"))
+	var def: String = InfoPanel.def_tooltip("Scrap Plate", 10, 5, 10, 2, 16, "", ["Stone Armor +4 (3 turns)"] as Array[String])
+	assert_str(def).contains("Stone Armor +4 (3 turns)").contains("Total: 16")

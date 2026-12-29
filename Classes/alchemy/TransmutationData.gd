@@ -384,6 +384,8 @@ func form_text(wielder: UnitState) -> String:
 			"s" if needed.size() > 1 else "", form_requires_text(), form.display_name]
 	if wielder != null and not form.deals_no_damage:
 		line += " (%s)" % form.hit_text(form.base_damage(wielder), form.delivered_kind()).get_slice(",", 0)
+	elif form.state_text() != "":
+		line += " (%s)" % Elemental.effect_text(form.applies_state, form.state_amount)
 	return line
 
 # form_requires in words, "Fire and Air": the one spelling the readout line and the queue's chip share.
@@ -442,6 +444,6 @@ static func property_tips() -> Dictionary:
 		"icon": "The carving's icon in the rune and attack menus.",
 		"recipe": "The carving in codev's notation: verbs with substances as their arguments, joined by +. Break(F, A) + Push(F2) frees fire from the air and pushes the flame. Break and Bind take two arguments; Extract, Infuse, Push, Pull, Spread, Focus, Quicken and Still take one. Each verb costs one slot of rune capacity; the aura the wielder must cover is, per element, the most atoms any one verb works on (its arguments together); what the last verb leaves at the target is what the hit carries and scales off.",
 		"time_rounds": "How many rounds a Still or Quicken in the recipe holds or hurries what it names in the cells this carving strikes. 2 = this round's end and the next. Does nothing for a recipe without either verb.",
-		"empowered": "What this carving becomes where its caster is empowered in every element the form requires: a change laid over the carving (name, shape, power, shove, tile effect, gas), never a second carving. Empty = no form; the carving gets +1 per empowered element instead.",
+		"empowered": "What this carving becomes where its caster is empowered in every element the form requires: a change laid over the carving (name, shape, power, shove, condition strength, tile effect, gas), never a second carving. Empty = no form; the carving gets +1 per empowered element instead.",
 	})
 	return tips

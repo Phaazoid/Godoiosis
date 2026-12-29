@@ -1453,7 +1453,8 @@ func _describe_row(section: String, action: BaseAction, depth: int) -> Dictionar
 	var gained: Array[String] = []
 	for state in r.states_added:
 		if state != Elemental.State.NONE:
-			gained.append(Elemental.state_display_name(state))
+			var strength: int = r.state_amounts.get(state, 0)
+			gained.append(Elemental.state_display_name(state) + (" %+d" % strength if strength != 0 else ""))
 	var lost: Array[String] = []
 	for state in r.states_removed:
 		if state != Elemental.State.NONE:
@@ -1467,6 +1468,8 @@ func _describe_row(section: String, action: BaseAction, depth: int) -> Dictionar
 		events.append("holds %d" % r.knockback_held)
 	if r.knockback_wind != 0:
 		events.append("wind %+d" % r.knockback_wind)   # #1660: tiles the wind added to the shove, or took
+	if r.kind_immune:
+		events.append("immune to %s" % AttackData.kind_name(r.kind))
 	if r.fall_levels > 0:
 		events.append("falls %d" % r.fall_levels)
 	if r.drowned:
@@ -1481,6 +1484,8 @@ func _describe_row(section: String, action: BaseAction, depth: int) -> Dictionar
 		events.append("whiffs")
 	if r.insulated:
 		events.append("insulated")
+	if r.kind_immune:
+		events.append("immune to %s" % AttackData.kind_name(r.kind))
 	if r.burned_vial != null:
 		events.append("burns %s" % r.burned_vial.display_name)
 	for id: String in r.air_steps:
@@ -1596,9 +1601,11 @@ func execute() -> Dictionary:
 		for shot: AttackAction in moment["shots"]:
 			_apply_attack(shot, events)
 			_land_after(plan, shot, events)
-	# ...and every other walk's soaking, as the walk ends.
+		if moment["ends"]:
+			_apply_end_states(moment["move"] as MoveAction, events)
+	# ...and every other walk's soaking and end, as the walk ends.
 	for move: MoveAction in moves:
-		_apply_walk_states(move, events)
+		_apply_end_states(move, events)
 	squad_manager.release_handovers()
 
 	# 2) attacks, each volley's tiles landing once its last member has played (#1498), then 3) counters
@@ -1652,12 +1659,23 @@ func execute() -> Dictionary:
 func _mission_line(tag: String) -> String:
 	return "MISSION %s" % tag
 
-# A walk's own states (#884), through MoveAction.apply_walk_states as the game's walk applies them.
+# A walk's own states (#884, #113), through MoveAction's two doors as the game's walk applies them.
 func _apply_walk_states(move: MoveAction, events: Array[String]) -> void:
-	if not move.apply_walk_states():
-		return
+	if move.apply_walk_states():
+		_log_walk_states(move, false, events)
+
+func _apply_end_states(move: MoveAction, events: Array[String]) -> void:
+	_apply_walk_states(move, events)
+	if move.apply_end_states():
+		_log_walk_states(move, true, events)
+
+func _log_walk_states(move: MoveAction, at_end: bool, events: Array[String]) -> void:
 	for state in move.resolved.states_added:
-		events.append("%s gains %s" % [handle_for(move.actor), Elemental.state_display_name(state)])
+		if move.states_at_end.has(state) == at_end:
+			events.append("%s gains %s" % [handle_for(move.actor), Elemental.state_display_name(state)])
+	for state in move.resolved.states_removed:
+		if move.states_at_end.has(state) == at_end:
+			events.append("%s loses %s" % [handle_for(move.actor), Elemental.state_display_name(state)])
 
 # What lands once `played` has played (#1498): ResolvedPlan.play_landing, the step OrderExecutor runs after
 # the same action, minus the redraw, plus its lines -- and then whoever it took the floor from goes under

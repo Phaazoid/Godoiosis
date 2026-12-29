@@ -1133,3 +1133,32 @@ func test_a_fizzle_chip_says_why_on_hover() -> void:
 		return
 	assert_str(fizzle.tip.replace("\n", " ")).contains("needs a test substance")
 	assert_str(fizzle.word).is_equal(PlanResolver.FIZZLED_POPUP)
+
+
+# ------------------------------------------------------------------------------------------------
+#  Conditions (#113)
+# ------------------------------------------------------------------------------------------------
+
+# A given condition says the strength this cast gave, one lost says how it went, and a blow its target is
+# immune to says so. A cleared Wet stays unsaid: the reaction that cleared it is the row's account.
+func test_a_condition_given_lost_or_met_is_a_fact_of_the_hit() -> void:
+	var outcome := ResolvedOutcome.new()
+	outcome.states_added = [Elemental.State.STONE_ARMOR] as Array[Elemental.State]
+	outcome.state_amounts = {Elemental.State.STONE_ARMOR: 7} as Dictionary[Elemental.State, int]
+	var given := OutcomeFacts.of(outcome)
+	assert_int(given.size()).is_equal(1)
+	assert_str(given[0].word).is_equal(Elemental.state_display_name(Elemental.State.STONE_ARMOR))
+	assert_str(given[0].tip).contains("+7 Defence")
+
+	outcome = ResolvedOutcome.new()
+	outcome.states_removed = [Elemental.State.STONE_ARMOR, Elemental.State.WIND_WALKER, Elemental.State.WET] as Array[Elemental.State]
+	var badges: Array[String] = []
+	for fact in OutcomeFacts.of(outcome):
+		badges.append(fact.badge)
+	assert_array(badges).is_equal([ActionQueueRow.BADGE_STATE_BROKEN, ActionQueueRow.BADGE_STATE_SPENT])
+
+	outcome = ResolvedOutcome.new()
+	outcome.kind = AttackData.Kind.SLASH
+	outcome.kind_immune = true
+	assert_int(OutcomeFacts.of(outcome).size()).is_equal(1)
+	assert_str(ActionQueueRow.damage_tip(outcome)).contains("Immune to slash")

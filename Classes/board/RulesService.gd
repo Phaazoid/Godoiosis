@@ -522,7 +522,8 @@ static func is_attack_victim(attacker: UnitState, unit: Unit, attack: AttackData
 	if unit == who:
 		return attack != null and attack.hits_self
 	if who != null and can_target(who, unit):
-		return true
+		# A cast that only helps passes over an enemy (#113). A heal does not: it keeps its enemy splash (C8).
+		return attack == null or not attack.is_helpful_cast()
 	if attack == null:
 		return false
 	# Asked of the ATTACKER, not of the attack: a fitted mod may turn a volley's ally splash off
@@ -676,19 +677,22 @@ static func def_breakdown(body: UnitState, cell: Vector2i, board: BoardContext) 
 	var cover := 0
 	if board != null:
 		cover = board.cover_def_at(cell)
-	var result: Dictionary[String, int] = {"armor": armor, "cover": cover, "total": armor + cover}
+	var held := body.get_state_def()   # Stone Armor (#113)
+	var result: Dictionary[String, int] = {"armor": armor, "cover": cover, "states": held,
+		"total": armor + cover + held}
 	return result
 
 # The breakdown AGAINST ONE HIT (#424): the standing sum above with the armour term zeroed when the
 # worn piece does not cover the hit's kind. Layered on def_breakdown rather than beside it, so the
 # panel's standing readout and the number the resolver subtracts are still one composition -- the
 # kind gate is the only thing this adds, and it lives here so the queue row can explain a subtraction
-# without restating it. Cover is kind-blind: a wall stops a fireball as well as a bullet.
+# without restating it. Cover is kind-blind: a wall stops a fireball as well as a bullet. So is what the
+# held states give (#113): it is on the body, not the plate.
 static func def_against(body: UnitState, cell: Vector2i, board: BoardContext, kind: AttackData.Kind) -> Dictionary[String, int]:
 	var def := def_breakdown(body, cell, board)
 	if body.worn_armor != null and not body.worn_armor.covers(kind):
 		def["armor"] = 0
-		def["total"] = def["cover"]
+		def["total"] = def["cover"] + def["states"]
 	return def
 
 # Hop-distance (BFS over cells `body` can traverse) from `source` -> { cell: hops }. Unweighted by

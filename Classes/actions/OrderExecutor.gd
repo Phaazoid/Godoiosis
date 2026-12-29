@@ -472,6 +472,8 @@ func _execute_move_phase(actions: Array, plan: ResolvedPlan, sheet: BeatSheet,
 						lingers, emphases, profiles)
 				if _board_gone(board):
 					return
+				if next["ends"]:
+					mover.apply_end_states()   # what the walk's end refreshed or spent, after its shots (#113)
 				mover.release()
 				pending.pop_front()
 				# The walk is still running, so the camera goes back to it (dev 2026-08-28). Skipped
@@ -552,7 +554,7 @@ func _frame_the_walk(span: Array[Vector2i], profile: Pacing.Profile, duration: f
 
 
 # The pass's mid-walk interrupts (#567): ResolvedPlan.walk_moments, the one list both hosts play (#46),
-# each entry a walk to halt, the step to halt it at, and what plays there -- its shots, its soaking.
+# each entry a walk to halt, the step to halt it at, and what plays there -- its shots, its soaking, its end.
 #
 # The steps are handed to the walks here rather than stamped by the resolver: where a walk PAUSES is
 # playback's question, and the resolve already answered the only one it owns (when the shot fired).

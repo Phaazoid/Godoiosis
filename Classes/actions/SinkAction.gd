@@ -45,7 +45,7 @@ func execute() -> void:
 	if actor != null and is_instance_valid(actor) and resolved != null:
 		actor.go_under()
 		for s in resolved.states_added:
-			actor.add_element_state(s, resolved.state_turns.get(s, 0))
+			actor.add_element_state(s, resolved.state_turns.get(s, 0), resolved.state_amounts.get(s, 0))
 	finish_execution()
 
 

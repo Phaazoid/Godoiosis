@@ -152,7 +152,7 @@ func test_the_note_appears_when_the_watch_was_armed_through_the_real_path() -> v
 
 	# The player's turn begins. The enemy's watch must survive this (it lapses on the OWNER's turn).
 	var units: Array[Unit] = game._all_units()
-	TurnBoundary.turn_start_ticks(units, Team.Faction.PLAYER)
+	TurnBoundary.turn_start_ticks(units, Team.Faction.PLAYER, game._board())
 	assert_object(watcher.watch).override_failure_message(
 			"the watch lapsed on the wrong faction's turn start").is_not_null()
 

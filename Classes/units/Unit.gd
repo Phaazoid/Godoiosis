@@ -432,11 +432,15 @@ func has_stat_effect_from(source: String) -> bool:
 	return state.has_stat_effect_from(source)
 
 # One turn of decay, at the OWNING FACTION's turn start (TurnBoundary.turn_start_ticks), so a 3-turn
-# effect covers three of THIS unit's turns rather than three passes of everyone.
-func tick_stat_effects() -> void:
+# effect covers three of THIS unit's turns rather than three passes of everyone. A state in `standing`
+# does not count down (#113): its holder starts the turn beside a source of its element.
+func tick_stat_effects(standing: Array[Elemental.State] = []) -> void:
+	var held_still: Array[String] = []
+	for held in standing:
+		held_still.append(Elemental.state_effect_source(held))
 	var kept: Array[StatEffect] = []
 	for effect in stat_effects:
-		if not effect.tick():
+		if held_still.has(effect.source_name) or not effect.tick():
 			kept.append(effect)
 	if kept.size() == stat_effects.size():
 		return
@@ -449,7 +453,7 @@ func tick_stat_effects() -> void:
 func _sync_paired_states() -> void:
 	var kept: Array[Elemental.State] = []
 	for held in element_states:
-		if Elemental.paired_stat_mods(held).is_empty() or has_stat_effect_from(Elemental.state_effect_source(held)):
+		if not Elemental.carries_effect(held) or has_stat_effect_from(Elemental.state_effect_source(held)):
 			kept.append(held)
 	if kept.size() != element_states.size():
 		element_states = kept
@@ -720,8 +724,8 @@ func is_standing_watch() -> bool:
 
 # The element-state doors, and the paired-StatEffect lockstep they own, are UnitState's (#1480 stage
 # 5), so the pass's copy lands a state the way this body does.
-func add_element_state(element_state: Elemental.State, turns: int = 0) -> void:
-	if state.add_element_state(element_state, turns):
+func add_element_state(element_state: Elemental.State, turns: int = 0, amount: int = 0) -> void:
+	if state.add_element_state(element_state, turns, amount):
 		stats_changed.emit()
 
 func remove_element_state(element_state: Elemental.State) -> void:

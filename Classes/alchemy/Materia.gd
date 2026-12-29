@@ -117,6 +117,20 @@ static func empowered_at(cell: Vector2i, board: BoardContext) -> Array[Elemental
 				found.append(element)
 	return found
 
+# The states `body` holds that a source within REACH of `cell` keeps up (StateRules.refreshed_by, #113).
+# Asked at every step of a walk, which puts their clocks back to full (PlanResolver.resolve_move), and of
+# where a unit starts its turn, which holds them still (TurnBoundary.turn_start_ticks).
+static func states_kept_at(body: UnitState, cell: Vector2i, board: BoardContext) -> Array[Elemental.State]:
+	var kept: Array[Elemental.State] = []
+	if body == null or board == null:
+		return kept
+	for held in body.element_states:
+		var rules := Elemental.rules_of(held)
+		if rules != null and rules.refreshed_by != Elemental.Element.NONE \
+				and empowered_at(cell, board).has(rules.refreshed_by):
+			kept.append(held)
+	return kept
+
 # The sources a caster could draw `elements` from by standing on any of `cells` (#699): each source
 # cell within REACH of one of them -> the asked elements it offers, in `elements`' order. empowered_at
 # turned around, so a marked source is exactly one that would empower a stand in `cells`. A source

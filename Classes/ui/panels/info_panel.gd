@@ -160,11 +160,12 @@ func _refresh_stats():
 		var stat_color: Color = TERRAIN_BUFF_COLOR if _temporary_delta(stat) != 0 else NO_TINT
 		_add_stat(Stats.Stat.keys()[stat], str(eff), Glossary.term_for_stat(stat),
 			stat_tooltip(inst.get_base_stat(stat), eff, _stat_sources(stat)), stat_color)
+	var mov_states := _state_lines(unit.state.state_mov_terms())
 	_add_stat("MOV", str(unit.get_mov()), Glossary.Term.MOV, mov_tooltip(
 		UnitInstance.JOBLESS_MOV_BASE,
 		Stats.dex_mov_band(unit.get_effective_stat(Stats.Stat.DEX)),
 		Stats.weight_band(unit.get_weight()),
-		inst.empty_leg_count()))
+		inst.empty_leg_count(), mov_states), TERRAIN_BUFF_COLOR if not mov_states.is_empty() else NO_TINT)
 	_add_stat("WT", str(unit.get_weight()), Glossary.Term.WEIGHT, weight_tooltip(unit.get_effective_stat(Stats.Stat.BLD), unit.get_carried_weight()))
 	var armor_name := ""
 	var armor_power := 0
@@ -174,12 +175,13 @@ func _refresh_stats():
 		armor_power = unit.worn_armor.def_power
 		armor_coverage = unit.worn_armor.coverage_text()
 	# One shared breakdown (the resolver sums the same call). Yellow = a temporary source is
-	# contributing — terrain you're standing on, not gear you own.
+	# contributing — terrain you're standing on or a state you hold, not gear you own.
 	var def := RulesService.def_breakdown(unit.state, unit.movement.cell, board)
-	var def_color: Color = TERRAIN_BUFF_COLOR if def["cover"] > 0 else NO_TINT
+	var def_color: Color = TERRAIN_BUFF_COLOR if def["cover"] > 0 or def["states"] != 0 else NO_TINT
 	_add_stat("DEF", str(def["total"]), Glossary.Term.DEF, def_tooltip(
 		armor_name, armor_power, unit.get_effective_stat(Stats.Stat.CON),
-		def["armor"], def["cover"], def["total"], armor_coverage), def_color)
+		def["armor"], def["cover"], def["total"], armor_coverage,
+		_state_lines(unit.state.state_def_terms())), def_color)
 	_add_stat("LDR", str(unit.get_effective_ldr()), Glossary.term_for_stat(Stats.Stat.LDR),
 		"LDR %d %+d PER band" % [
 			unit.get_effective_stat(Stats.Stat.LDR),
@@ -209,6 +211,13 @@ func _stat_sources(stat: Stats.Stat) -> Array[String]:
 	# One line per gear source -- the worn piece and each fitted mod -- from the walk the stat sums.
 	for term: Array in unit.gear_terms(stat):
 		lines.append("%s %+d" % [(term[0] as Item).shown_name(), term[1]])
+	return lines
+
+# One line per held state giving Defence or movement (#113), its clock beside it: "Stone Armor +4 (3 turns)".
+static func _state_lines(terms: Array[StatEffect]) -> Array[String]:
+	var lines: Array[String] = []
+	for effect in terms:
+		lines.append(effect_source_text(effect.source_name, effect.amount, effect.turns_remaining))
 	return lines
 
 # How much of `stat` is currently on loan — drives the temporary tint above.
@@ -281,7 +290,9 @@ func _on_countdown_changed(_turns: int):
 func _on_stats_changed():
 	_refresh()   # a stat move can shift bars (max HP), the limb row (a maim fired it) AND the grid
 
-static func mov_tooltip(base: int, dex_band: int, weight_band: int, empty_legs: int) -> String:
+# `states` is what the held states add, last as UnitState.get_mov adds it, after the leg throttle.
+static func mov_tooltip(base: int, dex_band: int, weight_band: int, empty_legs: int,
+		states: Array[String] = []) -> String:
 	var lines: Array[String] = ["Base %d %+d DEX band" % [base, dex_band]]
 	if weight_band > 0:   # #1176: a line only when weight actually costs a tile
 		lines.append("%+d weight band" % -weight_band)
@@ -290,6 +301,7 @@ static func mov_tooltip(base: int, dex_band: int, weight_band: int, empty_legs: 
 			lines.append("Halved: one leg gone")
 		2:
 			lines.append("Pinned to 1: both legs gone")
+	lines.append_array(states)
 	return "\n".join(lines)
 
 # One line per contributor, or nothing at all when the stat is untouched. Sources are listed even
@@ -311,7 +323,8 @@ static func effect_source_text(source_name: String, delta: int, turns_remaining:
 static func weight_tooltip(body: int, carried: int) -> String:
 	return "Body %d + carried %d" % [body, carried]
 
-static func def_tooltip(armor_name: String, def_power: int, con: int, armor_def: int, cover_def: int, total: int, coverage: String = "") -> String:
+static func def_tooltip(armor_name: String, def_power: int, con: int, armor_def: int, cover_def: int, total: int, coverage: String = "",
+		states: Array[String] = []) -> String:
 	# `total` is passed, not re-added: RulesService.def_breakdown already composed it, and a
 	# second addition of a number that already exists is a seam waiting to diverge — the next
 	# DEF source added there would reach the value and miss this line.
@@ -333,6 +346,7 @@ static func def_tooltip(armor_name: String, def_power: int, con: int, armor_def:
 			lines.append("Covers: %s" % coverage.trim_prefix("vs "))
 	if cover_def > 0:
 		lines.append("Cover (terrain): +%d" % cover_def)
+	lines.append_array(states)
 	lines.append("Total: %d" % total)
 	return "\n".join(lines)
 

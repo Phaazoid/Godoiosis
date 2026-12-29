@@ -110,13 +110,13 @@ func test_every_reaction_badge_fits_the_dock() -> void:
 			% [over]).is_empty()
 
 
-# A state chip's word is Elemental's, and it is the other authored string this row can print.
+# A state chip's word is Elemental's, or its short spelling where that is too wide (ActionQueueRow.state_badge).
 func test_every_state_chip_fits_the_dock() -> void:
 	var over: Array[String] = []
 	for state: Elemental.State in Elemental.State.values():
 		if state == Elemental.State.NONE:
 			continue
-		var word := Elemental.state_display_name(state)
+		var word := ActionQueueRow.state_badge(state)
 		var past: float = await _overhang(word)
 		if past > 0.0:
 			over.append("%s (+%.0fpx)" % [word, past])
@@ -135,6 +135,9 @@ func test_every_world_event_badge_fits_the_dock() -> void:
 		ActionQueueRow.BADGE_HELD % 9,
 		ActionQueueRow.BADGE_WIND % -9,
 		ActionQueueRow.BADGE_INSULATED,
+		ActionQueueRow.BADGE_IMMUNE,
+		ActionQueueRow.BADGE_STATE_BROKEN,
+		ActionQueueRow.BADGE_STATE_SPENT,
 		ActionQueueRow.BADGE_VIAL,
 		ActionQueueRow.BADGE_TANK,
 		ActionQueueRow.BADGE_SPLIT,

@@ -135,7 +135,7 @@ static func _stats_line(unit: Unit, board: BoardContext) -> String:
 	]
 	for stat: Stats.Stat in [Stats.Stat.STR, Stats.Stat.DEX, Stats.Stat.PER, Stats.Stat.CON, Stats.Stat.BLD]:
 		parts.append("%s %d" % [Stats.Stat.keys()[stat], unit.get_effective_stat(stat)])
-	parts.append("DEF %d" % unit.get_effective_def())
+	parts.append("DEF %d" % (unit.get_effective_def() + unit.state.get_state_def()))   # cover is the board's
 	parts.append("LDR %d" % unit.get_effective_ldr())
 	var squad := unit.squad
 	if squad != null:

@@ -256,7 +256,7 @@ static func _stat_changes(blows: Array[AttackAction]) -> Dictionary[Unit, int]:
 
 
 # Does this hit move a stat on its target's body: a limb taken (#1174), or a state with a paired
-# effect added or removed (Elemental.paired_stat_mods)? A piece the wearer falls under the gate of
+# effect that moves one added or removed (Elemental.paired_stat_mods, empty for a condition that only gives Defence)? A piece the wearer falls under the gate of
 # comes off with it, and everything it gave.
 static func _moves_stats(outcome: ResolvedOutcome) -> bool:
 	if outcome.severed_limb != -1:

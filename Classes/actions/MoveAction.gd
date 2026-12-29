@@ -43,6 +43,11 @@ var resolved: ResolvedOutcome
 var resolved_soak_step := -1
 var _walk_states_applied := false
 
+# Which of `resolved`'s states land as the walk ENDS (#113): one refreshed by a source it passed, one a
+# walk spends. The rest are the soaking. Stamped by PlanResolver._end_walk, reset with `resolved`.
+var states_at_end: Array[Elemental.State] = []
+var _end_states_applied := false
+
 # PLAYBACK ONLY (#567): the steps of `path` this walk HALTS at while a triggered shot plays, in
 # ascending order. Written by OrderExecutor before execute(), off the moments the resolve stamped on
 # the shots — never by the resolver, and never read by anything that decides an outcome. Nothing
@@ -111,25 +116,45 @@ func execute():
 		while _parked_at >= 0 and is_instance_valid(actor):
 			await actor.get_tree().process_frame
 	await _walk_leg(walk.slice(start))
-	apply_walk_states()   # a no-op when the executor already played it at the soak moment
+	apply_end_states()   # a no-op for what the executor already played at the walk's own moments
 	finish_execution()
 
 
-# What the walk did to the mover, played back exactly as resolved (E3/R3) -- remove-then-add, the order
-# AttackAction.land applies. Once per walk, and both hosts call it (#46): at its soak moment when there
-# is one, else as the walk ends. Guarded because a triggered shot can down or remove the crosser
+# What the walk did to the mover on the way, played back exactly as resolved (E3/R3) -- remove-then-add,
+# the order AttackAction.land applies. Once per walk, and both hosts call it (#46): at its soak moment when
+# there is one, else as the walk ends. Guarded because a triggered shot can down or remove the crosser
 # mid-walk, and a halted walk only ever resolved the cells it actually reached. True when it applied.
 func apply_walk_states() -> bool:
 	if _walk_states_applied:
 		return false
 	_walk_states_applied = true
+	return _apply_states(false)
+
+
+# ...and what its end did (#113), after the soaking if that has not landed yet. Once per walk, both hosts:
+# at the walk's end moment when a shot struck this walker, else as the walk ends.
+func apply_end_states() -> bool:
+	var soaked := apply_walk_states()
+	if _end_states_applied:
+		return soaked
+	_end_states_applied = true
+	return _apply_states(true) or soaked
+
+
+# The half of `resolved` that lands on the way, or the half that lands at the end. True when any did.
+func _apply_states(at_end: bool) -> bool:
 	if resolved == null or actor == null or not is_instance_valid(actor):
 		return false
+	var applied := false
 	for s in resolved.states_removed:
-		actor.remove_element_state(s)
+		if states_at_end.has(s) == at_end:
+			actor.remove_element_state(s)
+			applied = true
 	for s in resolved.states_added:
-		actor.add_element_state(s, resolved.state_turns.get(s, 0))
-	return true
+		if states_at_end.has(s) == at_end:
+			actor.add_element_state(s, resolved.state_turns.get(s, 0), resolved.state_amounts.get(s, 0))
+			applied = true
+	return applied
 
 
 # One stretch of the walk. Guarded because the walk can now outlive its own mover: a shot fired at

@@ -9,6 +9,10 @@ const ICONS := {
 	# PLACEHOLDER (dev call, #357): the FROZEN terrain tile standing in until a 16px CHILLED icon
 	# exists. It lands here rather than at any one surface, so all three pick it up at once.
 	Elemental.State.CHILLED: preload("res://Art/Icons/TerrainIcons/Ice.png"),
+	# PLACEHOLDERS (#113): each condition wears the element that gives it until it has art of its own.
+	Elemental.State.STONE_ARMOR: preload("res://Art/Icons/ElementIcons/Earth.png"),
+	Elemental.State.AQUA_RING: preload("res://Art/Icons/ElementIcons/Water.png"),
+	Elemental.State.WIND_WALKER: preload("res://Art/Icons/ElementIcons/Air.png"),
 }
 # PLACEHOLDER (#1335): a state with no art of its own wears the puff of the gas that gives it, the plan
 # preview's own icon for that gas, until a 16px icon exists. Generated, so it cannot sit in ICONS.
@@ -60,14 +64,21 @@ static func textures_for(states: Array) -> Array[Texture2D]:
 # A state with no art yet falls back to a short text label, so nothing is silently dropped.
 # Every entry carries the state's glossary short text as its tooltip (#135) — the unit half of
 # visual-clarity.md's tooltip doctrine: hovering an elemental effect explains it in place.
-static func populate(container: Node, states: Array) -> void:
+# `body` adds what the state gives THIS unit and how long it has left (#113), which the glossary cannot say.
+static func populate(container: Node, states: Array, body: UnitState = null) -> void:
 	for child in container.get_children():
 		child.queue_free()
 	for state in states:
 		if state == Elemental.State.NONE:
 			continue
-		var tip: String = UiText.wrap("%s — %s" % [Elemental.state_display_name(state),
-			Glossary.short(Glossary.term_for_element_state(state))])
+		var said := "%s — %s" % [Elemental.state_display_name(state),
+			Glossary.short(Glossary.term_for_element_state(state))]
+		var effect: StatEffect = body.effect_of(state) if body != null else null
+		if effect != null:
+			var gives := Elemental.effect_text(state, effect.amount, effect.turns_remaining)
+			if gives != "":
+				said += "\n" + gives
+		var tip: String = UiText.wrap(said)
 		var tex := texture_of(state)
 		if tex != null:
 			var rect := TextureRect.new()
