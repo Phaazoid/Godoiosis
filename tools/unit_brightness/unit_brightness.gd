@@ -8,7 +8,9 @@ extends Node
 #   - moods: every mood in Resources/LookPresets, in clear weather and the five darkest, from all four
 #     sides. No unit average may fall under the minimum by more than TOLERANCE. Over it is not a failure:
 #     a mood can be brighter than asked, and haze and falling flakes lie over a unit and lighten it.
-#   - shade: a unit in full shadow reads what one in the sun does, at least the minimum.
+#   - shade: by Day a unit in the sun reads the same with the minimum on or off, and one in full shadow
+#     is brought up.
+#   - strike: lightning still brightens units over the minimum.
 #   - order: an aurora's light that joins late changes nothing, and the same with the unit light left out
 #     of order, as a control: that one MUST move, or the check could not have seen the fault.
 #   - clothes: prints UnitBrightness.CLOTHES as the cast's art is now. Needs no window.
@@ -66,7 +68,7 @@ func _ready() -> void:
 	for side in 4:
 		await _turn(side)
 		_masks.append(await _mask())
-	var checks: Dictionary[String, Callable] = {"moods": _moods, "shade": _shade, "order": _order}
+	var checks: Dictionary[String, Callable] = {"moods": _moods, "shade": _shade, "strike": _strike, "order": _order}
 	var failures := 0
 	for check in checks:
 		if only == "" or only == check:
@@ -101,12 +103,11 @@ func _moods() -> int:
 	return low
 
 
-# The whole cast under one slab that only casts a shadow, on the mood with the hardest sun.
+# The whole cast in the sun, then under one slab that only casts a shadow, with the minimum on and off.
 func _shade() -> int:
 	_wear("Day")
 	await _turn(0)
-	await _frames(8)
-	var sunlit := _brightness(await _picture(), 0)
+	var sunlit := await _on_and_off()
 	var slab := MeshInstance3D.new()
 	var box := BoxMesh.new()
 	box.size = Vector3(30.0, 0.1, 30.0)
@@ -114,17 +115,45 @@ func _shade() -> int:
 	slab.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 	_scene.add_child(slab)
 	slab.global_position = _scene._rig.global_position + (_scene.get_node("Sun") as Node3D).global_basis.z * 6.0
-	await _frames(6)
-	var shaded := _brightness(await _picture(), 0)
+	var shaded := await _on_and_off()
+	slab.queue_free()
+	await _frames(8)
+	print("  shade: Day in the sun %.1f (%.1f with the minimum off), in full shadow %.1f (%.1f with it off)"
+			% [sunlit.x, sunlit.y, shaded.x, shaded.y])
+	return 0 if absf(sunlit.x - sunlit.y) < 1.0 and shaded.x > UnitBrightness.minimum_brightness - TOLERANCE \
+			and shaded.y < shaded.x - 2.0 else 1
+
+
+# How bright the cast is with the minimum on (x) and off (y).
+func _on_and_off() -> Vector2:
+	await _frames(20)
+	var on := _brightness(await _picture(), 0)
 	var least := UnitBrightness.minimum_brightness
 	UnitBrightness.minimum_brightness = 0.0
-	await _frames(6)
-	var bare := _brightness(await _picture(), 0)
+	await _frames(20)
+	var off := _brightness(await _picture(), 0)
 	UnitBrightness.minimum_brightness = least
-	slab.queue_free()
-	await _frames(6)
-	print("  shade: Day in the sun %.1f, in full shadow %.1f, in shadow with the minimum off %.1f" % [sunlit, shaded, bare])
-	return 0 if shaded > UnitBrightness.minimum_brightness - TOLERANCE and bare < shaded else 1
+	return Vector2(on, off)
+
+
+# The side the bolt falls on is drawn per strike, and a sprite is lit from the front alone, so the best of
+# several strikes is what is asked for.
+func _strike() -> int:
+	_wear("Night")
+	await _weather(Weather.Kind.THUNDERSTORM)
+	await _turn(0)
+	var before := _brightness(await _picture(), 0)
+	var weather: WeatherMirror = _scene._weather
+	var best := 0.0
+	for i in 6:
+		weather._strike()
+		weather._next_strike = INF
+		await _frames(1)
+		best = maxf(best, _brightness(await _picture(), 0))
+		await _frames(40)
+	await _weather(Weather.Kind.CLEAR)
+	print("  strike: Night in a thunderstorm %.1f, in the flash %.1f" % [before, best])
+	return 0 if best > before + 3.0 else 1
 
 
 func _order() -> int:
