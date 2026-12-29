@@ -6,6 +6,7 @@
 
 [sub_resource type="Resource" id="Resource_c6pkh"]
 script = ExtResource("2_32mvi")
+display_name = "Squall"
 state_amount = 3
 
 [resource]
