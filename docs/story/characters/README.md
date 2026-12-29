@@ -25,7 +25,7 @@ Bios distilled from `Story/Characters/**`. Each is a faithful import — see [..
 
 ## Humors
 
-The elemental temperament quick-keys (thematic frame: [themes.md § Humorism](../themes.md#humorism--a-character-design-tool-not-plot); compare the ⚪ [Myers-Briggs relic](../appendix/myers-briggs.md)). An alchemist's humor follows their affinity; the cast predates the scheme but mostly agrees with it (Ali reads choleric, Marco phlegmatic). Assigning humors to the non-alchemists — by temperament alone, no element to derive from — is an open pass.
+The elemental temperament quick-keys (thematic frame: [themes.md § Humorism](../themes.md#humorism--a-character-design-tool-not-plot); compare the ⚪ [Myers-Briggs relic](../appendix/myers-briggs.md)). An alchemist's humor follows their affinity; the cast predates the scheme but mostly agrees with it (Ali reads choleric, Marco phlegmatic). Assigning humors to the non-alchemists — by temperament alone, no element to derive from — is an open pass, with a [first draft below](#draft-humors-for-the-non-alchemists).
 
 | Element | Humor (fluid) | Temperament |
 |---|---|---|
@@ -37,6 +37,23 @@ The elemental temperament quick-keys (thematic frame: [themes.md § Humorism](..
 
 - **Ichor** (adopted 2026-07-13) is the fluid in the veins of the gods — and, in Hippocratic medicine, the serum that weeps from wounds — to blood what Aether is to the other four elements. An ichoric excess is an excess of *life*: warm, radiant, a little uncanny, prone to spending itself on others. [Aldin](aldin.md) is the type specimen.
 - A sixth **alkahestic** humor (an excess of the *unformed* — personality as a decision, not an inheritance) was sketched and **shelved 2026-07-13**: alkahest never displays in game, and no system should hang off it. If it ever returns it's story texture for [Isaac](isaac.md), not a mechanic.
+
+### DRAFT: humors for the non-alchemists
+
+> 🔴 **A first draft by Claude (2026-12-29), NOT a decision.** Neither the dev nor codev has settled any of these, and any of them can change at any time. Nothing in the game reads them. Tracked in [#504](https://github.com/Phaazoid/Godoiosis/issues/504).
+
+| Character | Draft temperament | Why, from the bio |
+|---|---|---|
+| [Rebecca](rebecca.md) | phlegmatic | composed in danger; accepts what she can't change |
+| [Torv](torv.md) | phlegmatic | the steady protector |
+| [Noemie](noemie.md) | choleric | headstrong; turns on her own side over what's right |
+| [Sara](sara.md) | choleric | proud and sharp-tongued; affection comes out as insults |
+| [Cid](cid.md) | choleric | proud and a bit condescending; the weakest guess, since the bio is only a sketch |
+| [Ross](ross.md) | sanguine | crude jokes; loves winning |
+| [Said](said.md) | sanguine | lives for adventure and banter |
+| [Collette](collette.md) | melancholic | shy; carries guilt over leaving her mother |
+
+**A mismatch to look at:** [Sophia](sophia.md)'s earth element makes her melancholic, "sad, gives up easily", which doesn't fit someone expelled for challenging a professor.
 
 ## NPCs
 

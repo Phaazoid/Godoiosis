@@ -7,7 +7,7 @@ its child [#49 Action Queue UX](https://github.com/Phaazoid/Godoiosis/issues/49)
 This is a *guidelines* doc, not a spec — it captures the principles we're holding the work to,
 plus the running order of the queue-UX checklist. Update it as items land.
 
-**Canon checked through #1649 (2026-11-09); only an entry trips a watch (#1654) folded in 2026-11-11; #1660 slice 2 (the wind leans on a shove) folded in 2026-11-12; #1657 (drowning becomes its own state) folded in 2026-11-12; #1319 slice 10 (two key hints in the top-right strip) folded in 2026-11-30; #1710 (an aim's squad lines take each squad's own side) folded in 2026-12-06; #965 (a Wounded unit bleeds) folded in 2026-12-25; #1094 (a unit in Crisis shows glowing veins) folded in 2026-12-26; #421 (the ring opens after a move), #724 (the pause menu's order) and #1044 (the kit slice says Attack) folded in 2026-12-28; #1776 (a finished unit wears a tick) folded in 2026-12-28; #1779 (an `Ashore` badge; the DOWN/DROWNING badge names the countdown that kills first) folded in 2026-12-28.**
+**Canon checked through #1649 (2026-11-09); only an entry trips a watch (#1654) folded in 2026-11-11; #1660 slice 2 (the wind leans on a shove) folded in 2026-11-12; #1657 (drowning becomes its own state) folded in 2026-11-12; #1319 slice 10 (two key hints in the top-right strip) folded in 2026-11-30; #1710 (an aim's squad lines take each squad's own side) folded in 2026-12-06; #965 (a Wounded unit bleeds) folded in 2026-12-25; #1094 (a unit in Crisis shows glowing veins) folded in 2026-12-26; #421 (the ring opens after a move), #724 (the pause menu's order) and #1044 (the kit slice says Attack) folded in 2026-12-28; #1776 (a finished unit wears a tick) folded in 2026-12-28; #1779 (an `Ashore` badge; the DOWN/DROWNING badge names the countdown that kills first) folded in 2026-12-28; the health cubes face the camera on purpose, and #229's panel half is closed, 2026-12-29.**
 
 ## Principles
 
@@ -860,11 +860,12 @@ The six feel calls, each a dev ruling:
   useful entry; see below.** The complaint was *"The top of the cubes blend in a little too easily,
   and look like another row. Tops should be all one solid color."* Taking the cage off five faces
   answered a bigger question than the one asked, and cost the cubes their read entirely.
-- **The grid is HELD IN PLACE by default** — *"The health bars are 3D, they should not billboard
-  towards the camera."* It sits on the board's own axes like the voxel props; a knob restores facing.
-  The cost is declared rather than fixed: orbit past one and it goes edge-on to a line, which is what
-  keeping it in place *means*. *(The shipped default FACES the camera: the 2026-08-27 `tuning`
-  commit (`ef3ef1e1`) flipped `hp_grid_faces_camera` from false to true. Held in place, the grid
+- **The grid FACES THE CAMERA by default (dev, 2026-12-28: *"I like the way they are now"*).** This
+  replaces his first ruling, that it is held in place: *"The health bars are 3D, they should not
+  billboard towards the camera."* Held in place it sits on the board's own axes like the voxel props; `hp_grid_faces_camera` is the knob.
+  Held, the cost is declared rather than fixed: orbit past one and it goes edge-on to a line, which is what
+  keeping it in place *means*. *(The 2026-08-27 `tuning` commit
+  (`ef3ef1e1`) flipped it from false to true, before the ruling. Held in place, the grid
   squares to the level's own viewing angle since [#562](https://github.com/Phaazoid/Godoiosis/issues/562).)*
 - **The recess needed a second pass, and the reason generalises.** *"The recessed red doesn't
   actually look too great, it looks somewhat different than the image you built for me."* He was
@@ -3083,9 +3084,8 @@ ruled change is its own commit, moving two readings and nothing else.
 *(Heading restored 2026-10-21: the #602 commit, 8da6aea5, replaced it with its own, which left this block reading as part of the section above. Its items are re-checked with the rest of this file's non-camera sections.)*
 
 Flash-not-glow unit highlights; counter-hover -> show countering enemy's attack range;
-enemy attack-range on hover during player turn; real Will bars on panels (HP over a unit's head
-landed as #229 above; the PANEL half is still open *(no issue tracks it: it survives as one line
-in #44's list comment)*, and Will is moot since #1174 retired it --
+enemy attack-range on hover during player turn; real Will bars on panels (closed: HP over a unit's head
+landed as #229 above, the unit card draws an HP bar, and Will is moot since #1174 retired it --
 #965 put Wounded on the board instead, 2026-12-25); squad-target
 cursor color-coding; simultaneous-movement legibility (needs design first — the umbrella's core
 problem).

@@ -20,8 +20,8 @@ Same rigor as `/agent-queue`: read the design docs and real source an idea touch
 2. **Pick its home:** a `docs/design/*.md` section (most ideas), a **proposed** GitHub issue (actionable work — propose and get a yes *before* creating; never spam the tracker), or the **defer pile** (record in the relevant doc's open/deferred section or `wiki-triage.md` with the reason).
 3. **Apply it, honoring the contract & laws:**
    - Docs are yours to edit directly. Mark each idea as a **captured idea, not a locked decision** — match the "Captured ideas" convention in `progression.md` / `alchemy-kit.md` — *unless* it's tagged `[DECIDED]` or the user says otherwise.
-   - **Gameplay code stays user-typed.** A code idea becomes a walkthrough or an issue — never a direct edit to `Classes/`, `Scenes/`, `game.gd`.
-   - Don't bake **fluid** systems (runes, weapon specifics, elemental tuning) as locked; respect the certainty map and the three Laws (no randomness; queue never lies; AI uses the player API).
+   - **A sweep files ideas, it does not build them.** A code idea becomes a proposed issue — never a direct edit to `Classes/`, `Scenes/`, `game.gd` from here.
+   - Don't bake **fluid** systems (runes, weapon specifics, elemental tuning) as locked; respect the certainty map and the design laws (no randomness in combat; queue never lies; AI uses the player API).
    - `[Q]` items: answer/research, record the answer where useful, then file like anything else.
 4. **Log it.** Move the bullet from **📥 Inbox** to **🗂 Dispersed** as `- <gist> → <destination> (YYYY-MM-DD)`. **Never silently delete a user's idea** — the log is the audit trail.
 
