@@ -64,6 +64,12 @@ var crisis_surge_pending: bool = false   # apply the surge at this unit's next t
 # the unit goes down, ticks once per player-turn start, dies at 0. -1 = not counting.
 var downed_turns_remaining: int = -1
 
+# Turns before the water takes a body in it (#1779), standing or downed: its own countdown beside the
+# down's, ticked with it. -1 = not in the water, so this is also the one answer to "is this body in the
+# water's grip": it starts as the body goes under and ends with a rescue or as it leaves the water, and
+# ice closing over the body ends nothing.
+var water_turns_remaining: int = -1
+
 func _init(p_unit: Unit) -> void:
 	unit = p_unit
 
@@ -109,6 +115,7 @@ func copy() -> UnitState:
 	c.in_crisis = in_crisis
 	c.crisis_surge_pending = crisis_surge_pending
 	c.downed_turns_remaining = downed_turns_remaining
+	c.water_turns_remaining = water_turns_remaining
 	return c
 
 static func _twin_of(item: Item, twins: Dictionary[WeaponInstance, WeaponInstance]) -> Item:

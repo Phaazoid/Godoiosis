@@ -463,9 +463,17 @@ static func _is_heal_target(other: Unit, hypo: Dictionary, stakes: _Stakes, stab
 		Unit.LifecycleState.ACTIVE:
 			return PlanResolver.projected_hp(other, hypo) < PlanResolver.state_of(other, hypo).get_max_hp()
 		Unit.LifecycleState.DOWNED:
-			return stabilise and other.is_downed() and other.downed_turns_remaining >= 0 \
+			return stabilise and _heal_saves(other, hypo) \
 					and (stakes == null or not stakes.rescuable.has(other))
 	return false
+
+
+# Would a heal SAVE this body (ruling 16)? Its down's clock must be running, and it must not be in the
+# water, whose countdown a heal never touches (#1779). The water is read off the pass, so a body this
+# plan throws into a lake, or out of one, is judged where the plan leaves it.
+static func _heal_saves(body: Unit, hypo: Dictionary) -> bool:
+	return body.is_downed() and body.downed_turns_remaining >= 0 \
+			and PlanResolver.state_of(body, hypo).water_turns_remaining < 0
 
 
 # Can this aim pay FAR from anybody it could pay on? A payload goes off where the hit lands and a
@@ -737,7 +745,7 @@ static func _score_plan(faction: Team.Faction, plan: ResolvedPlan, stakes: _Stak
 			var gained := maxi(a.resolved.target_hp_after - a.resolved.hp_before, 0)
 			if not victim.is_downed():
 				restored[victim] = int(restored.get(victim, 0)) + gained
-			elif gained > 0 and victim.downed_turns_remaining >= 0 \
+			elif gained > 0 and _heal_saves(victim, plan.hypo) \
 					and (stakes == null or not stakes.rescuable.has(victim)):
 				stabilised[victim] = true
 			continue
@@ -959,6 +967,28 @@ static func _fells_own(aims: Array, faction: Team.Faction, base: ResolvedPlan, p
 	return false
 
 
+# Does this candidate's own work stand a DROWNING enemy back up, by shoving it ashore (#1779)? The AI
+# never hands a unit back to the other side. Judged on where the plan leaves it, so a hit that also
+# downs it, or a squadmate already finishing it, is an ordinary attack. Measured against `base`, like
+# _fells_own above, and reading its aim's own rows alone.
+static func _brings_ashore(aims: Array, faction: Team.Faction, base: ResolvedPlan, plan: ResolvedPlan) -> bool:
+	for a in plan.attacks:
+		if not aims.has(a.source_aim) or a.resolved == null or not a.resolved.ashore:
+			continue
+		if _own_side(a.target, faction):
+			continue
+		if PlanResolver.projected_lifecycle(a.target, plan.hypo) == Unit.LifecycleState.ACTIVE \
+				and PlanResolver.projected_lifecycle(a.target, base.hypo) != Unit.LifecycleState.ACTIVE:
+			return true
+	return false
+
+
+# What no candidate may do, whatever it scores: fell its own side, or bring an enemy ashore.
+static func _refuses(aims: Array, faction: Team.Faction, base: ResolvedPlan, plan: ResolvedPlan,
+		friendly_fire: AIProfile.FriendlyFire) -> bool:
+	return _fells_own(aims, faction, base, plan, friendly_fire) or _brings_ashore(aims, faction, base, plan)
+
+
 static func _own_side(unit: Unit, faction: Team.Faction) -> bool:
 	return unit != null and is_instance_valid(unit) and not Team.is_enemy(faction, unit.get_faction())
 
@@ -976,13 +1006,13 @@ static func _newly_felled(unit: Unit, faction: Team.Faction, base: ResolvedPlan,
 # Fallback builders -- each mirrors MainActionMenu's gate for its verb, then picks a
 # deterministic target (Law #1: explicit tie-break, first-in-order wins).
 
-# How soon a body is lost, lowest first. A body a heal STABILISED has no clock (#1002), and the
-# stored -1 read as a number is the most urgent value there is — so it sorts past every real clock
-# instead of ahead of an ally two turns from death.
+# How soon a body is lost, lowest first, by whichever countdown kills it first (#1779). A body a heal
+# STABILISED has no clock (#1002), and the stored -1 read as a number is the most urgent value there
+# is — so it sorts past every real clock instead of ahead of an ally two turns from death.
 static func _rescue_urgency(body: Unit) -> int:
-	if body.downed_turns_remaining < 0:
-		return Unit.DOWNED_TURNS + 1
-	return body.downed_turns_remaining
+	if body.rescue_turns() < 0:
+		return maxi(Unit.DOWNED_TURNS, Unit.DROWNING_TURNS) + 1
+	return body.rescue_turns()
 
 
 # A body the squad's own pass is about to make counts (#1220): asked of the plan as it stands, so a
@@ -1902,7 +1932,7 @@ static func _first_opportunity(unit: Unit, cells: Array, squad: Squad, board: Bo
 			trial.append(candidate)
 			var plan := squad_manager.resolve_hypothetical(squad, trial, board, reactions, terrain)
 			stale = true
-			if _fells_own([candidate], faction, base_plan, plan, profile.friendly_fire):
+			if _refuses([candidate], faction, base_plan, plan, profile.friendly_fire):
 				continue
 			var tier := _tier_of(_score_plan(faction, plan, stakes, profile).minus(base))
 			if tier == Tier.BREAK and profile.seeks == AIProfile.Seek.KILLS:
@@ -2133,7 +2163,7 @@ static func _best_candidate_for(member: Unit, squad: Squad, board: BoardContext,
 			continue
 		var one: Array[BaseAction] = [candidate]
 		var plan := squad_manager.resolve_hypothetical(squad, one, board, reactions, terrain)
-		if _fells_own([candidate], faction, base_plan, plan, profile.friendly_fire):
+		if _refuses([candidate], faction, base_plan, plan, profile.friendly_fire):
 			continue
 		var score := _score_plan(faction, plan, stakes, profile).minus(base)
 		# A SET-UP is worth nothing by itself and everything to the swing behind it: Splash deals
@@ -2196,7 +2226,7 @@ static func _lookahead(setup_unit: Unit, setup: AttackAction, solo: AIScore, squ
 				continue
 			var pair: Array[BaseAction] = [setup, follow]
 			var plan := squad_manager.resolve_hypothetical(squad, pair, board, reactions, terrain)
-			if _fells_own(pair, faction, base_plan, plan, profile.friendly_fire):
+			if _refuses(pair, faction, base_plan, plan, profile.friendly_fire):
 				continue
 			var score := _score_plan(faction, plan, stakes, profile).minus(base)
 			if score.beats(best):

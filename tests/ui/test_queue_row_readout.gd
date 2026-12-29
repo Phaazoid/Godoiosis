@@ -467,6 +467,27 @@ func test_a_shove_the_targets_weight_holds_says_so_on_the_row() -> void:
 		assert_str(String(entry["tip"])).contains(PlanResolver.HELD_POPUP % 2)
 
 
+# #1779: a shove that brings a body out of the water says so on its row, beside the drown's own mark.
+func test_a_shove_out_of_the_water_says_so_on_the_row() -> void:
+	var swimmer := _spawn(Team.Faction.ENEMY, Vector2i(2, 1))
+	var attacker := _spawn(Team.Faction.PLAYER, Vector2i(1, 1))
+	var weapon := H.make_weapon(1)
+	(weapon.template.main_attack as WeaponAttackData).knockback = 1
+	attacker.equipped_weapon = weapon
+	swimmer.go_under()
+	game.squad_manager.active_squad = attacker.squad
+	game.squad_manager.queue_action(attacker.squad, H.stamped_attack(attacker, swimmer))
+	game.refresh_action_queue(attacker.squad)
+	await await_idle_frame()
+
+	var entry := _entry(_attack_row(), ActionQueueRow.BADGE_ASHORE)
+	assert_bool(entry.is_empty()).override_failure_message(
+		"the shove brings the unit ashore and the row says nothing -- got %s"
+		% [_texts(_consequence_entries(_attack_row()))]).is_false()
+	if not entry.is_empty():
+		assert_str(String(entry["tip"])).contains(PlanResolver.ASHORE_POPUP)
+
+
 # #1186: the BOARD marks a shove held outright too -- the hold icon under the target, from the same
 # refresh that badges the row, so the board and the queue cannot disagree about it (Law #2).
 func test_a_shove_the_targets_weight_holds_is_marked_under_it_on_the_board() -> void:

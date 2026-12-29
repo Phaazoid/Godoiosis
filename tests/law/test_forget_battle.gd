@@ -62,7 +62,7 @@ func test_a_forgotten_unit_reads_like_a_fresh_one() -> void:
 	a.in_crisis = true
 	a.crisis_surge_pending = true
 	a.set_current_hp(1)
-	a.restore_lifecycle(Unit.LifecycleState.DOWNED, 2)
+	a.restore_lifecycle(Unit.LifecycleState.DOWNED, 2, 1)
 
 	var entry := ScenarioUnitEntry.new()
 	entry.capture_unit_state(a)
@@ -74,6 +74,7 @@ func test_a_forgotten_unit_reads_like_a_fresh_one() -> void:
 	# The battle half reads like a fresh unit's.
 	assert_int(carried.lifecycle_state).is_equal(fresh.lifecycle_state)
 	assert_int(carried.downed_turns_remaining).is_equal(fresh.downed_turns_remaining)
+	assert_int(carried.water_turns_remaining).is_equal(fresh.water_turns_remaining)
 	assert_bool(carried.wounded).override_failure_message("a carried unit arrived Wounded").is_false()
 	assert_bool(carried.in_crisis).is_false()
 	assert_bool(carried.crisis_surge_pending).is_false()

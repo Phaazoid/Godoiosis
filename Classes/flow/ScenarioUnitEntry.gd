@@ -73,6 +73,7 @@ class_name ScenarioUnitEntry
 @export var stat_effects: Array[StatEffect] = []
 @export var lifecycle_state: Unit.LifecycleState = Unit.LifecycleState.ACTIVE   # DEAD never saves: a corpse is absent, not stored
 @export var downed_turns_remaining := -1   # -1 = not counting, same sentinel Unit uses
+@export var water_turns_remaining := -1   # the water's own countdown (#1779); -1 = not in the water
 @export var wounded := false   # went down this battle (#1174)
 @export var in_crisis := false
 @export var crisis_surge_pending := false
@@ -143,8 +144,8 @@ const PLACEMENT_FIELDS: Array[StringName] = [&"cell", &"squad_id", &"is_leader",
 	&"ai_profile"]
 # BATTLE: what a boundary drops. A field's own default is the reset value (current_hp -1 = full).
 const BATTLE_FIELDS: Array[StringName] = [&"current_hp", &"weapon_battle_states", &"element_states",
-	&"stat_effects", &"lifecycle_state", &"downed_turns_remaining", &"wounded", &"in_crisis",
-	&"crisis_surge_pending", &"squad_has_acted", &"guard_ward_index", &"guard_spent", &"guard_sequence",
+	&"stat_effects", &"lifecycle_state", &"downed_turns_remaining", &"water_turns_remaining",
+	&"wounded", &"in_crisis", &"crisis_surge_pending", &"squad_has_acted", &"guard_ward_index", &"guard_spent", &"guard_sequence",
 	&"watch_anchor", &"watch_aim", &"watch_cells", &"watch_path_lengths", &"watch_effect_cells",
 	&"watch_attack_index", &"watch_spent", &"watch_cancelled", &"watch_empowered",
 	&"watch_leans_on_vial", &"watch_sequence"]
@@ -318,6 +319,7 @@ func capture_unit_state(unit: Unit) -> void:
 		stat_effects.append(effect.duplicate(true))
 	lifecycle_state = unit.lifecycle_state
 	downed_turns_remaining = unit.downed_turns_remaining
+	water_turns_remaining = unit.water_turns_remaining
 	wounded = unit.wounded
 	in_crisis = unit.in_crisis
 	crisis_surge_pending = unit.crisis_surge_pending
@@ -429,7 +431,12 @@ func apply_unit_state(unit: Unit) -> void:
 	unit.wounded = wounded
 	unit.in_crisis = in_crisis
 	unit.crisis_surge_pending = crisis_surge_pending
-	unit.restore_lifecycle(lifecycle_state, downed_turns_remaining)
+	# A drowner saved before #1779 kept its one clock in the down's field: it gets the water's full
+	# countdown, since the down's never runs on a unit that is not down.
+	if lifecycle_state == Unit.LifecycleState.DROWNING and water_turns_remaining < 0:
+		unit.restore_lifecycle(lifecycle_state, -1, Unit.DROWNING_TURNS)
+	else:
+		unit.restore_lifecycle(lifecycle_state, downed_turns_remaining, water_turns_remaining)
 
 	# The armed watch (#413), after the inventory, because the stored index IS the attack's identity —
 	# the same way weapon_battle_states' index is a weapon's. An index that no longer resolves loses

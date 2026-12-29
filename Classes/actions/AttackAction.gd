@@ -254,6 +254,13 @@ func land() -> bool:
 		target.take_damage(resolved.damage, resolved.non_blow())
 	if resolved.drowned:
 		target.go_under()   # the water, after the blow (#1657); a no-op on a body the blow killed
+	if resolved.ashore:
+		target.leave_water()   # ...or out of it, which the resolver decided (#1779)
+		# Back up like a rescue: the turn is SPENT (RescueAction's rule). A drowner stands in a solo
+		# squad. One that still has squadmates went under in this same pass, so the mark waits for
+		# SquadManager.settle_downed, which ejects it first and never spends the squad it leaves.
+		if target.is_active() and target.squad != null and not target.has_squad():
+			target.squad.has_acted = true
 	for s in resolved.states_removed:
 		target.remove_element_state(s)
 	for s in resolved.states_added:

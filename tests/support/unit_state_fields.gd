@@ -27,6 +27,7 @@ const UNIT_STATE := {
 	"in_crisis": Kind.EQUAL,
 	"crisis_surge_pending": Kind.EQUAL,
 	"downed_turns_remaining": Kind.EQUAL,
+	"water_turns_remaining": Kind.EQUAL,
 }
 
 const UNIT_INSTANCE := {

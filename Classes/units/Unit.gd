@@ -24,8 +24,7 @@ const MAX_INVENTORY_SIZE := 6 #Balance actual size later
 const BASE_SPRITE_INDEX = 4
 
 const DOWNED_TURNS := 3     # turns a downed unit survives unrescued; Glossary interpolates it
-const DROWNING_TURNS := 3   # turns a drowning unit treads water unrescued (#1657); Glossary interpolates it
-const DOWNED_IN_WATER_TURNS := 1   # a downed body in the water gets one (dev, #1657: "a harsher clock")
+const DROWNING_TURNS := 3   # turns a body lasts in the water, standing or downed (#1779); Glossary interpolates it
 
 # The live battle state and the body rules that read it (#1480). Built in _init, so it exists before
 # _ready and on a Unit that never enters the tree.
@@ -98,6 +97,9 @@ var crisis_surge_pending: bool:
 var downed_turns_remaining: int:
 	get: return state.downed_turns_remaining
 	set(value): state.downed_turns_remaining = value
+var water_turns_remaining: int:
+	get: return state.water_turns_remaining
+	set(value): state.water_turns_remaining = value
 
 # Provenance (#177): the standalone character FILE this unit was spawned from, when there is one.
 # Set by UnitFactory (null for form-built or scenario-embedded UnitData). Authored saves read it
@@ -790,22 +792,23 @@ func heal(amount: int) -> void:
 	# The body is STABILISED, never stood up (#1002): health stops the clock and nothing else.
 	# Keyed on the HP actually moving, the way the ladder keys a body's fate on the damage NUMBER
 	# (#126) — a heal the cap ate bought nothing. -1 is the field's own "not counting" sentinel.
-	# A DROWNING clock runs on (#1657): health does not get you out of the lake, only a rescue does.
+	# The WATER's countdown runs on (#1779), whoever it is running on: health does not get you out of the
+	# lake, so a body healed while down in one still drowns.
 	if is_downed() and get_current_hp() > before:
 		downed_turns_remaining = -1
-		downed_countdown_changed.emit(downed_turns_remaining)
+		downed_countdown_changed.emit(rescue_turns())
 
 # The downed STATE, and the wound it leaves (#1174). The limb is take_damage's, not this function's:
-# a blow decides it, and the dev force_down below is not a blow.
+# a blow decides it, and the dev force_down below is not a blow. A unit downed in the water keeps the
+# water's countdown where it was (#1779): the down's starts beside it, so a blow never buys it time.
 func _go_downed():
-	var in_water := lifecycle_state == LifecycleState.DROWNING   # downed where it was drowning (#1657)
 	lifecycle_state = LifecycleState.DOWNED
 	wounded = true
 	set_current_hp(1)  # clings at 1 HP (stub) — stays >0, so no death emission
-	downed_turns_remaining = DOWNED_IN_WATER_TURNS if in_water else DOWNED_TURNS
+	downed_turns_remaining = DOWNED_TURNS
 	_show_downed_sprite(true)
 	went_downed.emit(self)
-	downed_countdown_changed.emit(downed_turns_remaining)
+	downed_countdown_changed.emit(rescue_turns())
 
 # Dev bypass (#156), the inverse of revive(): straight into DOWNED with none of the ladder's
 # consequences — no limb, no Crisis however the unit is armed. It still WOUNDS, being a down.
@@ -818,30 +821,50 @@ func force_down() -> void:
 
 # Into water this body cannot stand in, ALIVE (#1657): the shove's landing and the floor leaving
 # (SinkAction) both come here, after any blow has landed. The water takes no health and fires no
-# Crisis. A standing body starts DROWNING; a downed one keeps its down on the water's harsher clock.
-# LethalityRules.go_under is the plan copy's twin, so the preview cannot disagree.
+# Crisis. A standing body starts DROWNING; a downed one stays down. What changes is LethalityRules' to
+# say, on this body as on the plan's copy (#1779), so the preview cannot disagree; this adds only what
+# a live body shows and announces.
 func go_under() -> void:
-	match lifecycle_state:
-		LifecycleState.ACTIVE:
-			lifecycle_state = LifecycleState.DROWNING
-			downed_turns_remaining = DROWNING_TURNS
-			_show_downed_sprite(true)
-			went_under.emit(self)
-			downed_countdown_changed.emit(downed_turns_remaining)
-		LifecycleState.DOWNED:
-			downed_turns_remaining = LethalityRules.clock_in_water(downed_turns_remaining)
-			downed_countdown_changed.emit(downed_turns_remaining)
-
-# The rescue clock, a down's or a drowning's (#1657): one field, "turns until this body dies unrescued".
-func tick_downed_countdown():
-	if not awaits_rescue():
+	var stood := is_active()
+	if not LethalityRules.go_under(state):
 		return
-	if downed_turns_remaining < 0:
-		return   # stopped by a heal (#1002) — the sentinel the field declares, finally honoured here
-	downed_turns_remaining -= 1
-	downed_countdown_changed.emit(downed_turns_remaining)
-	if downed_turns_remaining <= 0:
+	if stood:
+		_show_downed_sprite(true)
+		went_under.emit(self)
+	downed_countdown_changed.emit(rescue_turns())
+
+# Out of the water WITHOUT a rescue (#1779): a shove that lands somewhere this body does not drown
+# (ResolvedOutcome.ashore), after any blow has landed. The water's countdown ends; a drowning unit gets
+# back up at the health it has, and a downed one stays down on its own countdown. go_under's inverse,
+# and split with LethalityRules the same way.
+func leave_water() -> void:
+	if not LethalityRules.leave_water(state):
+		return
+	_show_downed_sprite(awaits_rescue())
+	downed_countdown_changed.emit(rescue_turns())
+
+# Both countdowns, a turn off each that runs (#1779); the first to run out kills.
+func tick_downed_countdown():
+	if not awaits_rescue() or rescue_turns() < 0:
+		return   # no clock at all: a down on land that a heal stopped (#1002)
+	if downed_turns_remaining >= 0:
+		downed_turns_remaining -= 1
+	if water_turns_remaining >= 0:
+		water_turns_remaining -= 1
+	downed_countdown_changed.emit(rescue_turns())
+	if rescue_turns() <= 0:
 		die()
+
+# Turns until this body dies unrescued: the smaller countdown that is running, or -1 for none (a down
+# a heal stopped, a unit that needs no rescue). The ONE answer (#1779): every readout and the AI's
+# "who is most urgent" ask it, never a raw countdown.
+func rescue_turns() -> int:
+	return water_turns_remaining if drowns_first() else downed_turns_remaining
+
+# Is the water what kills this body first? A tie says yes: healing cannot help there.
+func drowns_first() -> bool:
+	return water_turns_remaining >= 0 \
+			and (downed_turns_remaining < 0 or water_turns_remaining <= downed_turns_remaining)
 
 func _show_downed_sprite(downed: bool):
 	# Default downed art lives on $DownedSprite (per-unit override applied in _ready). Revive
@@ -1080,13 +1103,14 @@ func revive():
 	# Rescue brings a downed unit back up — ACTIVE again, at whatever HP the body has: a heal
 	# taken while down is kept (#1002), and an untouched body is still the 1 HP it clung at. It
 	# stays in its solo squad; rescue does NOT auto-rejoin the old one (per design). A drowning body
-	# comes back the same way, at the health it never lost and unwounded (#1657).
+	# comes back the same way, at the health it never lost and unwounded (#1657). Both countdowns end.
 	if not awaits_rescue():
 		return
 	lifecycle_state = LifecycleState.ACTIVE
 	downed_turns_remaining = -1
+	water_turns_remaining = -1
 	_show_downed_sprite(false)
-	downed_countdown_changed.emit(downed_turns_remaining)
+	downed_countdown_changed.emit(rescue_turns())
 
 func enter_crisis():
 	# The armed gambit fires (take_damage's CRISIS rung, #158): up at CRISIS_REVIVE_HP, surge primed
@@ -1410,9 +1434,10 @@ func can_burrow_weapon() -> bool:
 # Replays the RESULT, never the EVENT: the normal entry points (_go_downed, apply_stat_effect)
 # have side effects a restore must not repeat (squad ejection, countdown reseed).
 
-func restore_lifecycle(lifecycle: LifecycleState, turns_remaining: int) -> void:
+func restore_lifecycle(lifecycle: LifecycleState, turns_remaining: int, water_turns: int) -> void:
 	lifecycle_state = lifecycle
 	downed_turns_remaining = turns_remaining
+	water_turns_remaining = water_turns
 	_show_downed_sprite(awaits_rescue_in(lifecycle))
 
 func restore_stat_effects(effects: Array[StatEffect]) -> void:

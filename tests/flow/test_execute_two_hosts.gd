@@ -286,6 +286,7 @@ static func _picture(units: Dictionary, cell: Vector2i) -> String:
 	return str({
 		"hp": unit.get_current_hp(),
 		"lifecycle": Unit.LifecycleState.keys()[unit.lifecycle_state],
+		"clocks": [unit.downed_turns_remaining, unit.water_turns_remaining],
 		"cell": unit.movement.cell,
 		"states": states,
 		"effects": effects,
@@ -1185,6 +1186,113 @@ func test_a_drowning_squadmate_leaves_its_squad_in_both_hosts() -> void:
 			.is_true()
 		assert_bool(sunk.squad == mate.squad).override_failure_message(
 				"the %s host left the drowner in its squad past the pass end" % host).is_false()
+	_assert_hosts_agree(ran)
+
+
+# OUT of the water (#1779), in both hosts: a drowner stands back up with its turn spent, a downed body
+# stays down on its own clock. Two bodies, one of each, each shoved out by a blow of its own.
+func test_a_shove_out_of_the_water_in_both_hosts() -> void:
+	var swimmer_at := Vector2i(3, 1)
+	var body_at := Vector2i(3, 3)
+	var path := _author("ashore", func() -> void:
+		var shove := _blow(1)
+		shove.knockback = 1
+		var nudge := _blow(1)
+		nudge.knockback = 1
+		nudge.deals_no_damage = true
+		_pair(Vector2i(2, 1), shove, Vector2i(2, 3), nudge)
+		var swimmer := _spawn(ENEMY, swimmer_at)
+		var body := _spawn(ENEMY, body_at)
+		body.force_down()
+		for unit: Unit in [swimmer, body]:
+			game.grid.paint(unit.movement.cell, GRASS_SOURCE, DEEP_WATER)
+			unit.go_under())
+
+	var ran: Dictionary = await _run(path, [{"verb": "attack", "from": Vector2i(2, 1), "at": swimmer_at},
+			{"verb": "attack", "from": Vector2i(2, 3), "at": body_at}])
+
+	for from: Vector2i in [Vector2i(2, 1), Vector2i(2, 3)]:
+		assert_bool(_attack_by(ran.plan, ran.game[from]).resolved.ashore).override_failure_message(
+				"the plan does not bring the body shoved from %s ashore" % from).is_true()
+	for host: String in ["game", "play"]:
+		var swimmer: Unit = ran[host][swimmer_at]
+		var body: Unit = ran[host][body_at]
+		assert_bool(swimmer.is_active() and swimmer.rescue_turns() < 0).override_failure_message(
+				"the %s host left the drowner drowning on dry land" % host).is_true()
+		assert_bool(swimmer.squad.has_acted).override_failure_message(
+				"the %s host stood the drowner up with a turn to take" % host).is_true()
+		assert_bool(body.is_downed()).override_failure_message("the %s host stood a downed body up" % host).is_true()
+		assert_int(body.water_turns_remaining).is_equal(-1)
+		assert_int(body.downed_turns_remaining).is_equal(Unit.DOWNED_TURNS)
+	_assert_hosts_agree(ran)
+
+
+# On its feet again, it answers the very hit that knocked it ashore when the attacker is in its reach
+# (dev, 2026-12-28), as any standing victim does.
+func test_a_unit_knocked_ashore_counters_that_hit() -> void:
+	var hero_at := Vector2i(2, 1)
+	var swimmer_at := Vector2i(3, 1)
+	var path := _author("ashore_counter", func() -> void:
+		var shove := _blow(1)
+		shove.knockback = 1
+		_arm(_spawn(PLAYER, hero_at), shove)
+		var swimmer := _spawn(ENEMY, swimmer_at)
+		var long := _blow(1)
+		long.max_range = 2
+		_arm(swimmer, long)
+		game.grid.paint(swimmer_at, GRASS_SOURCE, DEEP_WATER)
+		swimmer.go_under())
+
+	var ran: Dictionary = await _run(path, [{"verb": "attack", "from": hero_at, "at": swimmer_at}])
+
+	assert_bool(_attack_by(ran.plan, ran.game[hero_at]).resolved.ashore).override_failure_message(
+			"fixture: the shove brought nobody ashore").is_true()
+	assert_object(_counter_on(ran.plan, ran.game[hero_at])).override_failure_message(
+			"the plan gives the unit it stood back up no counter").is_not_null()
+	for host: String in ["game", "play"]:
+		var hero: Unit = ran[host][hero_at]
+		assert_int(hero.get_current_hp()).override_failure_message("the %s host played no counter" % host) \
+			.is_less(hero.get_max_hp())
+	_assert_hosts_agree(ran)
+
+
+# In and back out in ONE pass: it stands, but it went under, so it still leaves its squad at the pass end
+# with its own turn spent and the squad's not -- as the forecast behind the queue's Split chip says.
+func test_a_unit_knocked_in_and_out_again_in_one_pass_leaves_its_squad_standing() -> void:
+	var lead_at := Vector2i(2, 1)
+	var second_at := Vector2i(4, 0)
+	var victim_at := Vector2i(3, 1)
+	var leader_at := Vector2i(3, 3)
+	var path := _author("in_and_out", func() -> void:
+		game.grid.paint(ICE_AT, GRASS_SOURCE, DEEP_WATER)
+		var shove := _blow(1)
+		shove.knockback = 1
+		var back := _blow(1)
+		back.knockback = 1
+		_pair(lead_at, shove, second_at, back)
+		var leader := _spawn(ENEMY, leader_at)
+		var victim := _spawn(ENEMY, victim_at)
+		game.squad_manager.join_squad(victim, leader.squad)
+		assert_int(leader.squad.members.size()).override_failure_message("fixture: the enemy squad did not form") \
+			.is_equal(2))
+
+	var ran: Dictionary = await _run(path, [{"verb": "attack", "from": lead_at, "at": victim_at},
+			{"verb": "attack", "from": second_at, "at": ICE_AT}])
+
+	var into := _attack_by(ran.plan, ran.game[lead_at]).resolved
+	var out := _attack_by(ran.plan, ran.game[second_at]).resolved
+	assert_bool(into.drowned and out.ashore).override_failure_message("fixture: the pass is not in-then-out").is_true()
+	assert_array(into.splits).override_failure_message("the forecast does not split it off where it went under") \
+		.contains([ran.game[victim_at]])
+	for host: String in ["game", "play"]:
+		var victim: Unit = ran[host][victim_at]
+		var leader: Unit = ran[host][leader_at]
+		assert_bool(victim.is_active()).override_failure_message("the %s host's victim is not standing" % host).is_true()
+		assert_bool(victim.squad == leader.squad).override_failure_message(
+				"the %s host kept it in the squad it went under in" % host).is_false()
+		assert_bool(victim.squad.has_acted).is_true()
+		assert_bool(leader.squad.has_acted).override_failure_message(
+				"the %s host spent the turn of the squad it left" % host).is_false()
 	_assert_hosts_agree(ran)
 
 

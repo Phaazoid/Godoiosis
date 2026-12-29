@@ -7,7 +7,8 @@ class_name SinkAction
 #
 # #116's drowning from the other side: there the unit arrives in the water, here the floor leaves. So
 # the water does what it does to a shove (#1657): no health, no rung, never Crisis -- a standing body
-# goes DROWNING, a downed one stays down on the water's clock -- and the answer is a rescue from the bank.
+# goes DROWNING, a downed one stays down, the water's countdown starts on either -- and the answer is a
+# rescue from the bank.
 
 var cell: Vector2i
 # What it goes under after (#1498): the action whose landing melted the ice -- a volley's last member,

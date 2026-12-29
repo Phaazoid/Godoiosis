@@ -7,7 +7,7 @@ its child [#49 Action Queue UX](https://github.com/Phaazoid/Godoiosis/issues/49)
 This is a *guidelines* doc, not a spec — it captures the principles we're holding the work to,
 plus the running order of the queue-UX checklist. Update it as items land.
 
-**Canon checked through #1649 (2026-11-09); only an entry trips a watch (#1654) folded in 2026-11-11; #1660 slice 2 (the wind leans on a shove) folded in 2026-11-12; #1657 (drowning becomes its own state) folded in 2026-11-12; #1319 slice 10 (two key hints in the top-right strip) folded in 2026-11-30; #1710 (an aim's squad lines take each squad's own side) folded in 2026-12-06; #965 (a Wounded unit bleeds) folded in 2026-12-25; #1094 (a unit in Crisis shows glowing veins) folded in 2026-12-26; #421 (the ring opens after a move), #724 (the pause menu's order) and #1044 (the kit slice says Attack) folded in 2026-12-28; #1776 (a finished unit wears a tick) folded in 2026-12-28.**
+**Canon checked through #1649 (2026-11-09); only an entry trips a watch (#1654) folded in 2026-11-11; #1660 slice 2 (the wind leans on a shove) folded in 2026-11-12; #1657 (drowning becomes its own state) folded in 2026-11-12; #1319 slice 10 (two key hints in the top-right strip) folded in 2026-11-30; #1710 (an aim's squad lines take each squad's own side) folded in 2026-12-06; #965 (a Wounded unit bleeds) folded in 2026-12-25; #1094 (a unit in Crisis shows glowing veins) folded in 2026-12-26; #421 (the ring opens after a move), #724 (the pause menu's order) and #1044 (the kit slice says Attack) folded in 2026-12-28; #1776 (a finished unit wears a tick) folded in 2026-12-28; #1779 (an `Ashore` badge; the DOWN/DROWNING badge names the countdown that kills first) folded in 2026-12-28.**
 
 ## Principles
 
@@ -4018,7 +4018,8 @@ widest hp readout in the line**, because a badge shares that line and sizing aga
 leaves ~15px of budget a real three-digit exchange takes back. It priced the words rather than
 guessing them: **`Immune` and `Drowned` both failed**, which counting characters would never have
 shown (a proportional font makes `Thermal` overflow where `Chilled` fits). Authored badges are now
-`Fell N` / `Drown` / `Void` / `Shrug`, and two reaction words were retuned with them.
+`Fell N` / `Drown` / `Void` / `Shrug`, and two reaction words were retuned with them. *(`Ashore` joined
+them with #1779: a shove that brings a body out of deep water.)*
 
 ### A text role is a WEIGHT and a GROUND (#814, reported 2026-09-07)
 

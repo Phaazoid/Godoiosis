@@ -84,17 +84,19 @@ func _refresh_limbs():
 	var at_risk: int = inst.next_maim_slot() if unit.wounded else -1
 	for slot in UnitInstance.LimbSlot.values():
 		limbs_row.add_child(_limb_chip(inst, slot, at_risk))
-	# A body wears the badge either way since #1002; only the clock is conditional.
-	if unit.is_downed():
-		if unit.downed_turns_remaining > 0:
-			limbs_row.add_child(_badge("DOWN %d" % unit.downed_turns_remaining, EMPTY_COLOR,
-				"Dies in %d turn(s) without rescue" % unit.downed_turns_remaining))
+	# A body wears the badge either way since #1002; only the clock is conditional. The badge names the
+	# countdown that kills FIRST (#1779), so a body down in the water can read either.
+	if unit.awaits_rescue():
+		var turns := unit.rescue_turns()
+		if unit.drowns_first():
+			limbs_row.add_child(_badge("DROWNING %d" % turns, EMPTY_COLOR,
+				"Drowns in %d turn(s) without rescue" % turns))
+		elif turns > 0:
+			limbs_row.add_child(_badge("DOWN %d" % turns, EMPTY_COLOR,
+				"Dies in %d turn(s) without rescue" % turns))
 		else:
 			limbs_row.add_child(_badge("DOWN", EMPTY_COLOR,
 				"Healed while down — no death clock, still needs a rescue"))
-	elif unit.is_drowning():   # #1657: the clock always runs, a heal does not stop it
-		limbs_row.add_child(_badge("DROWNING %d" % unit.downed_turns_remaining, EMPTY_COLOR,
-			"Drowns in %d turn(s) without rescue" % unit.downed_turns_remaining))
 	elif unit.wears_wounded():
 		# Standing again after a down (#1174); a body's DOWN already says it.
 		limbs_row.add_child(_icon_badge(StateIcons.WOUNDED, "WOUNDED", AT_RISK_COLOR,

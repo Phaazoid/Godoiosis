@@ -227,6 +227,33 @@ func test_a_swing_that_would_kill_our_drowning_own_is_never_taken() -> void:
 			"the AI killed its own drowning squadmate for a net removal").is_same(s.clean)
 
 
+# The AI never hands a unit back (#1779): a shove that would land a DROWNING enemy ashore, on its feet,
+# is refused, whatever it scores. `beyond_is_water` is the control: the same shove along the lake.
+func _swimmer_board(beyond_is_water: bool) -> Dictionary:
+	var board := _build_board()
+	var attacker := _spawn(board, ENEMY, Vector2i(0, 1))
+	_weapon_of(attacker).template.main_attack.knockback = 1
+	var swimmer := _spawn(board, PLAYER, Vector2i(1, 1), {Stats.Stat.MHP: 60})
+	BB.paint_cell(board.grid, Vector2i(1, 1), BB.WATER_ATLAS)
+	if beyond_is_water:
+		BB.paint_cell(board.grid, Vector2i(2, 1), BB.WATER_ATLAS)
+	swimmer.go_under()
+	assert_bool(swimmer.is_drowning()).override_failure_message("fixture: the enemy did not go under").is_true()
+	AITactics.queue_main_action(attacker, _ctx(board), board.squad_manager, ATTACK_ONLY)
+	return {"attacker": attacker, "swimmer": swimmer}
+
+
+func test_the_ai_never_shoves_a_drowning_enemy_ashore() -> void:
+	var control := _swimmer_board(true)
+	assert_object(_queued_attack(control.attacker)).override_failure_message(
+			"fixture: the attacker never swings at a drowner at all").is_not_null()
+
+	var s := _swimmer_board(false)
+
+	assert_object(_queued_attack(s.attacker)).override_failure_message(
+			"the AI shoved a drowning enemy back onto its feet").is_null()
+
+
 # The floor reads the candidate's DEPOSITS too: a fire that melts the ice under a squadmate it never
 # touched drowns them, and that is its work as surely as a blow.
 #

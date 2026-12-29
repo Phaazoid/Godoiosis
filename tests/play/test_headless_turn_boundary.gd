@@ -10,6 +10,7 @@ extends GdUnitTestSuite
 
 const BoardBuilder := preload("res://play/board_builder.gd")
 const PlaySession := preload("res://play/play_session.gd")
+const H := preload("res://tests/support/squad_fixtures.gd")
 
 const PLAYER := Team.Faction.PLAYER
 const ENEMY := Team.Faction.ENEMY
@@ -205,6 +206,37 @@ func test_a_fire_runs_down_its_own_clock_one_round_at_a_time_and_goes_out() -> v
 	assert_bool(states.has_state(cell, Terrain.TileState.BURNING)).override_failure_message(
 			"the fire outlived its own clock -- a headless board never burns out") \
 			.is_false()
+
+
+# THE OTHER REPORT (#1779): a unit downed AND knocked into a lake on the enemy's turn used to die at the
+# start of its own side's next one, before anybody could act. Its side now gets its turns to save it.
+func test_a_unit_downed_into_the_lake_on_the_enemys_turn_can_still_be_rescued() -> void:
+	var s := _field("LakeRescueRoot", [Vector2i(9, 0), Vector2i(8, 1)])
+	var sess = s.sess
+	var extras: Array[Unit] = s.extra
+	var victim: Unit = extras[0]
+	var mate: Unit = extras[1]
+	var foe: Unit = s.foe
+	BoardBuilder.paint_cell(s.board.grid, Vector2i(8, 0), BoardBuilder.WATER_ATLAS)
+	foe.equipped_weapon = H.make_weapon(1)
+	(foe.get_equipped_weapon() as WeaponInstance).template.main_attack.knockback = 1
+	victim.set_current_hp(1)
+
+	sess.end_turn()
+	assert_bool(sess.queue_attack(sess.handle_for(foe), victim.movement.cell).ok).override_failure_message(
+			"fixture: the enemy's blow was refused").is_true()
+	assert_bool(sess.execute().ok).is_true()
+	assert_bool(victim.is_downed() and victim.movement.cell == Vector2i(8, 0)).override_failure_message(
+			"fixture: the blow did not down the unit into the lake").is_true()
+	sess.end_turn()
+
+	assert_bool(is_instance_valid(victim) and victim.is_downed()).override_failure_message(
+			"the body died before its side could act").is_true()
+	assert_int(victim.rescue_turns()).is_equal(mini(Unit.DOWNED_TURNS, Unit.DROWNING_TURNS) - 1)
+	var pickup: Dictionary = sess.rescue(sess.handle_for(mate), sess.handle_for(victim))
+	assert_bool(pickup.ok).override_failure_message("the rescue was refused: %s" % str(pickup)).is_true()
+	assert_bool(sess.execute().ok).is_true()
+	assert_bool(victim.is_active()).override_failure_message("the rescue did not stand the body up").is_true()
 
 
 func test_a_downed_units_clock_runs_on_its_own_turns_and_it_bleeds_out() -> void:

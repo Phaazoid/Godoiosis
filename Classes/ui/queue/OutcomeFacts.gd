@@ -78,6 +78,8 @@ static func of(outcome: ResolvedOutcome, fired: AttackData = null) -> Array[Fact
 				PlanResolver.FELL_POPUP % outcome.fall_levels))
 	if outcome.drowned:
 		facts.append(_event(ActionQueueRow.BADGE_DROWNED, PlanResolver.DROWNING_POPUP))
+	if outcome.ashore:
+		facts.append(_event(ActionQueueRow.BADGE_ASHORE, PlanResolver.ASHORE_POPUP))
 	if outcome.removed:
 		facts.append(_event(ActionQueueRow.BADGE_VOID, PlanResolver.VOID_POPUP))
 	var vial := _vial_fact(outcome)

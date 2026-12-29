@@ -391,7 +391,7 @@ func test_a_body_awaiting_rescue_does_not_bleed_until_it_is_stood_up() -> void:
 	for lifecycle: Unit.LifecycleState in [Unit.LifecycleState.DOWNED, Unit.LifecycleState.DROWNING]:
 		assert_float(_unit_mirror.condition_level(unit).x).override_failure_message(
 				"the standing unit is not bleeding, so nothing below is asked").is_equal(1.0)
-		unit.restore_lifecycle(lifecycle, 3)
+		unit.restore_lifecycle(lifecycle, 3, -1)
 		_unit_mirror.reconcile(0.1)
 		assert_bool(unit.wounded).is_true()
 		assert_that(_unit_mirror.condition_level(unit)).override_failure_message(
@@ -588,7 +588,7 @@ func test_a_blizzard_fogs_a_standing_units_breath_and_not_a_downed_ones() -> voi
 	var standing := _spawn(PLAYER, Vector2i(2, 2))
 	var down := _spawn(PLAYER, Vector2i(5, 2))
 	await _settle()
-	down.restore_lifecycle(Unit.LifecycleState.DOWNED, 3)
+	down.restore_lifecycle(Unit.LifecycleState.DOWNED, 3, -1)
 	assert_bool(standing.element_states.is_empty() and down.element_states.is_empty()).override_failure_message(
 			"fixture: a unit arrived wearing a state, so its breath would be the state's").is_true()
 	_set_weather(_capping_weather())

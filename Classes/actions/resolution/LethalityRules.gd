@@ -48,7 +48,7 @@ static func crisis_armed_for(body: UnitState) -> bool:
 # the unit survives (#1174).
 #
 # A DROWNING body (#1657) is judged as a standing one: it holds its health, so a blow can down it (in
-# the water, on the water's clock), kill it, or set its Crisis off. The water itself never reaches
+# the water, whose countdown runs on), kill it, or set its Crisis off. The water itself never reaches
 # this ladder -- it is not damage (go_under, below) -- which is why going under never fires Crisis.
 #
 # Crisis-in-progress is special (dev call 2026-06-26): it never downs/maims (a would-be-down is
@@ -141,7 +141,8 @@ static func hp_after(rung: ResolvedOutcome.Lethality, hp: int, damage: int) -> i
 # scald lands before the burn (TileHitAction.end_of_turn). Never handed a live body: Unit.take_damage
 # carries a rung out itself. The HP goes through the body's own door, so it clamps as execution's does.
 # It leaves the downed clock and the surge flag alone: nothing in a pass reads them, and setting them
-# here would be a second spelling of Unit._go_downed and Unit.enter_crisis.
+# here would be a second spelling of Unit._go_downed and Unit.enter_crisis. (The WATER's countdown is
+# threaded, by go_under below: a pass reads whether a body is in the water.)
 static func land_rung(body: UnitState, rung: ResolvedOutcome.Lethality, damage: int) -> void:
 	var hp := body.get_current_hp()
 	body.lifecycle_state = lifecycle_for(rung, body.lifecycle_state)
@@ -151,21 +152,31 @@ static func land_rung(body: UnitState, rung: ResolvedOutcome.Lethality, damage: 
 		body.in_crisis = true                       # the gambit: no safety net from here on
 	body.set_current_hp(hp_after(rung, hp, damage))
 
-# Into water this body cannot stand in, alive (#1657), on a planned body: Unit.go_under's twin, so the
-# resolver threads what execution does. A standing body starts DROWNING; a downed one stays down (its
-# harsher clock is execution's, like every clock: nothing in a pass reads one). No health moves, and
-# no rung is named -- the water is not a blow, so it cannot set Crisis off.
-static func go_under(body: UnitState) -> void:
+# Into water this body cannot stand in, alive (#1657), on EITHER body: the resolver hands its copy,
+# Unit.go_under the live one, so the two cannot disagree. The water's own countdown starts unless it is
+# already running (#1779), so going under again, or a shove along the lake, buys no time. A standing
+# body starts DROWNING; a downed one stays down. No health moves, and no rung is named -- the water is
+# not a blow, so it cannot set Crisis off. Whether anything changed.
+static func go_under(body: UnitState) -> bool:
+	if body.lifecycle_state == Unit.LifecycleState.DEAD:
+		return false
+	var changed := body.water_turns_remaining < 0
+	if changed:
+		body.water_turns_remaining = Unit.DROWNING_TURNS
 	if body.lifecycle_state == Unit.LifecycleState.ACTIVE:
 		body.lifecycle_state = Unit.LifecycleState.DROWNING
+		changed = true
+	return changed
 
-# What a downed body's clock becomes when it goes into the water (dev, #1657: "downed in the water should
-# be a harsher clock"): the water's one turn, or less if it already had less. A clock a heal stopped
-# (-1) starts again: the water does not care about the bandage.
-static func clock_in_water(turns_remaining: int) -> int:
-	if turns_remaining < 0:
-		return Unit.DOWNED_IN_WATER_TURNS
-	return mini(turns_remaining, Unit.DOWNED_IN_WATER_TURNS)
+# Out of the water without a rescue (#1779), on either body: the countdown ends, a DROWNING body stands
+# again at the health it has, a downed one stays down. False, and nothing done, for a body not in it.
+static func leave_water(body: UnitState) -> bool:
+	if body.water_turns_remaining < 0 or body.lifecycle_state == Unit.LifecycleState.DEAD:
+		return false
+	body.water_turns_remaining = -1
+	if body.lifecycle_state == Unit.LifecycleState.DROWNING:
+		body.lifecycle_state = Unit.LifecycleState.ACTIVE
+	return true
 
 # What a PREVIEW shows for HP the ladder has already sentenced. Since #1002 the threaded number is
 # already what execution lands on (hp_after above), so the only clamp left is the dead: a kill's

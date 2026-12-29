@@ -32,6 +32,7 @@ class_name ActionQueueRow
 # against the real dock, so the next word too long for the row fails CI instead of the panel.
 const BADGE_FELL := "Fell %d"
 const BADGE_DROWNED := "Drown"
+const BADGE_ASHORE := "Ashore"      # #1779: a shove brings a body out of the water it was in
 const BADGE_VOID := "Void"
 const BADGE_HELD := "Held %d"       # #120: tiles of a shove the target's weight absorbed
 const BADGE_WIND := "Wind %+d"      # #1660: tiles the wind added to a shove, or took

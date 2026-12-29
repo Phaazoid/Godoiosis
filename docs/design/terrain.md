@@ -58,7 +58,7 @@
 
 > **[#894](https://github.com/Phaazoid/Godoiosis/issues/894) (2026-10-30): an attack can LAY fire, and a laid fire on ground that is not fuel runs the ATTACK's life.** The one exception to "ground that is not fuel never runs out", and it is scoped to the deposit: `ResolvedCellEffect.state_turns` carries a life the hit brings (`AttackData.tile_effect_turns`), and `TerrainStateManager._start_timer` starts it only where the ground gives the state no clock (`_ground_clock` still wins, so a wall laid on grass burns on grass's clock and scorches). It lands in `_state_turns`, the one live countdown, so the tick, the save and spread need nothing new, and it never touches `_start_turns` (#1484's authored starts), because a cast fire is a battle fact. **A deposit never re-times a state the cell already holds**, so a laid fire over a brazier leaves it permanent. A burn-out with no fuel leaves no scorch. Refused on open water as the hit's own reactions leave the cell (`Terrain.open_water_of`), so ice the same hit melts takes none; plain ice keeps it until an ice rule exists. The attack side is weapons.md → *An attack may also lay a TILE EFFECT*.
 
-**Canon checked through #1629 (2026-11-07); #1534 (the gas files gain a dev-tools page) folded in 2026-11-05; #1421 (smoke becomes the molecule `A2*AE`) folded in 2026-11-07; #1660 slice 1 (the sky strikes the ground) folded in 2026-11-11; #1653 (a battle's start soaks whoever stands in water) the same day; #1660 slice 2 (the wind drifts gas and leans on a shove) folded in 2026-11-12; #1657 (drowning becomes its own state) folded in 2026-11-12; #1701 (any snow lies from before turn one) folded in 2026-12-06.**
+**Canon checked through #1629 (2026-11-07); #1534 (the gas files gain a dev-tools page) folded in 2026-11-05; #1421 (smoke becomes the molecule `A2*AE`) folded in 2026-11-07; #1660 slice 1 (the sky strikes the ground) folded in 2026-11-11; #1653 (a battle's start soaks whoever stands in water) the same day; #1660 slice 2 (the wind drifts gas and leans on a shove) folded in 2026-11-12; #1657 (drowning becomes its own state) folded in 2026-11-12; #1701 (any snow lies from before turn one) folded in 2026-12-06; #1779 (the water keeps a countdown of its own) folded in 2026-12-28.**
 
 ## The tile model (implemented — [LOCKED shape])
 
@@ -164,13 +164,14 @@ rescuer's reach, which is the drown clock's whole point.
 **Drowning is a LIFECYCLE STATE of its own, and the water takes no health** ([#1657](https://github.com/Phaazoid/Godoiosis/issues/1657), dev,
 2026-11-12, replacing #116's damage model: *"it doesn't make sense for a unit to lose all their
 health when they fall in water... entering the drowning state does not trigger crisis mode"*). Going
-under is `Unit.LifecycleState.DROWNING`: out of action and on a rescue clock (`Unit.DROWNING_TURNS`)
-like a down, but no health lost, no wound and never the Crisis gambit. One door per body:
-`Unit.go_under()` live, `LethalityRules.go_under()` on the plan's copy, both after any blow has
-landed. A blow on a drowner is judged as on a standing body, so it can down it (DOWNED, on the
-water's harsher `DOWNED_IN_WATER_TURNS` clock), kill it, or fire Crisis, which leaves it drowning. A
-body already DOWNED that goes into the water stays down on that one-turn clock. A heal on a drowner
-restores health and never stops the clock. The rule lives in `docs/design/will-and-death.md` →
+under is `Unit.LifecycleState.DROWNING`: out of action and on a rescue clock like a down, but no
+health lost, no wound and never the Crisis gambit. One door per body: `Unit.go_under()` live,
+`LethalityRules.go_under()` on the plan's copy, both after any blow has landed. **The water keeps a
+countdown of its own** (`water_turns_remaining`, `Unit.DROWNING_TURNS`, [#1779](https://github.com/Phaazoid/Godoiosis/issues/1779)):
+it starts when a body goes into deep water, standing or downed, runs beside a down's, and a heal never
+stops it. It ends on a rescue or on leaving the water. **A shove onto ground a body does not drown on
+brings it ashore**: a drowner gets back up with its turn spent, a downed body stays down. Freezing the
+lake over does not free it. The rule lives in `docs/design/will-and-death.md` →
 *Drowning*.
 
 *(Historical, 2026-08-26 → 2026-11-12: drowning was DAMAGE, the water taking whatever health the blow
@@ -214,8 +215,9 @@ that sinks to an attack cannot counter, and a counter's melt sinks its stander s
 counter. A refreeze later in the same pass closes the ice over the body, which stays in the water.
 **Water catches a walker too:** a walk step onto a cell an earlier walk shot melted drowns the
 walker there, and the walk ends on that cell (`PlanResolver.resolve_move`). No fall damage: the unit
-was already at water height. A body already down on the ice is finished by the water, exactly as a
-shove into it finishes one. Declared residuals: the AI will still stand on ice you can melt -- it
+was already at water height. A body already down on the ice stays down, with the water's countdown
+running beside its own, exactly as after a shove into it. One a later shove brings ashore can be sunk
+again in the same pass. Declared residuals: the AI will still stand on ice you can melt -- it
 scores the sinkings it causes but not the ones it risks ([#117](https://github.com/Phaazoid/Godoiosis/issues/117)). The judges
 outside the pass (the queue gate, the ring, the rescue pick) read the ground the queued orders leave
 since #1498 stage 3b (2026-10-29), so a haul onto a bank an earlier order melts is refused at the gate

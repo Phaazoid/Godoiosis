@@ -156,7 +156,7 @@ func test_a_bleed_out_is_logged_at_the_turn_it_happens() -> void:
 			"the bleed-out was not logged: %s" % str(back)).is_true()
 
 
-# ...and a drowning one (#1657), whose clock is the same field, drowns on the same turn start.
+# ...and one the water kills (#1657) drowns on the same turn start, by its own countdown (#1779).
 func test_a_drowning_is_logged_at_the_turn_it_happens() -> void:
 	var b := _board("DrownLogRoot")
 	BoardBuilder.spawn(b, _data("Hero", PLAYER), Vector2i(0, 0))
@@ -166,7 +166,7 @@ func test_a_drowning_is_logged_at_the_turn_it_happens() -> void:
 	var sess = PlaySession.new(b)
 	var handle: String = sess.handle_for(body)
 	body.go_under()
-	body.downed_turns_remaining = 1   # this side's next turn start is its last
+	body.water_turns_remaining = 1   # this side's next turn start is its last
 
 	sess.end_turn()
 	var back: Dictionary = sess.end_turn()
