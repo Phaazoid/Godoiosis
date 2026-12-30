@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="RuneData" format=3 uid="uid://b0yfs6e2d3txp"]
+
+[ext_resource type="Script" uid="uid://bgbidu2bbf33l" path="res://Classes/alchemy/TransmutationData.gd" id="1_04mg3"]
+[ext_resource type="Resource" uid="uid://0p2kqqopvuaj" path="res://Resources/TransmutationData/aqua_ring.tres" id="2_djnkk"]
+[ext_resource type="Script" uid="uid://ckrp1phgirys0" path="res://Classes/alchemy/RuneData.gd" id="3_3p4tp"]
+
+[resource]
+script = ExtResource("3_3p4tp")
+size = 1
+inscriptions = Array[ExtResource("1_04mg3")]([ExtResource("2_djnkk")])
+temper = 2
+display_name = "Aqua Ring Rune"
+weight = 1

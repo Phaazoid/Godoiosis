@@ -157,7 +157,7 @@ func mid_walk_shots() -> Array[AttackAction]:
 
 
 # The walk phase as both hosts play it (#567, #46): one entry per moment a walk halts at, in the order
-# the resolve made them -- the walk, the step, whether the walk's own soaking lands there, and every
+# the resolve made them -- the walk, the step, whether the walk's own soaking or its end lands there, and every
 # shot that halt set off (a pinball chain included, since the cascade shares the moment that started
 # it). `moves` is the squad's moves in queue order, which IS that order: resolve_move walks the queue
 # one move at a time, and every shot a walk sets off is stamped during its own walk.
@@ -169,6 +169,9 @@ func mid_walk_shots() -> Array[AttackAction]:
 # A walk the WATER CAUGHT (#1498 ruling 5) halts at the cell a walk shot melted, and goes under there:
 # its sinking is a moment at the halt, played after that step's soaking and before its shots, as the
 # resolve made them -- so its soaking is a moment too, or the walker would go under dry.
+#
+# A walk's END (#113), where a passed source refreshes a state and a walk spends one, is a moment on the
+# soaking's terms: only when a walk-phase shot lands on that walker, at its last step, after its shots.
 func walk_moments(moves: Array) -> Array[Dictionary]:
 	var shots := mid_walk_shots()
 	var struck: Dictionary[Unit, bool] = {}
@@ -180,6 +183,7 @@ func walk_moments(moves: Array) -> Array[Dictionary]:
 		var move := action as MoveAction
 		if move == null:
 			continue
+		var first := moments.size()
 		var drowned := sinks_caused_by(move)
 		var soak := move.resolved_soak_step if struck.has(move.actor) or not drowned.is_empty() else -1
 		for shot in shots:
@@ -187,22 +191,37 @@ func walk_moments(moves: Array) -> Array[Dictionary]:
 				continue
 			var step: int = shot.triggered_at_step
 			if soak >= 0 and step >= soak:
-				moments.append({"move": move, "step": soak, "soak": true, "sinks": [], "shots": []})
+				moments.append(_moment(move, soak, true))
 				soak = -1
 			if not moments.is_empty() and moments[-1]["move"] == move and int(moments[-1]["step"]) == step:
 				(moments[-1]["shots"] as Array).append(shot)
 				continue
-			moments.append({"move": move, "step": step, "soak": false, "sinks": [], "shots": [shot]})
+			moments.append(_moment(move, step, false, [], [shot]))
 		if soak >= 0:
-			moments.append({"move": move, "step": soak, "soak": true, "sinks": [], "shots": []})
-		if drowned.is_empty():
-			continue
-		var halt := move.resolved_stop_index
-		if not moments.is_empty() and moments[-1]["move"] == move and int(moments[-1]["step"]) == halt:
-			(moments[-1]["sinks"] as Array).append_array(drowned)
-		else:
-			moments.append({"move": move, "step": halt, "soak": false, "sinks": drowned, "shots": []})
+			moments.append(_moment(move, soak, true))
+		if not drowned.is_empty():
+			_add_sinks(moments, move, drowned)
+		if struck.has(move.actor) and not move.states_at_end.is_empty():
+			var last := move.walked_path().size() - 1
+			if moments.size() == first or int(moments[-1]["step"]) != last:
+				moments.append(_moment(move, last, false))
+			moments[-1]["ends"] = true
 	return moments
+
+
+# The walk's sinkings, at the step it halted on: into that step's moment when the walk has one.
+func _add_sinks(moments: Array[Dictionary], move: MoveAction, drowned: Array[SinkAction]) -> void:
+	var halt := move.resolved_stop_index
+	if not moments.is_empty() and moments[-1]["move"] == move and int(moments[-1]["step"]) == halt:
+		(moments[-1]["sinks"] as Array).append_array(drowned)
+	else:
+		moments.append(_moment(move, halt, false, drowned))
+
+
+# One moment of a walk. `ends` is set after, on the moment that closes it.
+static func _moment(move: MoveAction, step: int, soak: bool, drowned: Array[SinkAction] = [],
+		shots: Array[AttackAction] = []) -> Dictionary:
+	return {"move": move, "step": step, "soak": soak, "sinks": drowned, "shots": shots, "ends": false}
 
 
 # The shots ONE order set off, in trigger order — the one answer to that question, asked by the queue

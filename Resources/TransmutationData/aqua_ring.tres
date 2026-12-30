@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="TransmutationData" format=3 uid="uid://0p2kqqopvuaj"]
+
+[ext_resource type="Script" uid="uid://dle5ob08qngde" path="res://Classes/presentation/EffectLook.gd" id="1_a640f"]
+[ext_resource type="Script" uid="uid://bgbidu2bbf33l" path="res://Classes/alchemy/TransmutationData.gd" id="2_whviy"]
+
+[resource]
+script = ExtResource("2_whviy")
+recipe = "Break(A, W) + Infuse(W2)"
+display_name = "Aqua Ring"
+min_range = 0
+max_range = 2
+can_counter = false
+hits_allies = true
+hits_self = true
+deals_no_damage = true
+applies_state = 5

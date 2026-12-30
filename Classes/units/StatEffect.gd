@@ -17,16 +17,21 @@ const PERMANENT := -1
 
 @export var source_name: String = ""                       # provenance: "+3 CON — Steady Tonic"
 @export var modifiers: Dictionary[Stats.Stat, int] = {}
+# The state's own number, where it has one (#113): Stone Armor's Defence, Wind Walker's movement. What it
+# MEANS is the state's file (StateRules.def_bonus / mov_bonus); here only how much this casting gave.
+@export var amount: int = 0
 @export var duration: int = PERMANENT                      # in the owner's turns; PERMANENT = until retired
 
 # Live countdown, seeded on apply. @export so a mid-battle save can restore it mid-count (#87).
 @export var turns_remaining: int = PERMANENT
 
-static func make(source: String, mods: Dictionary[Stats.Stat, int], turns: int = PERMANENT) -> StatEffect:
+static func make(source: String, mods: Dictionary[Stats.Stat, int], turns: int = PERMANENT,
+		how_much: int = 0) -> StatEffect:
 	var effect := StatEffect.new()
 	effect.source_name = source
 	effect.modifiers = mods
 	effect.duration = turns
+	effect.amount = how_much
 	return effect
 
 # A fresh application. Unit.apply_stat_effect calls this, so callers may freely hand it an

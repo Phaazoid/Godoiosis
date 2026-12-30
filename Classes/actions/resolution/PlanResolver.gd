@@ -2,6 +2,7 @@ extends Object
 class_name PlanResolver
 
 const INSULATED_POPUP := "Insulated!"
+const KIND_IMMUNE_POPUP := "Immune!"   # the blow's KIND, not its element (#113)
 # The other three world-event words, promoted off inline literals (#685 follow-up) so the queue row's
 # BADGE can carry the same event without a second spelling of its wording. These stay the dramatic
 # form: they are what floats over the unit and what a bug report prints, where there is room.
@@ -306,6 +307,7 @@ static func resolve_move(action: MoveAction, plan: ResolvedPlan, hypo: Dictionar
 	action.resolved_stop_index = -1   # a re-resolve must not inherit last pass's halt
 	action.resolved = null            # ...nor last pass's soaking, if the walk has left the water
 	action.resolved_soak_step = -1    # ...nor where it happened
+	action.states_at_end = []         # ...nor what its end refreshed or spent
 	action.resolved_displaced = false # ...nor that a shove followed it (stamped again after the attacks, #1349)
 	var walk := action.path
 	# A hold crosses nothing and a one-cell path never leaves its origin: no entry either way.
@@ -329,8 +331,12 @@ static func resolve_move(action: MoveAction, plan: ResolvedPlan, hypo: Dictionar
 	# trigger) -- so the walk starts at the first cell it actually enters.
 	# The threaded position is left wherever the loop leaves it: the mover's own step when nothing
 	# fired, and the shot's landing cell when one shoved them.
+	var passed: Array[Elemental.State] = []   # the held states whose source this walk went by (#113)
 	for i in range(1, walk.size()):
 		_hypo_for(mover, hypo).position = walk[i]
+		for held in Materia.states_kept_at(state_of(mover, hypo), walk[i], board):
+			if not passed.has(held):
+				passed.append(held)
 		# Wading soaks you (#884), and it happens BEFORE the step's watch shots fire: you are in the
 		# river by the time anything can shoot you standing in it, so a shock shot that catches a
 		# crosser mid-ford electrocutes them. The walk is already this pass's clock, which is what
@@ -357,7 +363,41 @@ static func resolve_move(action: MoveAction, plan: ResolvedPlan, hypo: Dictionar
 			# Stamped even when the halt lands on the last cell: it is what tells the projection
 			# that this mover did NOT walk out from under a shove (Unit.projected_cell).
 			action.resolved_stop_index = i
-			return
+			break
+	_end_walk(mover, hypo, action, passed)
+
+
+# What a real walk's END does to the states its mover holds (#113), however far it got: one it passed a
+# source of goes back to a full clock, and one a walk spends is gone. Judged on the body as the walk left
+# it, so armour a shot broke on the way is not brought back. Stamped as _soak stamps, and named in
+# states_at_end, because playback lands these as the walk ends and a soaking where it happened.
+static func _end_walk(mover: Unit, hypo: Dictionary, action: MoveAction, passed: Array[Elemental.State]) -> void:
+	var body := _hypo_for(mover, hypo).state
+	if body.lifecycle_state == Unit.LifecycleState.DEAD:
+		return
+	for s in body.states_spent_by_a_walk():
+		body.remove_element_state(s)
+		_walk_outcome(action).states_removed.append(s)
+		action.states_at_end.append(s)
+	for s in passed:
+		var effect := body.effect_of(s)
+		if effect == null or effect.turns_remaining >= Elemental.default_turns(s):
+			continue   # gone, or nothing to put back: the row says what CHANGED
+		var outcome := _walk_outcome(action)
+		if not outcome.states_added.has(s):
+			outcome.states_added.append(s)
+		if effect.amount != 0:
+			outcome.state_amounts[s] = effect.amount
+		body.add_element_state(s, 0, effect.amount)
+		action.states_at_end.append(s)
+
+
+# The walk's own outcome, made on the first thing the walk does to its mover.
+static func _walk_outcome(action: MoveAction) -> ResolvedOutcome:
+	if action.resolved == null:
+		action.resolved = ResolvedOutcome.new()
+		action.resolved.reads_hp = false   # a walk hits nobody; the row must not print an HP arrow
+	return action.resolved
 
 
 # Soak the mover: threaded so a SHOCK hit later in this same pass sees it (E4, the whole of the
@@ -373,10 +413,7 @@ static func _soak(mover: Unit, hypo: Dictionary, action: MoveAction, step: int) 
 	if held.has(Elemental.State.WET) or Elemental.is_blocked(held, Elemental.State.WET):
 		return
 	_hypo_for(mover, hypo).state.add_element_state(Elemental.State.WET)
-	if action.resolved == null:
-		action.resolved = ResolvedOutcome.new()
-		action.resolved.reads_hp = false   # a walk hits nobody; the row must not print an HP arrow
-	action.resolved.states_added.append(Elemental.State.WET)
+	_walk_outcome(action).states_added.append(Elemental.State.WET)
 	action.resolved_soak_step = step
 
 
@@ -738,7 +775,8 @@ static func _resolve_one(action: AttackAction, plan: ResolvedPlan, reactions: Ar
 	# THE WATCH BREAKS ON CONTACT (#810, dev 2026-09-09). Deliberately BELOW the heal return above:
 	# a heal is the one landed hit that does not break a watch, and can_target is the WRONG gate for
 	# saying so -- a player-aimed heal keeps its enemy splash (C8), so an enemy watcher caught in one
-	# would have its watch healed off. Position is the rule; there is no hostility clause.
+	# would have its watch healed off. Position is the rule; there is no hostility clause. A cast that only
+	# helps is the other exception (#113), by what it does rather than by whose it is.
 	#
 	# No hostility clause the other way either: your own friendly-fire AoE breaks your own
 	# squadmate's watch. Overwatch's cost is what this ticket is FOR, and a rule that spares the
@@ -747,7 +785,8 @@ static func _resolve_one(action: AttackAction, plan: ResolvedPlan, reactions: Ar
 	# On the pass's COPY, so a watch broken by an earlier order cannot fire at a later crosser --
 	# Law #2, and the whole reason this lives in the resolve rather than in execute(). The live watch
 	# is marked by execution off the stamp below.
-	_break_watch_on(target, plan, outcome, hypo)
+	if action.fired_attack == null or not action.fired_attack.is_helpful_cast():
+		_break_watch_on(target, plan, outcome, hypo)
 	# --- elemental stage: collect EVERY reaction matching the PRE-HIT snapshot (E8) ---
 	outcome.hp_before = body.get_current_hp()   # threaded pre-hit HP (R4), not the live board value
 	var incoming := source_elements(action, hypo)
@@ -761,6 +800,11 @@ static func _resolve_one(action: AttackAction, plan: ResolvedPlan, reactions: Ar
 	var adds: Array[Elemental.State] = []
 	var removes: Array[Elemental.State] = []
 	var add_turns: Dictionary[Elemental.State, int] = {}
+	# The condition the attack itself gives (#113) joins what its element's reactions add, so one fold
+	# judges, stamps and threads them all.
+	var gives := action.fired_attack.applies_state if action.fired_attack != null else Elemental.State.NONE
+	if gives != Elemental.State.NONE:
+		adds.append(gives)
 	for reaction in reactions:
 		if not reaction.fires_for(elements):
 			continue
@@ -805,6 +849,8 @@ static func _resolve_one(action: AttackAction, plan: ResolvedPlan, reactions: Ar
 	for s in admitted:
 		if add_turns.get(s, 0) > 0:
 			outcome.state_turns[s] = add_turns[s]
+	if admitted.has(gives) and action.fired_attack.state_amount != 0:
+		outcome.state_amounts[gives] = action.fired_attack.state_amount
 
 	# final damage (E8): round(base * mult + bonus), then flat DEF mitigation (#84), never negative.
 	# DEF subtracts AFTER elemental scaling and BEFORE the 0-floor; a revved Chainsword attacker
@@ -813,6 +859,18 @@ static func _resolve_one(action: AttackAction, plan: ResolvedPlan, reactions: Ar
 	var mitigation := _mitigation_for(action, body, target_hypo, board, outcome, hypo)
 	outcome.mitigation = mitigation
 	outcome.damage = max(0, int(round(base * mult + bonus)) - mitigation)
+	# An immunity to the KIND (#113) is not Defence, so what ignores Defence does not get past it. Above
+	# the fall below, which is not the blow.
+	if body.is_immune_to_kind(outcome.kind):
+		outcome.kind_immune = true
+		outcome.mitigation = 0
+		outcome.damage = 0
+		outcome.popups.append(KIND_IMMUNE_POPUP)
+	# ...and what this blow breaks goes now, after it met the body still holding it: a hit whose kind deals
+	# damage, however little of it got through. `removes` IS outcome.states_removed.
+	for s in body.states_broken_by(outcome.kind):
+		if not removes.has(s):
+			removes.append(s)
 
 	# Insulation (a granted PASSIVE ability, #90) strips the ELEMENT and nothing else since #424 (dev,
 	# 2026-09-05): the effect never fires, and the damage lands as an ordinary hit of its KIND for DEF to
@@ -916,7 +974,11 @@ static func _resolve_one(action: AttackAction, plan: ResolvedPlan, reactions: Ar
 	for s in outcome.states_removed:
 		moved = body.remove_element_state(s) or moved
 	for s in outcome.states_added:
-		moved = body.add_element_state(s, outcome.state_turns.get(s, 0)) or moved
+		moved = body.add_element_state(s, outcome.state_turns.get(s, 0), outcome.state_amounts.get(s, 0)) or moved
+		# What it HOLDS now, which a weaker recast does not lower: the row says that number, and playback adds it.
+		var effect := body.effect_of(s)
+		if effect != null and effect.amount != 0:
+			outcome.state_amounts[s] = effect.amount
 	if moved and outcome.lethality != ResolvedOutcome.Lethality.KILLED:   # a kill keeps the ladder's number
 		outcome.target_hp_after = body.get_current_hp()
 	_stamp_gear_lost(outcome, worn_before, body)
@@ -1037,7 +1099,7 @@ static func _go_under(sink: SinkAction, plan: ResolvedPlan, hypo: Dictionary) ->
 	var sinker := _hypo_for(sink.actor, hypo).state
 	LethalityRules.go_under(sinker)
 	for s in sink.resolved.states_added:
-		sinker.add_element_state(s, sink.resolved.state_turns.get(s, 0))
+		sinker.add_element_state(s, sink.resolved.state_turns.get(s, 0), sink.resolved.state_amounts.get(s, 0))
 	plan.sinks.append(sink)
 
 
@@ -1051,10 +1113,10 @@ static func _surviving_elements(elements: Array[Elemental.Element], body: UnitSt
 			kept.append(e)
 	return kept
 
-# DEF mitigation (#84): the flat, gear-and-terrain damage reduction the target brings to THIS hit,
+# DEF mitigation (#84): the flat reduction the target brings to THIS hit, from gear, terrain and held states,
 # read from RulesService's shared breakdown so the inspect panel's DEF readout is the same number.
-# DEF is gear-and-terrain only (stats.md — no base DEF), so "ignore DEF bonuses" means ignore all
-# of it: a revved Chainsword attacker (WeaponInstance.ignores_def()) returns 0, armor AND cover.
+# There is no base DEF (stats.md), so "ignore DEF bonuses" means ignore all of it: a revved Chainsword
+# attacker (WeaponInstance.ignores_def()) returns 0, armor, cover AND a held state's (#113).
 # Since #424 the armour term also answers to the hit's KIND (RulesService.def_against): a piece that
 # does not cover the kind contributes nothing, cover still does. Reads the kind already stamped on
 # the outcome rather than re-deriving it, so the number and its explanation cannot disagree.

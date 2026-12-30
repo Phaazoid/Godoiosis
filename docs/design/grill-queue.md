@@ -40,7 +40,7 @@ This began as a sweep on 2026-12-26, after several picks turned out to be left o
 
 - **The November review's open calls,** below. Suggested: one sitting, a theme at a time.
 - **Are backstrikes in the game at all? [#505](https://github.com/Phaazoid/Godoiosis/issues/505)** On hold (dev, 2026-12-29). His point for them: they reward a pincer, since striking from two sides guarantees one hit in the back. What sets a unit's facing waits for this. Claude's lighter version: a bonus when allies stand on opposite sides, with no facing.
-- **Which effects can an attack apply? [#113](https://github.com/Phaazoid/Godoiosis/issues/113)** The dev wants a full range early, to test them (2026-12-29). Friendly Overwatch is one way to deliver them.
+- **Which effects can an attack apply? [#113](https://github.com/Phaazoid/Godoiosis/issues/113)** The dev wants a full range early, to test them (2026-12-29). The first three are built (Stone Armor, Aqua Ring, Wind Walker); Rooted and Staggered are planned next. Friendly Overwatch is one way to deliver them.
 - **Battle-zoom animation, [#603](https://github.com/Phaazoid/Godoiosis/issues/603) and [#635](https://github.com/Phaazoid/Godoiosis/issues/635).** Five forks.
 - **Thunderstorm strikes, [#1271](https://github.com/Phaazoid/Godoiosis/issues/1271).** Six questions.
 - **Which limb is lost, [#77](https://github.com/Phaazoid/Godoiosis/issues/77).**

@@ -6,15 +6,17 @@ class_name AirGasTool
 #   The air  -- AtmosphereRules: each ambient substance's Normal and its step.
 #   A gas    -- its GasRules: how long it lingers, the level its state starts at, its scald, its air.
 #   Its state -- when a gas gives a PAIRED state (smoke's Smoked), that state's StateRules stat change.
+#   A condition -- every other state with a rules file (Chilled, #113's three): the whole StateRules.
 #   Its look  -- when a gas is drawn as a film on its tiles, the GasLook.ROWS of its GasLook (#1460, #1538).
 # WeatherTool's shape: Save writes every touched file through DevWidgets.save_over, asking first; Reset
 # re-reads each from DISK. Every edit re-resolves the open plan, so the forecast shows the new rule.
 #
-# Not tuned here: a gas's state, while_standing and insulation (what it IS, one read-only line), a
-# paired state's clock (read only when something ADDS the state, and nothing does: #1421 lays a cloud),
-# and a gas with no rules file.
+# Not tuned here: a gas's state, while_standing and insulation (what it IS, one read-only line), the
+# clock of a state a gas gives (read only when something ADDS the state, and nothing does: #1421 lays a
+# cloud), and a gas with no rules file.
 
 const AIR_ID := 100   # the picker's entry for the air, past every Gas.Kind
+const STATE_ID := 200   # ...and for a condition, plus its Elemental.State
 const CONFIRM_LIST_MAX := 12   # WeatherTool's
 const LEVELS: Array[Gas.Level] = [Gas.Level.THIN, Gas.Level.MEDIUM, Gas.Level.THICK]
 const LEVEL_NAMES: Array[String] = ["Thin", "Medium", "Thick"]
@@ -43,11 +45,14 @@ func init(game) -> void:
 	for kind: Gas.Kind in Gas.Kind.values():
 		if GasRules.for_kind(kind) != null:
 			_picker.add_item("Gas: " + Gas.display_name(kind), kind)
+	_picker.add_separator()
+	for state: Elemental.State in conditions():
+		_picker.add_item("Condition: " + Elemental.state_display_name(state), STATE_ID + state)
 	_picker.item_selected.connect(func(index: int) -> void: show_entry(_picker.get_item_id(index)))
 	head.add_child(_picker)
 	DevWidgets.apply_tooltip(_picker, DevWidgets.wrap_tooltip(
-		"The air every board starts from, or one gas's rules. A gas with no rules file lies where it "
-		+ "is put and never moves, so it is not listed."))
+		"The air every board starts from, one gas's rules, or one condition a unit can hold. A gas with "
+		+ "no rules file lies where it is put and never moves, so it is not listed."))
 	_save = Button.new()
 	_save.text = "Save"
 	_save.pressed.connect(_on_save_pressed)
@@ -75,7 +80,21 @@ func refresh_on_show() -> void:
 		_fill()
 
 
-# AIR_ID or a Gas.Kind with a rules file.
+# The states with a rules file that no gas gives: a gas's own is under that gas.
+static func conditions() -> Array[Elemental.State]:
+	var from_gas: Array[Elemental.State] = []
+	for kind: Gas.Kind in Gas.Kind.values():
+		var rules := GasRules.for_kind(kind)
+		if rules != null:
+			from_gas.append(rules.state)
+	var found: Array[Elemental.State] = []
+	for state: Elemental.State in Elemental.State.values():
+		if Elemental.rules_of(state) != null and not from_gas.has(state):
+			found.append(state)
+	return found
+
+
+# AIR_ID, a Gas.Kind with a rules file, or STATE_ID plus one of conditions().
 func show_entry(id: int) -> void:
 	_shown = id
 	_picker.select(_picker.get_item_index(id))
@@ -90,6 +109,8 @@ func _fill() -> void:
 		child.queue_free()
 	if _shown == AIR_ID:
 		_fill_air()
+	elif _shown >= STATE_ID:
+		_fill_state((_shown - STATE_ID) as Elemental.State)
 	else:
 		_fill_gas(_shown as Gas.Kind)
 
@@ -158,14 +179,7 @@ func _fill_gas(kind: Gas.Kind) -> void:
 				% state + "is harmless."))
 		var state_rules := StateRules.for_state(rules.state)
 		if state_rules != null and not Elemental.paired_stat_mods(rules.state).is_empty():
-			for stat: Stats.Stat in state_rules.stat_mods:
-				var stat_name: String = Stats.Stat.keys()[stat]
-				DevWidgets.add_knob_row(_rows,
-					{"label": "%s: %s change" % [state, stat_name], "min": -10, "max": 10, "step": 1},
-					state_rules.stat_mods[stat],
-					func(value: Variant) -> void: _write_table(state_rules, state_rules.stat_mods, stat, int(value)),
-					DevWidgets.wrap_tooltip("What %s does to %s while it is held, however the unit "
-						% [state, stat_name] + "came by it. Saved in %s." % state_rules.resource_path.get_file()))
+			_fill_stat_changes(state, state_rules)
 	DevWidgets.add_heading(_rows, "Scald at the end of its side's turn")
 	for i in LEVELS.size():
 		var level := LEVELS[i]
@@ -185,6 +199,72 @@ func _fill_gas(kind: Gas.Kind) -> void:
 				% said.to_lower() + "lies on, for each level (negative lowers it). One step is %d points."
 				% Atmosphere.step_of(id)))
 	_fill_look(GasLook.for_kind(kind))
+
+
+func _fill_stat_changes(state: String, rules: StateRules) -> void:
+	for stat: Stats.Stat in rules.stat_mods:
+		var stat_name: String = Stats.Stat.keys()[stat]
+		DevWidgets.add_knob_row(_rows,
+			{"label": "%s: %s change" % [state, stat_name], "min": -10, "max": 10, "step": 1},
+			rules.stat_mods[stat],
+			func(value: Variant) -> void: _write_table(rules, rules.stat_mods, stat, int(value)),
+			DevWidgets.wrap_tooltip("What %s does to %s while it is held, however the unit "
+				% [state, stat_name] + "came by it. Saved in %s." % rules.resource_path.get_file()))
+
+
+# A condition's whole rules file (#113). Its one amount shows whichever of the two bonuses it authors, and
+# never reaches 0, which would leave the file with neither.
+func _fill_state(state: Elemental.State) -> void:
+	var rules := Elemental.rules_of(state)
+	if rules == null:
+		return
+	var said := Elemental.state_display_name(state)
+	_note("%s, a condition a unit holds. An attack may give it with a strength of its own (State "
+		% said + "Amount in the Attack Editor), which stands in for the number here.")
+	DevWidgets.add_heading(_rows, "What it does")
+	_fill_stat_changes(said, rules)
+	for row: Array in [["def_bonus", "Defence"], ["mov_bonus", "Movement"]]:
+		var prop: String = row[0]
+		if rules.get(prop) != 0:
+			DevWidgets.add_knob_row(_rows, {"label": row[1], "min": 1, "max": 10, "step": 1}, rules.get(prop),
+				func(value: Variant) -> void: _write(rules, prop, int(value)),
+				DevWidgets.wrap_tooltip("The %s %s gives where the attack giving it names no strength of its own."
+					% [String(row[1]).to_lower(), said]))
+	_fill_kinds("No damage from", rules, "immune_kinds",
+		"A hit of this kind does nothing to the holder. Not Defence, so an attack that ignores Defence is "
+		+ "stopped as well. A fall still hurts.")
+	DevWidgets.add_heading(_rows, "How it ends")
+	DevWidgets.add_knob_row(_rows, {"label": "Turns", "min": 0, "max": 9, "step": 1}, rules.turns,
+		func(value: Variant) -> void: _write(rules, "turns", int(value)),
+		DevWidgets.wrap_tooltip("How many of the holder's own turns it lasts. 0 = no clock: it stays until "
+			+ "something else on this page ends it. A unit already holding it keeps the clock it has."))
+	var elements: Array = []
+	for key: String in Elemental.Element.keys():
+		elements.append(key.capitalize())
+	DevWidgets.add_knob_row(_rows, {"label": "Kept up by", "options": elements}, int(rules.refreshed_by),
+		func(picked: Variant) -> void: _write(rules, "refreshed_by", int(picked)),
+		DevWidgets.wrap_tooltip("Walking on or beside a source of this element starts the turns over, and "
+			+ "they don't run down on a turn that starts there. None: nothing does."))
+	DevWidgets.add_knob_row(_rows, {"label": "Used up by a walk"}, rules.spent_by_move,
+		func(on: Variant) -> void: _write_flag(rules, "spent_by_move", on),
+		DevWidgets.wrap_tooltip("The holder's next real walk ends it. A Hold, a cancelled order or a shove does not."))
+	_fill_kinds("Broken by", rules, "broken_by",
+		"A hit of this kind ends it, after the hit has met it. Armor soaking up all the damage does not save it.")
+	DevWidgets.add_heading(_rows, "Whose side it is on")
+	DevWidgets.add_knob_row(_rows, {"label": "Good for its holder"}, rules.helps,
+		func(on: Variant) -> void: _write_flag(rules, "helps", on),
+		DevWidgets.wrap_tooltip("A cast that only gives a good condition cannot land on an enemy, and does "
+			+ "not break its target's Overwatch."))
+
+
+# One tick per damage kind an attack can deliver, for a rules file's list of them.
+func _fill_kinds(label: String, rules: StateRules, prop: String, tip: String) -> void:
+	for kind: AttackData.Kind in AttackData.Kind.values():
+		if kind == AttackData.Kind.NONE:
+			continue
+		DevWidgets.add_knob_row(_rows, {"label": "%s: %s" % [label, AttackData.kind_name(kind)]},
+			(rules.get(prop) as Array).has(kind),
+			func(on: Variant) -> void: _write_member(rules, prop, kind, on), DevWidgets.wrap_tooltip(tip))
 
 
 func _fill_look(look: GasLook) -> void:
@@ -227,6 +307,20 @@ static func _what_it_is(kind: Gas.Kind, rules: GasRules) -> String:
 func _write(resource: Resource, prop: String, value: int) -> void:
 	resource.set(prop, value)
 	_changed(resource)
+
+
+func _write_flag(resource: Resource, prop: String, on: bool) -> void:
+	resource.set(prop, on)
+	_changed(resource)
+
+
+# In or out of one of a condition's lists of damage kinds.
+func _write_member(rules: StateRules, prop: String, kind: AttackData.Kind, on: bool) -> void:
+	var list: Array = rules.get(prop)
+	list.erase(kind)
+	if on:
+		list.append(kind)
+	_changed(rules)
 
 
 # Into one key of a table a row always names (Normal, a step, a stat change), with the air's readout.

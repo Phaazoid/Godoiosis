@@ -264,7 +264,7 @@ func land() -> bool:
 	for s in resolved.states_removed:
 		target.remove_element_state(s)
 	for s in resolved.states_added:
-		target.add_element_state(s, resolved.state_turns.get(s, 0))
+		target.add_element_state(s, resolved.state_turns.get(s, 0), resolved.state_amounts.get(s, 0))
 	return true
 
 # A void shove (#259): the hit's own damage may be 0, so take_damage cannot carry the death --

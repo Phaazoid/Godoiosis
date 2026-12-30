@@ -74,7 +74,7 @@ func refresh_states() -> void:
 func _refresh_status_icons():
 	if unit == null:
 		return
-	StateIcons.populate(states_row, GasRules.states_of(unit, board))
+	StateIcons.populate(states_row, GasRules.states_of(unit, board), unit.state)
 	# The glyph says it is a body, the count says how long it has — two claims since #1002, because a
 	# heal stops the clock without standing anyone up.
 	if unit.awaits_rescue():

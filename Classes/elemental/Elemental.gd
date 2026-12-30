@@ -37,6 +37,9 @@ enum State {
 	WET,
 	CHILLED,  # cold-slowed: carries a paired StatEffect (see the pairing block below)
 	SMOKED,   # can't see: a shorter leash. HELD while standing in smoke (GasRules.while_standing), #1335
+	STONE_ARMOR,   # #113, the three below: an attack gives them (AttackData.applies_state). More Defence
+	AQUA_RING,     # no slash damage
+	WIND_WALKER,   # more movement, until the next walk
 }
 
 # The five base elements: the only Sigils, the only aura carriers. Exotics (ICE, SHOCK,
@@ -76,38 +79,74 @@ static func trigger_names(primary: Element, also: Array[Element]) -> String:
 static func state_display_name(s: State) -> String:
 	return State.keys()[s].capitalize()
 
-# --- Paired stat debuffs ------------------------------------------------------------------------
-# A paired state carries a temporary stat change while held. The marker on Unit.element_states is
-# the authority for "does the unit hold it"; a paired StatEffect carries the stat change AND is
-# the state's clock. Unit's element-state doors own the pairing — nothing else creates or retires
-# these effects, and the effect's countdown expiring ends the state itself.
+# --- States that carry an effect -------------------------------------------------------------------
+# Such a state is PAIRED with a StatEffect while held. The marker on Unit.element_states is the
+# authority for "does the unit hold it"; the StatEffect carries its stat change, its amount and its
+# clock. Unit's element-state doors own the pairing — nothing else creates or retires these effects,
+# and the effect's countdown expiring ends the state itself.
 #
 # Turn math: StatEffect ticks at the OWNER's turn start (TurnBoundary.turn_start_ticks), before the
 # unit acts — so 2 turns = debuffed for exactly its next activation, 3 covers two.
 
 # How MUCH and how LONG are each paired state's StateRules file (#1534), tuned on the dev tools' Air &
-# gas page; WHICH states pair is the match below. Chilled slows (DEX). Smoked blinds, and a leader who
+# gas page; WHICH states pair is carries_effect below. Chilled slows (DEX). Smoked blinds, and a leader who
 # can't see holds its squad closer (#1335): only a LEADER's COH is ever read (Squad.range_of), so on a
 # member it says nothing. Smoked's clock runs only when something ADDS it, and nothing does yet (#1421's
 # carving lays a cloud); standing in smoke holds it for exactly as long as the unit stands there, and
 # stores nothing.
 
-# The pairing registry: one match arm per paired state, each reading its file. Empty result = not a
-# paired state.
-static func paired_stat_mods(s: State) -> Dictionary[Stats.Stat, int]:
+# THE pairing registry (#113): does holding `s` carry a StatEffect, its clock and its rules file? The one
+# question every such reader asks. Never infer it from stat_mods: Aqua Ring moves no stat.
+static func carries_effect(s: State) -> bool:
 	match s:
-		State.CHILLED, State.SMOKED:
-			return _paired_rules(s).stat_mods
+		State.CHILLED, State.SMOKED, State.STONE_ARMOR, State.AQUA_RING, State.WIND_WALKER:
+			return true
+	return false
+
+
+# What `s` does while held, or null for a state that only marks (Wet).
+static func rules_of(s: State) -> StateRules:
+	return _paired_rules(s) if carries_effect(s) else null
+
+
+# The stats `s` moves while held. Empty for a state that moves none, which is not "carries nothing".
+static func paired_stat_mods(s: State) -> Dictionary[Stats.Stat, int]:
+	if carries_effect(s):
+		return _paired_rules(s).stat_mods
 	var none: Dictionary[Stats.Stat, int] = {}
 	return none
 
 
 # A paired state's default clock; a reaction may author a longer one (ElementalReaction.add_state_turns).
-# StatEffect.PERMANENT for a state that does not pair.
+# StatEffect.PERMANENT for a state that does not pair, and for one with no clock (StateRules.turns 0).
 static func default_turns(s: State) -> int:
-	if paired_stat_mods(s).is_empty():
-		return StatEffect.PERMANENT
-	return _paired_rules(s).turns
+	var rules := rules_of(s)
+	return rules.turns if rules != null and rules.turns > 0 else StatEffect.PERMANENT
+
+
+# What holding `s` does, in a readout's words: "+4 Defence, 3 turns". `amount` and `turns` 0 = the
+# file's own. "" for a state that only marks. A stat change is left to the Glossary, which words those.
+static func effect_text(s: State, amount := 0, turns := 0) -> String:
+	var rules := rules_of(s)
+	if rules == null:
+		return ""
+	var given := amount if amount != 0 else rules.own_amount()
+	var parts: Array[String] = []
+	if rules.def_bonus != 0:
+		parts.append("%+d Defence" % given)
+	elif rules.mov_bonus != 0:
+		parts.append("%+d movement" % given)
+	for kind: AttackData.Kind in rules.immune_kinds:
+		parts.append("no %s damage" % AttackData.kind_name(kind))
+	if parts.is_empty():
+		return ""
+	if rules.spent_by_move:
+		parts.append("until its next move")
+	else:
+		var clock := turns if turns > 0 else rules.turns
+		if clock > 0:
+			parts.append("%d turn%s" % [clock, "" if clock == 1 else "s"])
+	return ", ".join(parts)
 
 
 # A paired state's file. A missing one is a fault, not a design: the state would hold no clock.

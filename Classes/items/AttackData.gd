@@ -115,6 +115,13 @@ enum VerticalRule { RANGED, MELEE }
 enum Kind { BLUNT, SLASH, PIERCE, FIRE, SHOCK, COLD, CORROSION, NONE }
 @export var damage_kind: Kind = Kind.BLUNT
 
+# A CONDITION this attack gives whoever it hits (#113), beside any its element's reactions leave: a hit
+# and a no-damage cast alike, never a heal. What the state does is its own file (StateRules).
+@export var applies_state: Elemental.State = Elemental.State.NONE
+# How strong, where the state has a number (Stone Armor's Defence, Wind Walker's movement). 0 = the
+# state's own.
+@export var state_amount: int = 0
+
 # What this attack SOUNDS like when it lands (#136). Null = no opinion, and AudioDirector falls
 # through to the game's generic impact -- so this is authored where a family has a voice of its own
 # and left alone everywhere else.
@@ -202,6 +209,23 @@ func deliver(kind: Kind) -> Kind:
 
 func delivered_kind() -> Kind:
 	return deliver(damage_kind)
+
+# Does this attack do nothing but help whoever it lands on (#113)? A good condition, with no damage and
+# no shove behind it. It passes over enemies (RulesService.is_attack_victim) and leaves a watch standing
+# (PlanResolver._break_watch_on). A heal has its own rules for both and answers false.
+func is_helpful_cast() -> bool:
+	if heals or not deals_no_damage or knockback != 0:
+		return false
+	var rules := Elemental.rules_of(applies_state)
+	return rules != null and rules.helps
+
+# The condition in words, "Stone Armor (+2 Defence, 3 turns)", or "" for none.
+func state_text() -> String:
+	if applies_state == Elemental.State.NONE or heals:
+		return ""
+	var name := Elemental.state_display_name(applies_state)
+	var effect := Elemental.effect_text(applies_state, state_amount)
+	return name if effect == "" else "%s (%s)" % [name, effect]
 
 # Player-facing spelling, lower case so it sits inside a sentence ("Damage 12, slash").
 static func kind_name(kind: Kind) -> String:
@@ -305,11 +329,13 @@ func payload_fanout() -> Array[int]:
 # replaced it, and the caller holds the composed answer. Was payload_text until #1058 gave "payload"
 # its own meaning, the attack a hit drops.
 func hit_text(amount: int, kind: Kind) -> String:
+	var gives := state_text()
 	if deals_no_damage:
-		return "No damage"
+		return gives if gives != "" else "No damage"
 	if heals:
 		return "Heals %d" % amount
-	return "Damage %d, %s" % [amount, kind_name(kind)]
+	var hit := "Damage %d, %s" % [amount, kind_name(kind)]
+	return hit if gives == "" else "%s, %s" % [hit, gives]
 
 # The same hit as a BADGE, for a row with no room for hit_text's words (#962): the number alone. A heal
 # wears its sign, so authoring one never reads as damage on a row.
@@ -389,7 +415,7 @@ static func property_sections() -> Array[Dictionary]:
 		{"title": "Height", "fields": PackedStringArray(["vertical_rule", "up_tolerance", "down_tolerance", "arc_clearance"])},
 		# "On hit" was "Payload" until #1058 gave that word to the attack a hit DROPS, which is the
 		# section right under it: what a hit does, then what it leaves behind.
-		{"title": "On hit", "fields": PackedStringArray(["heals", "deals_no_damage", "power", "damage_kind", "knockback", "sound"])},
+		{"title": "On hit", "fields": PackedStringArray(["heals", "deals_no_damage", "power", "damage_kind", "knockback", "applies_state", "state_amount", "sound"])},
 		{"title": "Payload", "fields": PackedStringArray(["payload", "payload_turns", "gases"])},
 		{"title": "Tile effect", "fields": PackedStringArray(["tile_effect", "tile_effect_turns", "tile_effect_shape"])},
 		{"title": "How it is used", "fields": PackedStringArray(["can_counter", "can_overwatch"])},
@@ -440,6 +466,8 @@ static func in_section(sections: Array[Dictionary], title: String, fields: Packe
 #                           delivered. deliver() is that rule's one home.
 #   payload_turns        -- read only when THIS attack has no shape (a shaped one always turns its
 #                           payloads onward) and the payload HAS one (a single cell has no facing).
+#   heals                -- the resolver returns before it reads a state.
+#   applies_state        -- state_amount is read only for a state with a number of its own.
 #   can_counter          -- read only through can_ever_counter, which a heal, a map-only attack or
 #                           a watch answers false whatever the box says.
 # `scaling_blend` is named from here though only WeaponAttackData has it: the RULE is this class's
@@ -462,6 +490,11 @@ func hidden_fields() -> PackedStringArray:
 		hidden.append_array(["power", "scaling_blend"])
 	if delivered_kind() == Kind.NONE:
 		hidden.append("damage_kind")
+	if heals:
+		hidden.append("applies_state")
+	var gives := Elemental.rules_of(applies_state)
+	if heals or gives == null or gives.own_amount() == 0:
+		hidden.append("state_amount")
 	if attack_shape != null or payload == null or payload.attack_shape == null:
 		hidden.append("payload_turns")
 	if _counter_is_moot(can_overwatch):
@@ -507,6 +540,8 @@ static func property_tips() -> Dictionary:
 		"deals_no_damage": "Pure utility: scaling is suppressed, so neither aura nor a weapon's stat blend can sneak damage into a damageless effect. Mutually exclusive with Heals.",
 		"pierces_guard": "Ignores a Guard -- the hit lands on whoever it was aimed at, bodyguard or no.",
 		"damage_kind": "How the damage ARRIVES -- the thing armour can answer. Blunt is a plane (hammer, fist, thrown rock, a jet of water), slash a line (blade), pierce a point (spear, bullet, arrow, ice spear). Fire, shock, cold and corrosion are non-physical deliveries. SEPARATE from the element: a fireball is Fire kind AND applies the fire effect; an ice spear is Pierce AND applies the ice effect. Ignored on a heal or a no-damage attack, which read as None.",
+		"applies_state": "A condition this attack leaves on whoever it hits, on top of anything its element does. What each one does, and for how long, is on Project > Air & gas.\nA cast that only gives a GOOD condition (no damage, no shove) cannot land on an enemy, and does not break its target's Overwatch. Never read on a heal.",
+		"state_amount": "How strong the condition is, for one that has a number: Stone Armor's Defence, Wind Walker's movement. 0 = the condition's own number.",
 		"effect_looks": "A named LOOK for this attack's elemental effect, shared with every other attack that names it -- so a family of shock weapons can share one feel and one of them can differ.\nEach row inherits the Game tab's value until you untick it. Leave the look empty and nothing changes; pick (none) and the effect plays exactly as the Game tab has it tuned.\nThe RULE is never in here: how far a current arcs is a property of electricity, not of an attack.",
 		"payload": "Another attack this one DROPS where it hits, which then goes off as a whole attack of its own: its own damage, element, shove and shape, with the thrower still the attacker.\nA unit attack drops one per unit it hits (a miss drops nothing). A tile attack drops one per tile it strikes, whether anyone is there or not.\nOn a unit it goes off where they LAND, after this hit's shove. A payload may carry a payload of its own, to any depth, but never back round to an attack already in the chain.",
 		"payload_turns": "Which way the payload's shape faces. On, it faces the way this attack was going. Off, it lands as drawn, top of the grid to board north.\nOnly asked of an attack with no shape of its own: a shaped attack always turns its payloads the way it was travelling.",

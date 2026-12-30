@@ -46,7 +46,23 @@ static func check(attack: AttackData) -> Array[Dictionary]:
 	_check_carving_form(attack, found)
 	_check_carving_shoves_with_a_push(attack, found)
 	_check_effect_looks_match(attack, found)
+	_check_condition_is_read(attack, found)
 	return found
+
+
+# A condition nothing will read (#113). DEGRADES: the attack fires, it just gives less than its file says.
+static func _check_condition_is_read(attack: AttackData, found: Array[Dictionary]) -> void:
+	var name := attack.display_name if attack.display_name != "" else "This attack"
+	if attack.applies_state != Elemental.State.NONE and attack.heals:
+		_add(found, Severity.DEGRADES, "%s gives %s but heals, and a heal never gives a condition." % [
+			name, Elemental.state_display_name(attack.applies_state)])
+	var rules := Elemental.rules_of(attack.applies_state)
+	var has_number := rules != null and rules.own_amount() != 0
+	var carving := attack as TransmutationData
+	var form_amount := carving.empowered.state_amount if carving != null and carving.empowered != null else 0
+	if not has_number and (attack.state_amount != 0 or form_amount != 0):
+		_add(found, Severity.DEGRADES,
+			"%s sets a condition strength, but gives no condition that has one." % name)
 
 
 # A carving carries a body only with a Push (#1637, loosened by #1621: shoving is not Air's alone, so

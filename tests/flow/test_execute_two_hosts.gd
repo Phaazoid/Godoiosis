@@ -238,10 +238,20 @@ func _assert_tiles_as_planned(ran: Dictionary) -> void:
 
 
 # THE BODY HALF: the game's live units after the pass against the plan the game resolved before it.
-static func _body(hp: int, lifecycle: Unit.LifecycleState, cell: Vector2i, states: Array[Elemental.State]) -> String:
-	var sorted := states.duplicate()
+static func _body(hp: int, cell: Vector2i, body: UnitState) -> String:
+	var sorted := body.element_states.duplicate()
 	sorted.sort()
-	return "hp=%d %s cell=%s states=%s" % [hp, Unit.LifecycleState.keys()[lifecycle], cell, str(sorted)]
+	return "hp=%d %s cell=%s states=%s effects=%s" % [hp, Unit.LifecycleState.keys()[body.lifecycle_state], cell,
+			str(sorted), str(_effects_of(body.stat_effects))]
+
+
+# What each effect is, how long it has and how much it gives (#113): a state on its own says none of it.
+static func _effects_of(held: Array[StatEffect]) -> Array[String]:
+	var effects: Array[String] = []
+	for effect in held:
+		effects.append("%s:%d:%d" % [effect.source_name, effect.turns_remaining, effect.amount])
+	effects.sort()
+	return effects
 
 
 func _assert_bodies_as_planned(ran: Dictionary) -> void:
@@ -252,9 +262,8 @@ func _assert_bodies_as_planned(ran: Dictionary) -> void:
 			continue
 		var unit := held as Unit
 		var body := PlanResolver.state_of(unit, plan.hypo)
-		var want := _body(body.get_current_hp(), body.lifecycle_state, PlanResolver.projected_position(unit, plan.hypo),
-				body.element_states)
-		var got := _body(unit.get_current_hp(), unit.lifecycle_state, unit.movement.cell, unit.element_states)
+		var want := _body(body.get_current_hp(), PlanResolver.projected_position(unit, plan.hypo), body)
+		var got := _body(unit.get_current_hp(), unit.movement.cell, unit.state)
 		assert_str(got).override_failure_message(
 				"the unit loaded at %s left the pass as %s; the plan said %s" % [at, got, want]).is_equal(want)
 
@@ -270,10 +279,7 @@ static func _picture(units: Dictionary, cell: Vector2i) -> String:
 		cell_of[units[at]] = at
 	var states: Array[Elemental.State] = unit.element_states.duplicate()
 	states.sort()
-	var effects: Array[String] = []
-	for effect in unit.stat_effects:
-		effects.append("%s:%d" % [effect.source_name, effect.turns_remaining])
-	effects.sort()
+	var effects := _effects_of(unit.stat_effects)
 	var guard := "none"
 	if unit.guard != null:
 		guard = "spent=%s ward=%s" % [unit.guard.spent, cell_of.get(unit.guard.ward, "?") if is_instance_valid(unit.guard.ward) else "gone"]
@@ -1398,3 +1404,181 @@ func test_a_fire_wall_on_ground_that_is_not_fuel() -> void:
 		assert_int(_sess.terrain_states.turns_remaining(cell, Terrain.TileState.BURNING)).override_failure_message(
 				"the headless wall at %s is not on the attack's life" % cell).is_equal(life)
 	_assert_hosts_agree(ran)
+
+
+# --- conditions (#113) ---------------------------------------------------------------------------
+# What a held condition does to a pass, planned and played alike: _assert_hosts_agree now compares each
+# effect's clock and amount too. Every expectation is read off the condition's own file.
+
+const ARMOR := Elemental.State.STONE_ARMOR
+const RING := Elemental.State.AQUA_RING
+const WIND := Elemental.State.WIND_WALKER
+const GIVER_AT := Vector2i(1, 1)   # ...and the walker, in the walking cases
+const HOLDER_AT := Vector2i(2, 1)
+
+
+# A damageless cast on an ally: `more` on top of the condition's own strength, so the amount has to travel.
+func _gives(state: Elemental.State, more := 3) -> WeaponAttackData:
+	var attack := _blow(1)
+	attack.deals_no_damage = true
+	attack.hits_allies = true
+	attack.applies_state = state
+	attack.state_amount = Elemental.rules_of(state).own_amount() + more
+	return attack
+
+
+# One attacker, one target already holding `state`, and one blow of `kind` between them.
+func _struck_holding(tag: String, state: Elemental.State, kind: AttackData.Kind, power: int, revved := false) -> Dictionary:
+	var path := _author(tag, func() -> void:
+		var blow := _blow(power)
+		blow.damage_kind = kind
+		blow.can_counter = false
+		_arm(_spawn(PLAYER, GIVER_AT), blow)
+		_spawn(ENEMY, HOLDER_AT))
+	return await _run(path, [{"verb": "attack", "from": GIVER_AT, "at": HOLDER_AT}], func(units: Dictionary) -> void:
+		(units[HOLDER_AT] as Unit).add_element_state(state)
+		if revved:
+			var saw := (units[GIVER_AT] as Unit).get_equipped_weapon() as ChainswordWeaponInstance
+			saw.rev()
+			assert_bool(saw.ignores_def()).override_failure_message("fixture: the saw is not revved").is_true())
+
+
+func _hit_on(ran: Dictionary, at: Vector2i) -> ResolvedOutcome:
+	for attack in (ran.plan as ResolvedPlan).attacks:
+		if attack.target == ran.game[at]:
+			return attack.resolved
+	assert_bool(false).override_failure_message("fixture: nothing in the plan hit %s" % at).is_true()
+	return null
+
+
+# THE AMOUNT TRAVELS: an authored strength reaches the body in both hosts as the plan said it.
+func test_a_condition_is_given_at_the_strength_planned() -> void:
+	var path := _author("condition_cast", func() -> void:
+		_arm(_spawn(PLAYER, GIVER_AT), _gives(ARMOR))
+		_spawn(PLAYER, HOLDER_AT))
+
+	var ran: Dictionary = await _run(path, [{"verb": "attack", "from": GIVER_AT, "at": HOLDER_AT}])
+
+	var want := Elemental.rules_of(ARMOR).own_amount() + 3
+	assert_int(_hit_on(ran, HOLDER_AT).state_amounts.get(ARMOR, 0)).is_equal(want)
+	assert_int(_hit_on(ran, HOLDER_AT).damage).is_equal(0)
+	for host: String in ["game", "play"]:
+		assert_int((ran[host][HOLDER_AT] as Unit).state.get_state_def()).override_failure_message(
+				"the %s host's armor is not the strength planned" % host).is_equal(want)
+	_assert_hosts_agree(ran)
+
+
+func test_a_blunt_hit_meets_the_armor_and_then_breaks_it() -> void:
+	var ran: Dictionary = await _struck_holding("armor_blunt", ARMOR, AttackData.Kind.BLUNT, 9)
+	var hit := _hit_on(ran, HOLDER_AT)
+	assert_int(hit.mitigation).override_failure_message("the armor did not count against the hit that broke it") \
+		.is_equal(Elemental.rules_of(ARMOR).own_amount())
+	assert_bool(hit.states_removed.has(ARMOR)).is_true()
+	assert_bool((ran.game[HOLDER_AT] as Unit).element_states.has(ARMOR)).is_false()
+	_assert_hosts_agree(ran)
+
+
+# "A damaging hit" is what the attack IS, not what got through.
+func test_a_blunt_hit_the_armor_swallows_whole_still_breaks_it() -> void:
+	var ran: Dictionary = await _struck_holding("armor_swallows", ARMOR, AttackData.Kind.BLUNT, -20)
+	assert_int(_hit_on(ran, HOLDER_AT).damage).override_failure_message("fixture: something got through").is_equal(0)
+	assert_bool((ran.game[HOLDER_AT] as Unit).element_states.has(ARMOR)).is_false()
+	_assert_hosts_agree(ran)
+
+
+func test_a_pierce_leaves_the_armor_standing() -> void:
+	var ran: Dictionary = await _struck_holding("armor_pierce", ARMOR, AttackData.Kind.PIERCE, 9)
+	assert_bool((ran.game[HOLDER_AT] as Unit).element_states.has(ARMOR)).is_true()
+	_assert_hosts_agree(ran)
+
+
+func test_a_slash_does_nothing_to_a_ringed_unit_even_from_a_revved_saw() -> void:
+	var ran: Dictionary = await _struck_holding("ring_slash", RING, AttackData.Kind.SLASH, 9, true)
+	var hit := _hit_on(ran, HOLDER_AT)
+	assert_bool(hit.kind_immune).is_true()
+	assert_int(hit.damage).is_equal(0)
+	assert_bool((ran.game[HOLDER_AT] as Unit).element_states.has(RING)).is_true()
+	_assert_hosts_agree(ran)
+
+
+func test_a_blunt_hit_lands_on_a_ringed_unit() -> void:
+	var ran: Dictionary = await _struck_holding("ring_blunt", RING, AttackData.Kind.BLUNT, 9)
+	assert_bool(_hit_on(ran, HOLDER_AT).kind_immune).is_false()
+	assert_int(_hit_on(ran, HOLDER_AT).damage).is_greater(0)
+	_assert_hosts_agree(ran)
+
+
+# THE REFRESH: the source is beside the MIDDLE of the walk, neither end of it.
+func test_walking_past_its_source_starts_the_armor_over() -> void:
+	var path := _author("armor_refresh", func() -> void:
+		game.vein_field.set_kind(Vector2i(3, 0), Vein.Kind.EARTH)
+		_spawn(PLAYER, GIVER_AT))
+	var strong := Elemental.rules_of(ARMOR).own_amount() + 1
+
+	var ran: Dictionary = await _run(path, [{"verb": "move", "from": GIVER_AT, "to": Vector2i(5, 1)}],
+			func(units: Dictionary) -> void:
+				(units[GIVER_AT] as Unit).add_element_state(ARMOR, 0, strong)
+				(units[GIVER_AT] as Unit).tick_stat_effects())
+
+	for host: String in ["game", "play"]:
+		var effect := (ran[host][GIVER_AT] as Unit).state.effect_of(ARMOR)
+		assert_int(effect.turns_remaining).override_failure_message(
+				"the %s host's walk past the vein did not start the clock over" % host) \
+			.is_equal(Elemental.default_turns(ARMOR))
+		assert_int(effect.amount).is_equal(strong)
+	_assert_hosts_agree(ran)
+
+
+func test_a_walk_past_no_source_leaves_the_clock_alone() -> void:
+	var path := _author("armor_no_source", func() -> void: _spawn(PLAYER, GIVER_AT))
+	var ran: Dictionary = await _run(path, [{"verb": "move", "from": GIVER_AT, "to": Vector2i(5, 1)}],
+			func(units: Dictionary) -> void:
+				(units[GIVER_AT] as Unit).add_element_state(ARMOR)
+				(units[GIVER_AT] as Unit).tick_stat_effects())
+	assert_int((ran.game[GIVER_AT] as Unit).state.effect_of(ARMOR).turns_remaining) \
+		.is_equal(Elemental.default_turns(ARMOR) - 1)
+	_assert_hosts_agree(ran)
+
+
+func test_a_walk_spends_the_wind() -> void:
+	var path := _author("wind_spent", func() -> void: _spawn(PLAYER, GIVER_AT))
+	var ran: Dictionary = await _run(path, [{"verb": "move", "from": GIVER_AT, "to": Vector2i(3, 1)}],
+			func(units: Dictionary) -> void: (units[GIVER_AT] as Unit).add_element_state(WIND))
+	assert_bool((ran.game[GIVER_AT] as Unit).element_states.has(WIND)).is_false()
+	_assert_hosts_agree(ran)
+
+
+# The walk's own end, against a shot that lands in the middle of it. The blunt shot breaks armor the walk
+# had already carried past its source, so the end must not bring it back; the pierce leaves it to refresh.
+func test_a_shot_mid_walk_lands_before_the_walks_end() -> void:
+	for kind: AttackData.Kind in [AttackData.Kind.BLUNT, AttackData.Kind.PIERCE]:
+		var watcher_at := Vector2i(4, 3)
+		var crossing := Vector2i(4, 1)
+		var path := _author("armor_mid_walk_%d" % kind, func() -> void:
+			game.vein_field.set_kind(Vector2i(2, 0), Vein.Kind.EARTH)
+			_spawn(PLAYER, GIVER_AT)
+			var shot := _blow(9)
+			shot.damage_kind = kind
+			shot.max_range = 2
+			shot.can_overwatch = true
+			_arm(_spawn(ENEMY, watcher_at), shot))
+
+		var ran: Dictionary = await _run(path, [{"verb": "move", "from": GIVER_AT, "to": Vector2i(5, 1)}],
+				func(units: Dictionary) -> void:
+					var walker := units[GIVER_AT] as Unit
+					walker.add_element_state(ARMOR)
+					walker.add_element_state(WIND)
+					walker.tick_stat_effects()
+					var watcher := units[watcher_at] as Unit
+					watcher.arm_watch(watcher_at, crossing, [crossing] as Array[Vector2i], watcher.overwatch_attacks()[0]))
+
+		assert_int((ran.plan as ResolvedPlan).watch_shots.size()).override_failure_message("fixture: no shot was fired").is_equal(1)
+		var walker := ran.game[GIVER_AT] as Unit
+		var broken := kind == AttackData.Kind.BLUNT
+		assert_bool(walker.element_states.has(ARMOR)).is_equal(not broken)
+		if not broken:
+			assert_int(walker.state.effect_of(ARMOR).turns_remaining).is_equal(Elemental.default_turns(ARMOR))
+		assert_bool(walker.element_states.has(WIND)).is_false()
+		_assert_hosts_agree(ran)
+		sm.clear_board()
+		await await_idle_frame()

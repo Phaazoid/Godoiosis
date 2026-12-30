@@ -191,13 +191,14 @@ func has_stat_effect_from(source: String) -> bool:
 			return true
 	return false
 
-# The element-state doors own the paired-StatEffect lockstep (Elemental.paired_stat_mods): the
-# marker answers "is it chilled", the effect carries the stat change and the clock. The two
+# The element-state doors own the paired-StatEffect lockstep (Elemental.carries_effect): the
+# marker answers "is it chilled", the effect carries the stat change, the amount and the clock. The two
 # restore paths (ScenarioUnitEntry.apply_unit_state, Unit.restore_stat_effects) bypass these doors
 # on purpose — a restore replays the RESULT, and both sides round-trip verbatim.
-# `turns` overrides the state's default clock (0 = default); only paired states read it.
+# `turns` overrides the state's default clock and `amount` its own number (0 = the file's); only paired
+# states read them.
 # An exclusive state (#1092) is refused while its winner is held, and strips its loser on arrival.
-func add_element_state(element_state: Elemental.State, turns: int = 0) -> bool:
+func add_element_state(element_state: Elemental.State, turns: int = 0, amount: int = 0) -> bool:
 	if element_state == Elemental.State.NONE or Elemental.is_blocked(element_states, element_state):
 		return false
 	var moved := false
@@ -205,28 +206,107 @@ func add_element_state(element_state: Elemental.State, turns: int = 0) -> bool:
 		moved = remove_element_state(beaten) or moved
 	if not element_states.has(element_state):
 		element_states.append(element_state)
-	return _apply_paired_effect(element_state, turns) or moved
+	return _apply_paired_effect(element_state, turns, amount) or moved
 
 func remove_element_state(element_state: Elemental.State) -> bool:
 	element_states.erase(element_state)
-	if Elemental.paired_stat_mods(element_state).is_empty():
+	if not Elemental.carries_effect(element_state):
 		return false
 	return remove_stat_effects_from(Elemental.state_effect_source(element_state))
 
-func _apply_paired_effect(element_state: Elemental.State, turns: int) -> bool:
-	var mods := Elemental.paired_stat_mods(element_state)
-	if mods.is_empty():
+func _apply_paired_effect(element_state: Elemental.State, turns: int, amount: int) -> bool:
+	var rules := Elemental.rules_of(element_state)
+	if rules == null:
 		return false
 	var source := Elemental.state_effect_source(element_state)
 	var requested: int = turns if turns > 0 else Elemental.default_turns(element_state)
-	# A re-application refreshes, never stacks: one effect, whichever clock runs longer. ONE settle,
+	var given: int = amount if amount != 0 else rules.own_amount()
+	# A re-application refreshes, never stacks: one effect, whichever clock runs longer and whichever
+	# amount is larger. ONE settle,
 	# after the swap (#1586): settling between the halves judged a body without the effect and
 	# stripped a ceiling piece the unit could still wear.
 	for effect in stat_effects:
-		if effect.source_name == source and effect.turns_remaining > requested:
+		if effect.source_name != source:
+			continue
+		if requested != StatEffect.PERMANENT and effect.turns_remaining > requested:
 			requested = effect.turns_remaining
+		if absi(effect.amount) > absi(given):
+			given = effect.amount
 	_drop_effects_from(source)
-	return apply_stat_effect(StatEffect.make(source, mods, requested))
+	return apply_stat_effect(StatEffect.make(source, rules.stat_mods, requested, given))
+
+# --- What the held states do (#113) ---
+# Each reads the state's file through Elemental.rules_of, so a state nobody holds costs nothing.
+
+# The effect a held state is paired with, or null.
+func effect_of(element_state: Elemental.State) -> StatEffect:
+	if not element_states.has(element_state):
+		return null
+	var source := Elemental.state_effect_source(element_state)
+	for effect in stat_effects:
+		if effect.source_name == source:
+			return effect
+	return null
+
+# The held effects giving Defence, one per state, and those giving movement: the sums below and the unit
+# panel's itemized lines are one walk (gear_terms' shape), so they cannot disagree.
+func state_def_terms() -> Array[StatEffect]:
+	return _amount_terms(true)
+
+func state_mov_terms() -> Array[StatEffect]:
+	return _amount_terms(false)
+
+func _amount_terms(defence: bool) -> Array[StatEffect]:
+	var terms: Array[StatEffect] = []
+	for held in element_states:
+		var rules := Elemental.rules_of(held)
+		if rules == null or rules.own_amount() == 0 or (rules.def_bonus != 0) != defence:
+			continue
+		var effect := effect_of(held)
+		if effect != null:
+			terms.append(effect)
+	return terms
+
+# The Defence the held states give: RulesService.def_breakdown's third term.
+func get_state_def() -> int:
+	return _sum_amounts(state_def_terms())
+
+# ...and the movement, get_mov's last term.
+func get_state_mov() -> int:
+	return _sum_amounts(state_mov_terms())
+
+static func _sum_amounts(terms: Array[StatEffect]) -> int:
+	var total := 0
+	for effect in terms:
+		total += effect.amount
+	return total
+
+# Does damage of this kind do nothing to this body? is_immune_to's twin for how a blow ARRIVES: that one
+# strips an element's effects, this one the damage.
+func is_immune_to_kind(kind: AttackData.Kind) -> bool:
+	for held in element_states:
+		var rules := Elemental.rules_of(held)
+		if rules != null and rules.immune_kinds.has(kind):
+			return true
+	return false
+
+# The held states a blow of this kind ends. None for a hit that deals no damage, whose kind is NONE.
+func states_broken_by(kind: AttackData.Kind) -> Array[Elemental.State]:
+	var broken: Array[Elemental.State] = []
+	for held in element_states:
+		var rules := Elemental.rules_of(held)
+		if rules != null and rules.broken_by.has(kind):
+			broken.append(held)
+	return broken
+
+# The held states this body's next real walk ends.
+func states_spent_by_a_walk() -> Array[Elemental.State]:
+	var spent: Array[Elemental.State] = []
+	for held in element_states:
+		var rules := Elemental.rules_of(held)
+		if rules != null and rules.spent_by_move:
+			spent.append(held)
+	return spent
 
 # Gear you no longer qualify for comes OFF (#112). It stays in inventory — you're carrying it, just
 # not wearing it. Triggered by a buff lapsing, a debuff, or a maim. Two parallel clauses that can't
@@ -355,7 +435,11 @@ func get_current_hp() -> int:
 	return instance.get_current_hp()
 
 func get_mov() -> int:
-	return instance.get_mov(get_effective_stat(Stats.Stat.DEX), get_weight())
+	return _with_state_mov(instance.get_mov(get_effective_stat(Stats.Stat.DEX), get_weight()))
+
+# What the held states add (#113), after the leg throttle: a granted tile is a whole tile, on one leg too.
+func _with_state_mov(mov: int) -> int:
+	return maxi(1, mov + get_state_mov())
 
 # The body plus everything carried (#120). BLD is read EFFECTIVE so a job or a temporary effect can
 # move it; armor and the equipped weapon both live in `inventory`, so one sweep covers the gear.
@@ -400,7 +484,8 @@ func previewed_weight(candidate: Item, incoming: bool) -> int:
 # MOV reads both of the answers above (#1176): a piece can move DEX through its modifiers AND add mass,
 # so each goes through its own preview rather than this re-deriving either.
 func previewed_mov(candidate: Item, incoming: bool) -> int:
-	return instance.get_mov(previewed_stat(Stats.Stat.DEX, candidate), previewed_weight(candidate, incoming))
+	return _with_state_mov(instance.get_mov(previewed_stat(Stats.Stat.DEX, candidate),
+			previewed_weight(candidate, incoming)))
 
 
 # The substitution itself: [armor, weapons] with the candidate in whichever slot it fills
@@ -444,7 +529,8 @@ func get_effective_def() -> int:
 # wrong: a candidate plate moves its own def_power AND the CON the scaling reads, through its
 # stat_modifiers. Judging the new plate against the old plate's CON is the bug this shape prevents.
 func _def_for(armor: ArmorData, con: int) -> int:
-	# DEF is gear-only (stats.md); the CON math lives with the stat doctrine in Stats.
+	# This is the GEAR's DEF (stats.md); cover and the held states join it in RulesService.def_breakdown.
+	# The CON math lives with the stat doctrine in Stats.
 	if armor == null:
 		return 0
 	return Stats.armor_def(armor.def_power, con, armor.flat_def)

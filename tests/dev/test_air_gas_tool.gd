@@ -297,6 +297,66 @@ func _labels(root: Node) -> Array[String]:
 	return out
 
 
+# --- conditions (#113) ---------------------------------------------------------------------------
+
+# Every condition is listed, and its number, its clock and each of its rules moves what a holder reads.
+func test_a_condition_s_rows_move_what_its_holder_reads() -> void:
+	var listed := AirGasTool.conditions()
+	assert_bool(listed.is_empty()).override_failure_message("fixture: no condition has a rules file").is_false()
+	for state in listed:
+		var rules := Elemental.rules_of(state)
+		var disk := rules.duplicate(true) as StateRules
+		var page := _page()
+		page.show_entry(AirGasTool.STATE_ID + state)
+		var holder: Unit = H.spawn_unit(self, Team.Faction.PLAYER, Vector2i.ZERO)
+		var turns := 4 if rules.turns != 4 else 5
+		_slider_after(page, "Turns").value = turns
+		var clock := Elemental.default_turns(state)
+		var strength := rules.own_amount()
+		var number := "Defence" if rules.def_bonus != 0 else "Movement"
+		if strength != 0:
+			_slider_after(page, number).value = strength + 1
+		holder.add_element_state(state)
+		var given := holder.state.get_state_def() + holder.state.get_state_mov()
+		var kind := AttackData.Kind.FIRE
+		_check_after(page, "No damage from: fire").button_pressed = not disk.immune_kinds.has(kind)
+		var immune := holder.state.is_immune_to_kind(kind)
+		_check_after(page, "Broken by: fire").button_pressed = not disk.broken_by.has(kind)
+		var broken := holder.state.states_broken_by(kind).has(state)
+		_check_after(page, "Used up by a walk").button_pressed = not disk.spent_by_move
+		var spent := holder.state.states_spent_by_a_walk().has(state)
+		var picker := _option_after(page, "Kept up by")
+		picker.select(int(Elemental.Element.FIRE))
+		picker.item_selected.emit(int(Elemental.Element.FIRE))
+		var kept := rules.refreshed_by
+		_check_after(page, "Good for its holder").button_pressed = not disk.helps
+		var helps := rules.helps
+		var marked := page.has_unsaved_changes()
+		page._reset.pressed.emit()   # the disk's file back, every list included
+		var said := Elemental.state_display_name(state)
+		assert_int(clock).override_failure_message("%s: Turns" % said).is_equal(turns)
+		assert_int(given).override_failure_message("%s: %s" % [said, number]).is_equal(strength + 1 if strength != 0 else 0)
+		assert_bool(immune).override_failure_message("%s: No damage from" % said).is_equal(not disk.immune_kinds.has(kind))
+		assert_bool(broken).override_failure_message("%s: Broken by" % said).is_equal(not disk.broken_by.has(kind))
+		assert_bool(spent).override_failure_message("%s: Used up by a walk" % said).is_equal(not disk.spent_by_move)
+		assert_int(kept).override_failure_message("%s: Kept up by" % said).is_equal(Elemental.Element.FIRE)
+		assert_bool(helps).override_failure_message("%s: Good for its holder" % said).is_equal(not disk.helps)
+		assert_bool(marked).is_true()
+		for prop in ["turns", "def_bonus", "mov_bonus", "immune_kinds", "broken_by", "refreshed_by", "spent_by_move", "helps"]:
+			assert_that(rules.get(prop)).override_failure_message("%s: Reset left %s" % [said, prop]).is_equal(disk.get(prop))
+
+
+func _check_after(root: Node, label: String) -> CheckBox:
+	for node in root.find_children("*", "CheckBox", true, false):
+		if (node as CheckBox).text == label:
+			return node as CheckBox
+		for sibling in node.get_parent().get_children():
+			if sibling is Label and (sibling as Label).text == label:
+				return node as CheckBox
+	assert_bool(false).override_failure_message("the page drew no '%s' tick" % label).is_true()
+	return null
+
+
 # The slider in the row whose label reads `label`.
 func _slider_after(root: Node, label: String) -> HSlider:
 	for node in root.find_children("*", "Label", true, false):

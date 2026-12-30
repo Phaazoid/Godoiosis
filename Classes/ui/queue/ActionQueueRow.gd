@@ -37,6 +37,15 @@ const BADGE_VOID := "Void"
 const BADGE_HELD := "Held %d"       # #120: tiles of a shove the target's weight absorbed
 const BADGE_WIND := "Wind %+d"      # #1660: tiles the wind added to a shove, or took
 const BADGE_INSULATED := "Shrug"
+const BADGE_IMMUNE := BADGE_INSULATED   # #113: no damage of this kind. "Immune" is a pixel too wide
+const BADGE_STATE_BROKEN := "Broken"   # #113: a good condition this hit ends...
+const BADGE_STATE_SPENT := "Spent"     # ...and one this walk uses up
+# A state's chip is its name, unless the dock is too narrow for it: these are the short spellings (#113).
+const BADGE_STATES: Dictionary[Elemental.State, String] = {
+	Elemental.State.STONE_ARMOR: "Armor",
+	Elemental.State.AQUA_RING: "Ring",
+	Elemental.State.WIND_WALKER: "Walker",
+}
 const BADGE_VIAL := "Vial"
 const BADGE_TANK := "Tank"
 const BADGE_SPLIT := "Split"        # the dev's word (#367); one unit leaves its squad
@@ -213,6 +222,10 @@ static func side_ink(unit: Unit) -> Color:
 		friendly = not Team.is_enemy(unit.get_faction(), Team.Faction.PLAYER)
 	return QueueStyle.ink(QueueStyle.Role.READOUT_ALLY if friendly else QueueStyle.Role.READOUT_ENEMY)
 
+static func state_badge(state: Elemental.State) -> String:
+	return BADGE_STATES.get(state, Elemental.state_display_name(state))
+
+
 # The damage number's hover text (#424): the delivered kind, then the mitigation and why, then what the
 # board's air added (#1324). A heal or a utility hit has no kind, so it names only the air, which a
 # heal draws on too. Static and string-only so tests/ui can read it without a scene, the def_tooltip
@@ -224,6 +237,8 @@ static func damage_tip(outcome: ResolvedOutcome) -> String:
 		lines.append("%s damage" % kind.capitalize())
 		if outcome.worn_armor != null and not outcome.worn_armor.covers(outcome.kind):
 			lines.append("%s does not cover %s" % [outcome.worn_armor.display_name, kind])
+		if outcome.kind_immune:
+			lines.append("Immune to %s" % kind)
 		if outcome.mitigation > 0:
 			lines.append("DEF %d subtracted" % outcome.mitigation)
 	lines.append_array(Atmosphere.step_lines(outcome.air_steps))

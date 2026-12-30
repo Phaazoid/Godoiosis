@@ -8,4 +8,4 @@ func set_unit(unit: Unit, board: BoardContext = null) -> void:
 	if unit == null:
 		StateIcons.populate(self, [])
 		return
-	StateIcons.populate(self, GasRules.states_of(unit, board))
+	StateIcons.populate(self, GasRules.states_of(unit, board), unit.state)

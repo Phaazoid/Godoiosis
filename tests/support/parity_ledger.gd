@@ -311,6 +311,8 @@ static func outcome_fields() -> Dictionary:
 			"states_added": {"play": covered(SESSION, ".states_added"), "ai": covered(TACTICS, ".states_added")},
 			"states_removed": {"play": covered(SESSION, ".states_removed"), "ai": never(NOT_SCORED)},
 			"state_turns": {"play": never("the game's row shows the state, not its clock"), "ai": never(NOT_SCORED)},
+			"state_amounts": {"play": covered(SESSION, ".state_amounts"), "ai": never(NOT_SCORED)},
+			"kind_immune": {"play": covered(SESSION, ".kind_immune"), "ai": never(IN_DAMAGE)},
 			"popups": {"play": never("each popup has its own event line (insulated, holds, falls, drowns, void)"),
 					"ai": never(ANIMATION)},
 			"fired_reactions": {"play": covered(SESSION, ".fired_reactions"), "ai": never(IN_DAMAGE)},

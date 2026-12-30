@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="RuneData" format=3 uid="uid://cskpx3vvyjh52"]
+
+[ext_resource type="Script" uid="uid://bgbidu2bbf33l" path="res://Classes/alchemy/TransmutationData.gd" id="1_jba5o"]
+[ext_resource type="Resource" uid="uid://72b345y28y2x" path="res://Resources/TransmutationData/stone_armor.tres" id="2_n8iib"]
+[ext_resource type="Script" uid="uid://ckrp1phgirys0" path="res://Classes/alchemy/RuneData.gd" id="3_88tol"]
+
+[resource]
+script = ExtResource("3_88tol")
+size = 1
+inscriptions = Array[ExtResource("1_jba5o")]([ExtResource("2_n8iib")])
+temper = 5
+display_name = "Stone Armor Rune"
+weight = 1

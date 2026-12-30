@@ -7,6 +7,8 @@ roster, no objectives. File: `Scenarios/fixtures/RuneBench.tres`.
 
 **Since 2026-12-07 (later the same day), `woosh.tres` is retired**: it was a third copy of Gust. Noemie's copy is now named Wind Rune, so the bench holds 19 rune files' carvings. The tables below were measured with it named `woosh`; nothing it does changed.
 
+**Since 2026-12-29 ([#113](https://github.com/Phaazoid/Godoiosis/issues/113)) the south-west corner tries conditions**: three new runes on your side and two enemies to test them against. See *The conditions corner*. The measured tables below are from before it, and it was not re-measured; its three runes are not in the enemy's hands.
+
 ## What it is for
 
 Two halves on one board (the dev's ruling, 2026-12-07):
@@ -58,6 +60,22 @@ Every other carving "works anywhere". **Salve's source is the one that does not 
 essence exists only as a gas, and no tile, vein or weather makes it. The laid gas spreads and thins,
 but the fight kept adding more (casts in rounds 3 and 4 laid fresh essence), so the enemy's Salve
 never fizzled in six rounds. By round 6 every essence cell was thin.
+
+## The conditions corner
+
+A second squad of yours, "Conditions", stands on the grass west of the pool. All five units here have 60 max HP.
+
+| Unit | At | Holds | Casts |
+|---|---|---|---|
+| Isaac (leader) | (4,9) | Aqua Ring Rune | Aqua Ring: no slash damage, 3 turns; also leaves the target Wet |
+| Bram | (2,9) | Stone Armor Rune | Stone Armor: +2 Defence, 3 turns; +4 beside rock |
+| Noemie | (3,10) | Wind Walker Rune | Wind Walker: +1 movement until the next walk; +3 beside an air source |
+| Rebecca, enemy, Hold | (2,5) | Chainsword | her slash, for Aqua Ring |
+| Torv, enemy, Hold | (4,5) | Kinetic Mace | his blunt hit, for breaking Stone Armor |
+
+**The sources.** Rock: the west wall, x 0, so stand at x 1. Water: the pool, so stand at (5,10) or (5,11). Air: a vein at (3,12).
+
+**Stone Armor needs earth it can break where the caster stands.** Grass, tall grass, mud and limestone work. On bare stone floors, sand, clay, chalk and water it fizzles.
 
 ## The cast, and why
 
@@ -222,6 +240,8 @@ bars small but loses the six rounds.
 - **Walk Rebecca across the pool**: (7,9) to (7,12) in one move.
 - **End the turn and watch**: every rune casts within two rounds.
 
+- **Conditions:** cast Stone Armor on Isaac and read his Defence, then let Torv's mace hit him: the armor counts, then breaks. Cast Wind Walker on Bram, end the turn, and walk him to (1,10): his next cast is the +4 armor.
+
 ## What was not checked
 
 - **Nobody has played it by hand.**
@@ -244,6 +264,10 @@ A scratch script through the game's own doors:
   `set_sole_job` for the three jobs.
 
 Then `ScenarioManager.save_scenario(name, null, true)`.
+
+The conditions corner was added the same way on 2026-12-29: load, spawn, grant, hold, one vein, save. Saving again wrote the same bytes, and Check board had nothing to say.
+
+As first built:
 - **Check board:** no findings at all.
 - **Four load-and-save passes** wrote the same bytes.
 - **After a load:** 26 units, every caster holding its rune, the jobs, the archetypes, both veins, the
