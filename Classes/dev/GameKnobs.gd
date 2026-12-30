@@ -1909,6 +1909,9 @@ const CLASS_KNOBS: Array[Dictionary] = [
 	# centre is FOR, and thin rings read as a menu rather than as a pie chart. Paint fraction is the
 	# other half of that -- it narrows the drawn wedge WITHOUT moving a single hit boundary, since
 	# the sectors always tile the full circle whatever they paint.
+	{"group": "Ring: shape", "label": "Beside the unit", "static": "BESIDE_UNIT_OFFSET",
+		"script": ACTION_MENU_SCRIPT, "min": 0.0, "max": 430.0, "step": 5.0,
+		"tip": "How far right of the middle of the screen the ring opens when the camera is brought to its unit: after a move, on F, and from a click on a queue row. Too little and it covers the unit; too much and it reaches the action queue. A click on a unit still opens at the cursor. Shows on the next ring."},
 	{"group": "Ring: shape", "label": "Centre gap", "static": "RING_INNER_RADIUS",
 		"script": ACTION_MENU_SCRIPT, "min": 30.0, "max": 200.0, "step": 1.0,
 		"tip": "Radius from the unit's sprite out to the first ring of options. Wide enough that the sprite in the middle reads as the subject rather than as decoration."},
@@ -1937,6 +1940,9 @@ const CLASS_KNOBS: Array[Dictionary] = [
 	{"group": "Ring: readout", "label": "Readout panel", "static": "READOUT_BACKGROUND",
 		"script": ACTION_MENU_SCRIPT,
 		"tip": "The block behind the hovered slice's name and explanation, under the ring. It sits over a live board, so opacity here is legibility -- the first version had none and was painful to read."},
+	{"group": "Ring: readout", "label": "Readout max width", "static": "READOUT_MAX_WIDTH",
+		"script": ACTION_MENU_SCRIPT, "min": 200.0, "max": 600.0, "step": 2.0,
+		"tip": "The widest that block may get before its text wraps onto another line. Set so it stops short of the action queue when the ring opens beside a unit. Shows on the next ring."},
 	{"group": "Ring: readout", "label": "Readout border", "static": "READOUT_BORDER",
 		"script": ACTION_MENU_SCRIPT,
 		"tip": "The outline around that block. Enough to separate it from whatever is behind it."},
@@ -2650,6 +2656,8 @@ static func read_static(name: String) -> Variant:
 		"VOID_PLUMMET_SECONDS": return MovementComponent.VOID_PLUMMET_SECONDS
 		"READOUT_BACKGROUND": return ActionMenuController.READOUT_BACKGROUND
 		"READOUT_BORDER": return ActionMenuController.READOUT_BORDER
+		"READOUT_MAX_WIDTH": return ActionMenuController.READOUT_MAX_WIDTH
+		"BESIDE_UNIT_OFFSET": return ActionMenuController.BESIDE_UNIT_OFFSET
 		"READOUT_BORDER_WIDTH": return ActionMenuController.READOUT_BORDER_WIDTH
 		"READOUT_TITLE_COLOR": return ActionMenuController.READOUT_TITLE_COLOR
 		"READOUT_DETAIL_COLOR": return ActionMenuController.READOUT_DETAIL_COLOR
@@ -3627,6 +3635,12 @@ static func write_static(host: Node3D, name: String, value: Variant) -> void:
 			return
 		"READOUT_BORDER":
 			ActionMenuController.READOUT_BORDER = value
+			return
+		"READOUT_MAX_WIDTH":
+			ActionMenuController.READOUT_MAX_WIDTH = value
+			return
+		"BESIDE_UNIT_OFFSET":
+			ActionMenuController.BESIDE_UNIT_OFFSET = value
 			return
 		"READOUT_BORDER_WIDTH":
 			ActionMenuController.READOUT_BORDER_WIDTH = value

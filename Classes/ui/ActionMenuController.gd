@@ -46,6 +46,7 @@ const CENTRE_SPRITE_SEAT := 0.7
 const ARC_SAMPLES_PER_SLICE := 12
 const MIN_LABEL_FONT_SIZE := 8   # a shrunk label stops here; below it the name is not a readout
 const READOUT_PADDING := 8.0     # breathing room between the readout's text and its panel edge
+const READOUT_LINE_HEIGHT := 1.35   # one line's advance, in font sizes
 const CAUTION_SIZE := 0.95       # the caution mark's height, in font sizes
 const CAUTION_ADVANCE := 1.25    # the room the mark and its gap take before the reason, in font sizes
 const CENTRE_NAME_MARGIN := 4.0  # air the centre name keeps between itself and the disc's rim
@@ -54,6 +55,9 @@ const CENTRE_NAME_MARGIN := 4.0  # air the centre name keeps between itself and 
 # menu is transient -- there is no standing node for a knob to address, and nothing to re-apply
 # when one moves: the next open reads them. Same shape as MovementComponent.SHOVE_SLIDE_SPEED.
 #
+# How far right of mid-screen the ring opens when the camera is taking its unit there
+# (game._glide_and_open_ring): clear of the unit and its health blocks, and of the queue panel.
+static var BESIDE_UNIT_OFFSET := 230.0
 # The centre gap is deliberately WIDE and the bands deliberately THIN (dev call): the sprite is the
 # point of the centre, and thin rings read as menu rather than as pie chart.
 static var RING_INNER_RADIUS := 78.0
@@ -91,6 +95,10 @@ static var CENTRE_NAME_BASELINE := 44.0
 static var READOUT_BACKGROUND := Color(0.04, 0.05, 0.07, 0.94)
 static var READOUT_BORDER := Color(0.55, 0.62, 0.75, 0.7)
 static var READOUT_BORDER_WIDTH := 1.0
+# The panel's width at most, its padding included; a longer line wraps (MainActionMenu._entry, through
+# wrap_readout). Sized so that a ring BESIDE_UNIT_OFFSET off mid-screen keeps its readout short of the
+# action queue's panel (dev, 2026-12-29).
+static var READOUT_MAX_WIDTH := 358.0
 static var READOUT_TITLE_COLOR := Color(1, 1, 1, 1)
 static var READOUT_DETAIL_COLOR := Color(0.78, 0.82, 0.88, 1)
 # A wedge's TIMER count (#1045, the Chainsword's "2 turns"). A stock count ("4/6") wears the name's
@@ -584,41 +592,13 @@ func _draw_readout() -> void:
 	var node := selected_node()
 	if node.is_empty():
 		return
-	var font := _root.get_theme_default_font()
-	if font == null:
-		return
-	var font_size := _root.get_theme_default_font_size()
-
-	# Every line first, because the panel has to be sized before anything is drawn on it. The
-	# detail arrives already wrapped from MainActionMenu._entry -- the stored text IS the
-	# displayed text, so this only has to split it.
-	var lines: Array[String] = []
-	var title := String(node.get("name", ""))
-	if title != "":
-		lines.append(title)
-	# A greyed row's REASON (#1319, dev: "Caution symbol, whole thing in red"): MainActionMenu._entry
-	# marks where in the tooltip it starts, and every line from there is drawn in the refusal red.
-	var refused_at := lines.size() + int(node["refused_from"]) if node.has("refused_from") else -1
-	var detail := String(node.get("tooltip", ""))
-	if detail != "":
-		for line in detail.split("\n"):
-			lines.append(line)
-	if lines.is_empty():
-		return
-
-	var line_height := float(font_size) * 1.35
+	var font := readout_font()
+	var font_size := readout_font_size()
+	var lines := _readout_lines(node)
+	var refused_at := _refused_line(node)
+	var line_height := float(font_size) * READOUT_LINE_HEIGHT
 	var mark_room := float(font_size) * CAUTION_ADVANCE
-	var widest := 0.0
-	for i in range(lines.size()):
-		var width := font.get_string_size(lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size).x
-		widest = maxf(widest, width + (mark_room if i == refused_at else 0.0))
-
-	var top: float = _centre.y + _ring_radii(_levels.size() - 1).y + float(font_size)
-	var box := Rect2(
-		_centre.x - widest * 0.5 - READOUT_PADDING,
-		top - READOUT_PADDING,
-		widest + READOUT_PADDING * 2.0,
-		line_height * float(lines.size()) + READOUT_PADDING * 2.0)
+	var box := readout_box(node)
 	_root.draw_rect(box, READOUT_BACKGROUND, true)
 	if READOUT_BORDER_WIDTH > 0.0:
 		_root.draw_rect(box, READOUT_BORDER, false, READOUT_BORDER_WIDTH)
@@ -626,7 +606,7 @@ func _draw_readout() -> void:
 	# Solid, both of them (dev, round 3: "the transparency + lack of background hurts the eyes").
 	# The hierarchy between the name and its explanation is BRIGHTNESS, never alpha -- alpha is what
 	# made this hard to read in the first place.
-	var y := top + float(font_size)
+	var y := box.position.y + READOUT_PADDING + float(font_size)
 	var refused_ink := QueueStyle.ink(QueueStyle.Role.FRAME_REFUSED_TEXT)
 	for i in range(lines.size()):
 		if refused_at >= 0 and i >= refused_at:
@@ -643,6 +623,61 @@ func _draw_readout() -> void:
 			_draw_centred_line(font, font_size, lines[i], y,
 				READOUT_TITLE_COLOR if i == 0 else READOUT_DETAIL_COLOR)
 		y += line_height
+
+
+# What the readout says of `node`, line by line. The detail arrives already wrapped from
+# MainActionMenu._entry -- the stored text IS the displayed text, so this only has to split it.
+func _readout_lines(node: Dictionary) -> Array[String]:
+	var lines: Array[String] = [String(node.get("name", ""))]
+	var detail := String(node.get("tooltip", ""))
+	if detail != "":
+		for line in detail.split("\n"):
+			lines.append(line)
+	return lines
+
+
+# A greyed row's REASON (#1319, dev: "Caution symbol, whole thing in red"): MainActionMenu._entry marks
+# where in the tooltip it starts, and every line from there is drawn in the refusal red. -1 for none.
+static func _refused_line(node: Dictionary) -> int:
+	return 1 + int(node["refused_from"]) if node.has("refused_from") else -1
+
+
+# Where `node`'s readout is drawn, under the rings now open.
+func readout_box(node: Dictionary) -> Rect2:
+	var font_size := float(readout_font_size())
+	var lines := _readout_lines(node)
+	var refused_at := _refused_line(node)
+	var widest := 0.0
+	for i in range(lines.size()):
+		var width := readout_font().get_string_size(lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1.0,
+				readout_font_size()).x
+		widest = maxf(widest, width + (font_size * CAUTION_ADVANCE if i == refused_at else 0.0))
+	return Rect2(
+		_centre.x - widest * 0.5 - READOUT_PADDING,
+		_centre.y + _ring_radii(_levels.size() - 1).y + font_size - READOUT_PADDING,
+		widest + READOUT_PADDING * 2.0,
+		font_size * READOUT_LINE_HEIGHT * float(lines.size()) + READOUT_PADDING * 2.0)
+
+
+# `text` broken into lines the readout has the width for. A refusal leads with the caution mark, so its
+# lines get that much less.
+static func wrap_readout(text: String, refusal := false) -> String:
+	var room := READOUT_MAX_WIDTH - READOUT_PADDING * 2.0
+	if refusal:
+		room -= float(readout_font_size()) * CAUTION_ADVANCE
+	return UiText.wrap_px(text, readout_font(), readout_font_size(), room)
+
+
+# The font the readout is measured and drawn in: the project's own, which is what a bare Control draws
+# with too. Static because the menu wraps its rows before there is a ring to ask.
+static func readout_font() -> Font:
+	var theme := ThemeDB.get_project_theme()
+	return theme.default_font if theme != null and theme.has_default_font() else ThemeDB.fallback_font
+
+static func readout_font_size() -> int:
+	var theme := ThemeDB.get_project_theme()
+	return theme.default_font_size if theme != null and theme.has_default_font_size() \
+			else ThemeDB.fallback_font_size
 
 
 # The caution mark a refusal leads with (#1319): a filled triangle `size` tall standing on `base_left`,

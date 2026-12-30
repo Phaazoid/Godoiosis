@@ -7,7 +7,7 @@ its child [#49 Action Queue UX](https://github.com/Phaazoid/Godoiosis/issues/49)
 This is a *guidelines* doc, not a spec — it captures the principles we're holding the work to,
 plus the running order of the queue-UX checklist. Update it as items land.
 
-**Canon checked through #1649 (2026-11-09); only an entry trips a watch (#1654) folded in 2026-11-11; #1660 slice 2 (the wind leans on a shove) folded in 2026-11-12; #1657 (drowning becomes its own state) folded in 2026-11-12; #1319 slice 10 (two key hints in the top-right strip) folded in 2026-11-30; #1710 (an aim's squad lines take each squad's own side) folded in 2026-12-06; #965 (a Wounded unit bleeds) folded in 2026-12-25; #1094 (a unit in Crisis shows glowing veins) folded in 2026-12-26; #421 (the ring opens after a move), #724 (the pause menu's order) and #1044 (the kit slice says Attack) folded in 2026-12-28; #1776 (a finished unit wears a tick) folded in 2026-12-28; #1779 (an `Ashore` badge; the DOWN/DROWNING badge names the countdown that kills first) folded in 2026-12-28; the health cubes face the camera on purpose, and #229's panel half is closed, 2026-12-29.**
+**Canon checked through #1649 (2026-11-09); only an entry trips a watch (#1654) folded in 2026-11-11; #1660 slice 2 (the wind leans on a shove) folded in 2026-11-12; #1657 (drowning becomes its own state) folded in 2026-11-12; #1319 slice 10 (two key hints in the top-right strip) folded in 2026-11-30; #1710 (an aim's squad lines take each squad's own side) folded in 2026-12-06; #965 (a Wounded unit bleeds) folded in 2026-12-25; #1094 (a unit in Crisis shows glowing veins) folded in 2026-12-26; #421 (the ring opens after a move), #724 (the pause menu's order) and #1044 (the kit slice says Attack) folded in 2026-12-28; #1776 (a finished unit wears a tick) folded in 2026-12-28; #1779 (an `Ashore` badge; the DOWN/DROWNING badge names the countdown that kills first) folded in 2026-12-28; the health cubes face the camera on purpose, and #229's panel half is closed, 2026-12-29; #421's ring opens beside its unit and its readout is width-capped, 2026-12-29.**
 
 ## Principles
 
@@ -140,7 +140,7 @@ directly against `Classes/ui/queue/SquadActionQueueControl.gd` / `ActionQueueRow
 action."* The click SPENDS the order through the row's own X path (`game._on_queue_cancel_requested`,
 so a move takes its unit's main with it, move-before-main) and then opens the way back in: move
 planning for a move row (`begin_move_planning`, where right-click's re-plan goes), the unit's ring
-for anything else, at the view's centre because that is where the camera is taking the unit. The
+for anything else, beside where the camera is taking the unit (*It opens by itself after a move*). The
 spend is not a design preference but a precondition: the ring hides every main action while one is
 queued (`MainActionMenu.can_take_main_action`), so a ring opened over the live order offers only
 Inspect, and the spend must come BEFORE the ring opens because `build_tree` snapshots at open. A row
@@ -1602,15 +1602,27 @@ neither does a unit with no main action left (`MainActionMenu.can_take_main_acti
 gate). **Group Move does not**: several units have moved and none of them is the one to ask about.
 Right-click closes the ring and keeps the move.
 
-**The camera glides to where the unit will stand and the ring sits mid-screen.** The first build opened
+**The camera glides to where the unit will stand and the ring sits beside it.** The first build opened
 it at the cursor with the camera still; dev, on playing it (2026-12-28): *"it feels weird to not jump
 the camera to where the unit moved to, as well. Because now we're potentially opening menus in weird
-areas of the screen, instead of one normal position."* This is the squad cycle's shape
-(`focus_view_on`, then the ring at the middle), so there is no new camera path, and nothing moves when
-no ring opens. Clicking a unit yourself still opens at the cursor with the camera left alone.
+areas of the screen, instead of one normal position."* The second put it mid-screen, which is where the
+glide puts the unit. Dev, playing that (2026-12-29): *"It pops in the center of the screen, directly over
+the character you're trying to look at. This gets in the way, it needs to be off to the side somehow."* So
+it opens to the RIGHT of mid-screen, `ActionMenuController.BESIDE_UNIT_OFFSET` over, still the same spot
+every time. **All three doors that glide share it** (`game._glide_and_open_ring`): a queued move, F and
+Shift+F, and a queue-row click. Nothing moves when no ring opens, and clicking a unit yourself still opens
+at the cursor with the camera left alone.
 
-**The ring ignores the second half of the double click that opened it.** Mid-screen, the pointer is
-still over the tile, and since distance is discarded the second press picked whichever slice lay that
+- **Right, not left** (dev, from pictures of both). On the left an open Inspect panel is in the way, and a
+  pointer still resting on the unit points at Attack; on the right it points at Hold, which costs nothing.
+- **The readout wraps before it reaches the action queue.** Dev: *"We can adjust the boxes so their max
+  width doesn't allow it to overlap with the action queue."* `READOUT_MAX_WIDTH` caps every ring's readout,
+  measured in pixels of the font it draws in (`ActionMenuController.wrap_readout`), never in characters.
+- Both numbers are knobs (Game tab, Action ring). Zoomed in past roughly half the default distance, an open
+  submenu can touch the unit's health blocks; the menu itself does not.
+
+**The ring ignores the second half of the double click that opened it.** The ring is on its one spot and the
+pointer is still over the tile, and since distance is discarded the second press picked whichever slice lay that
 way, "Move" included, which starts the move over. Only a left press flagged `double_click` that is the
 FIRST press the ring receives is ignored: two quick picks inside it arrive flagged too, and count. It
 holds for every ring a click opens (`ActionMenuController._is_opening_double_click`).

@@ -317,7 +317,7 @@ func test_the_deploy_rings_rows_say_what_placing_does() -> void:
 	assert_int(rows.size()).override_failure_message(
 		"the ring should list every waiting unit, and lists %d of %d" % [rows.size(), waiting]) \
 		.is_equal(waiting)
-	var deploy_line := UiText.wrap(Glossary.short(Glossary.Term.DEPLOY))
+	var deploy_line := ActionMenuController.wrap_readout(Glossary.short(Glossary.Term.DEPLOY))
 	for row: Dictionary in rows:
 		assert_str(String(row.get("tooltip", ""))).override_failure_message(
 			"the row for %s does not read Deploy's line: %s" % [row.get("name", "?"), row.get("tooltip", "")]) \

@@ -755,6 +755,15 @@ func open_unit_ring(unit: Unit, cell: Vector2i, at: Vector2i) -> void:
 	show_selected_reach(unit)
 	main_action_menu.show_main_menu(unit, at)
 
+# The camera goes to the unit and its ring opens BESIDE it: the squad cycle, a queue-row click and a move
+# just queued. Never on mid-screen, where the glide puts the unit itself (dev, 2026-12-29: "directly
+# over the character you're trying to look at"). One spot for all three, wherever the unit was.
+func _glide_and_open_ring(unit: Unit) -> void:
+	focus_view_on(unit)
+	var beside := Vector2(ActionMenuController.BESIDE_UNIT_OFFSET, 0.0)
+	open_unit_ring(unit, unit.get_projected_destination(),
+			Vector2i(get_viewport().get_visible_rect().size / 2.0 + beside))
+
 # THE INFO CARD (#1105, dev: "Nothing on hover, at all... Clicking a tile brings up the full tile for
 # it"). One card, the last request wins; these are its three openers.
 
@@ -844,8 +853,7 @@ func cycle_squad_member(step: int) -> void:
 		return
 	main_action_menu.close_ring()
 	_leave_mode()
-	focus_view_on(next)
-	open_unit_ring(next, next.get_projected_destination(), Vector2i(get_viewport().get_visible_rect().size / 2.0))
+	_glide_and_open_ring(next)
 
 
 # Who the cycle starts from: the selected unit, while it is still one the player could command.
@@ -956,8 +964,8 @@ func _click_choosing_move(cell: Vector2i) -> void:
 
 # A queued move opens that unit's ring, by the door a click on the unit takes (#421, dev 2026-12-27:
 # most turns want a main action next). The camera glides to where the unit will stand and the ring sits
-# mid-screen, the squad cycle's shape, so it comes up in one place wherever the tile was (dev,
-# 2026-12-28). Called after exit_current_mode, which drops the
+# beside it, so it comes up in one place wherever the tile was (dev, 2026-12-28). Called after
+# exit_current_mode, which drops the
 # selection this sets again. Not when the ring could offer no main action, as when a unit re-plans its
 # move behind an attack it already queued; not in dev mode, which is where the board then rests. Group
 # Move never comes here: several units have moved, and none of them is the one to ask about.
@@ -966,8 +974,7 @@ func _open_ring_after_move(unit: Unit) -> void:
 		return
 	if game_state != GameState.IDLE or not main_action_menu.can_take_main_action(unit):
 		return
-	focus_view_on(unit)
-	open_unit_ring(unit, unit.get_projected_destination(), Vector2i(get_viewport().get_visible_rect().size / 2.0))
+	_glide_and_open_ring(unit)
 
 func _click_choosing_group_move(cell: Vector2i) -> void:
 	var leader := selected_unit
@@ -1190,7 +1197,7 @@ func can_control(unit: Unit) -> bool:
 # Bring the view back to `unit` (#471). The action ring does NOT lock the board, so the player can
 # pan anywhere while it is open — and a COMMITTED order is about the unit, not about wherever the
 # camera drifted to. Of the ring's two ways out only a terminal pick calls this: backing out
-# deliberately leaves the view where the player put it. The doors that open a ring mid-screen call it
+# deliberately leaves the view where the player put it. The doors that open a ring by a glide call it
 # too: a queue row, the squad cycle, and a move just queued (#421).
 #
 # The PROJECTED destination, not movement.cell. That is already what every gate and every pick
@@ -1600,8 +1607,8 @@ func _on_queue_cancel_requested(display_action: BaseAction):
 # to requeue that action"). It SPENDS the order through the X's own path, the #417 rule -- the ring
 # hides every main action while one is queued, so a ring opened over the order could offer nothing
 # to requeue it with. Then the view goes to the unit and its way back in opens: move planning for a
-# move (dev: straight there, as right-click's re-plan does), the ring for anything else, at the
-# view's centre because that is where the camera is taking the unit. A row that is not an order has
+# move (dev: straight there, as right-click's re-plan does), the ring for anything else, beside
+# where the camera is taking the unit. A row that is not an order has
 # nothing to spend, so the click only looks -- except a HOLD (#1158): no order, but the unit's move
 # slot, empty, so it re-plans like any move row, main action included.
 func _on_queue_row_clicked(action: BaseAction) -> void:
@@ -1617,12 +1624,12 @@ func _on_queue_row_clicked(action: BaseAction) -> void:
 		return
 	# BEFORE the ring: build_tree snapshots the options at open.
 	_on_queue_cancel_requested(action)
-	focus_view_on(unit)
 	if action.action_type == BaseAction.ActionType.MOVE:
+		focus_view_on(unit)
 		select_unit(unit, unit.movement.cell)
 		begin_move_planning(unit)
 		return
-	open_unit_ring(unit, unit.get_projected_destination(), Vector2i(get_viewport().get_visible_rect().size / 2.0))
+	_glide_and_open_ring(unit)
 
 func _cancel_stored_main_action(unit: Unit, squad: Squad) -> void:
 	for action in squad.action_queue.duplicate():

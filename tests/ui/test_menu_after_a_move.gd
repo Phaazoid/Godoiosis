@@ -1,6 +1,6 @@
 # The action ring opens by itself once a move is QUEUED (#421, dev 2026-12-27), so the usual next
 # order costs one click fewer. The camera is asked to look at where the unit will stand, and the ring
-# sits mid-screen. Its Hold slice, for a unit that only wanted to move, is the second half of this file.
+# sits beside it (tests/ui/test_ring_beside_the_unit.gd owns the spot). Its Hold slice, for a unit that only wanted to move, is the second half of this file.
 #
 # Every case drives the real gesture: press Move on the ring, then click a tile. Picking a row fires
 # game.clear_selection() on the way INTO the mode (ActionMenuController emits `cancelled` before
@@ -92,10 +92,6 @@ func _plan(unit: Unit, label := "Move") -> void:
 	_looks.clear()
 
 
-func _mid_screen() -> Vector2:
-	return (game.get_viewport().get_visible_rect().size / 2.0).floor()
-
-
 # A left click through the WINDOW, down to the ring (test_execute_refusal's way in), at a point of the
 # game's own 1280x720. Handing it to the game view directly never arrives.
 func _mouse_click(at: Vector2, double_click := false) -> void:
@@ -137,16 +133,14 @@ func test_a_queued_move_opens_the_units_ring() -> void:
 	assert_int(game.game_state).is_equal(game.GameState.TILE_SELECTED)
 
 
-# One place on screen wherever the tile was, over the tile the unit will stand on (dev, 2026-12-28).
-func test_the_camera_goes_to_the_move_and_the_ring_sits_mid_screen() -> void:
+# Once, and to where the unit will stand (dev, 2026-12-28).
+func test_the_camera_goes_to_the_move() -> void:
 	var unit := _spawn_player(START)
 	await _plan(unit)
 	game._on_left_click(DEST)
-	await await_idle_frame()   # the ring clamps itself onto the screen a frame after it opens
 
 	assert_array(_looks).override_failure_message(
 			"the camera was asked to look at %s, not once at the move's tile" % [_looks]).is_equal([DEST])
-	assert_vector(MenuDrive.controller_of(game)._centre).is_equal(_mid_screen())
 
 
 func test_clicking_a_unit_yourself_leaves_the_camera_alone() -> void:
@@ -157,7 +151,7 @@ func test_clicking_a_unit_yourself_leaves_the_camera_alone() -> void:
 	assert_array(_looks).override_failure_message("a click on the unit moved the camera").is_empty()
 
 
-# The ring is mid-screen and the pointer is still on the tile, so the second press of a double click
+# The ring is on its one spot and the pointer is still on the tile, so the second press of a double click
 # would pick whichever slice lies that way. Every direction, because some slice lies in each.
 func test_the_second_half_of_the_opening_double_click_picks_nothing() -> void:
 	var unit := _spawn_player(START)
@@ -166,7 +160,7 @@ func test_the_second_half_of_the_opening_double_click_picks_nothing() -> void:
 		game._on_left_click(DEST)
 		await await_idle_frame()
 		var ring := MenuDrive.controller_of(game)
-		await _mouse_click(_mid_screen() + way * 300.0, true)
+		await _mouse_click(ring.centre() + way * 200.0, true)
 
 		assert_object(MenuDrive.controller_of(game)).override_failure_message(
 				"a press toward %s closed the ring or picked from it" % way).is_same(ring)
