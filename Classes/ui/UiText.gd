@@ -28,20 +28,31 @@ const TOOLTIP_WIDTH := 56   # characters per line; playtest-tunable
 static func wrap(text: String, width: int = TOOLTIP_WIDTH) -> String:
 	if width <= 0 or text == "":
 		return text
+	return _wrap_lines(text, func(line: String) -> bool: return line.length() <= width)
+
+# The same wrap to a width in PIXELS, for a surface that must stop short of another (the ring's readout
+# and the queue panel). A character count cannot promise that: how wide a line draws is the font's.
+static func wrap_px(text: String, font: Font, font_size: int, max_px: float) -> String:
+	if max_px <= 0.0 or text == "":
+		return text
+	return _wrap_lines(text, func(line: String) -> bool:
+		return font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size).x <= max_px)
+
+static func _wrap_lines(text: String, fits: Callable) -> String:
 	var out: Array[String] = []
 	for paragraph in text.split("\n"):
-		out.append(_wrap_line(paragraph, width))
+		out.append(_wrap_line(paragraph, fits))
 	return "\n".join(out)
 
-static func _wrap_line(line: String, width: int) -> String:
-	if line.length() <= width:
+static func _wrap_line(line: String, fits: Callable) -> String:
+	if fits.call(line):
 		return line
 	var wrapped: Array[String] = []
 	var current := ""
 	for word in line.split(" ", false):
 		if current == "":
 			current = word
-		elif current.length() + 1 + word.length() <= width:
+		elif fits.call(current + " " + word):
 			current += " " + word
 		else:
 			wrapped.append(current)

@@ -2022,7 +2022,7 @@ func _center_on_pointer() -> void:
 
 # THE recentre, and the one answer to "put the rig over this cell": SPACE above, and everything that
 # arrives as game.view_focus_requested -- #471's return to the acting unit, the doors that open a ring
-# mid-screen (a queue row, the squad cycle, a queued move), an objectives row. A GLIDE since #520 --
+# beside its unit (a queue row, the squad cycle, a queued move), an objectives row. A GLIDE since #520 --
 # all of it is board play, which is exactly the scope the dev put the never-teleport rule at
 # (2026-08-27: "that only applies while we're on the map"). It snapped until then because the rig smoothed yaw and
 # distance but not position; now it smooths all three.

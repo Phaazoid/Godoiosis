@@ -93,8 +93,8 @@ fov = 30.0
 
 [node name="UnitLight" type="DirectionalLight3D" parent="CameraRig" unique_id=1377408215]
 light_energy = 0.0005
-light_negative = true
 light_volumetric_fog_energy = 0.0
+light_negative = true
 light_specular = 0.0
 light_cull_mask = 2
 sky_mode = 1

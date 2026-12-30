@@ -365,19 +365,18 @@ func _entry(name: String, blocked_reason: String = "", detail: String = "") -> D
 	var entry := {"name": name}
 	var lines: Array[String] = []
 	if detail != "":
-		lines.append(detail)
+		lines.append(ActionMenuController.wrap_readout(detail))
 	if blocked_reason != "":
 		entry["disabled"] = true
 		# Which of the tooltip's lines are the REASON (#1319): the readout draws them in the refusal
-		# red behind a caution mark. UiText.wrap wraps line by line, so the detail's own wrapped
-		# count is where the reason starts in the joined text.
-		entry["refused_from"] = UiText.wrap(detail).split("\n").size() if detail != "" else 0
-		lines.append(blocked_reason)
+		# red behind a caution mark, which is room its text does not get.
+		entry["refused_from"] = lines[0].split("\n").size() if detail != "" else 0
+		lines.append(ActionMenuController.wrap_readout(blocked_reason, true))
 	if not lines.is_empty():
 		# Wrapped HERE, not at draw time: the stored string is what the player reads, so wrapping
 		# it later would leave the row holding one form and showing another. Godot's own tooltips
 		# never autowrapped either, which is why this call has always had to exist somewhere.
-		entry["tooltip"] = UiText.wrap("\n".join(lines))
+		entry["tooltip"] = "\n".join(lines)
 	return entry
 
 # One attack's menu row. Law #2: an unfireable pick (a sprung weapon, #73; a dry magazine, #84; an

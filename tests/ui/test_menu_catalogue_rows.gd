@@ -209,7 +209,7 @@ func test_a_greyed_row_marks_where_its_reason_starts() -> void:
 	assert_str(reason).override_failure_message("fixture: Inferno is greyed for no reason").is_not_empty()
 	var from := int(inferno["refused_from"])
 	assert_int(from).is_less(lines.size())
-	assert_str("\n".join(lines.slice(from))).is_equal(UiText.wrap(reason))
+	assert_str("\n".join(lines.slice(from))).is_equal(ActionMenuController.wrap_readout(reason, true))
 	assert_bool(_row_named(rows, "Ember").has("refused_from")).override_failure_message(
 		"a pickable row claims a refusal").is_false()
 
@@ -229,8 +229,8 @@ func test_an_enabled_row_still_carries_its_readout() -> void:
 	assert_str(_tooltip(ember)).contains("Damage")
 
 
-# The tooltip law (visual-clarity #1): Godot tooltips don't autowrap, so every rendered one must
-# already be in wrapped form. Valid as an equality check because UiText.wrap is idempotent.
+# The tooltip law (visual-clarity #1): nothing wraps at draw time, so every rendered row must already be
+# in the readout's own wrapped form. Valid as an equality check because the wrap is idempotent.
 func test_every_rendered_tooltip_is_wrapped() -> void:
 	var alch := _alchemist_with_a_partial_rune()
 
@@ -240,7 +240,7 @@ func test_every_rendered_tooltip_is_wrapped() -> void:
 		if _tooltip(row) != "":
 			assert_str(_tooltip(row)) \
 				.override_failure_message("an unwrapped tooltip reached the screen: '%s'" % _tooltip(row)) \
-				.is_equal(UiText.wrap(_tooltip(row)))
+				.is_equal(ActionMenuController.wrap_readout(_tooltip(row)))
 
 
 # The generalization, proven on the OTHER kind: the reason a weapon row gives is now the family's
@@ -278,7 +278,7 @@ func test_every_main_menu_row_carries_its_glossary_readout() -> void:
 			.is_not_empty()
 		assert_str(_tooltip(row)) \
 			.override_failure_message("main-menu row '%s' rendered an unwrapped tooltip: '%s'" % [row["name"], _tooltip(row)]) \
-			.is_equal(UiText.wrap(_tooltip(row)))
+			.is_equal(ActionMenuController.wrap_readout(_tooltip(row)))
 
 
 # #135 round 2: every attack row's readout ends with its targeting channel, in the concise
@@ -584,7 +584,7 @@ func test_a_watch_row_says_whether_its_shot_hits_allies() -> void:
 	assert_str(watch).contains("Spares allies")
 	assert_str(watch).override_failure_message(
 		"the ally line replaced the watch's own explanation:\n%s" % watch) \
-		.contains(UiText.wrap(Glossary.short(Glossary.Term.OVERWATCH)).split("\n")[0])
+		.contains(ActionMenuController.wrap_readout(Glossary.short(Glossary.Term.OVERWATCH)).split("\n")[0])
 
 
 # ==============================================================================
