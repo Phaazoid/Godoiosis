@@ -1624,7 +1624,7 @@ func _on_queue_row_clicked(action: BaseAction) -> void:
 		return
 	# BEFORE the ring: build_tree snapshots the options at open.
 	_on_queue_cancel_requested(action)
-	if action.action_type == BaseAction.ActionType.MOVE:
+	if action.action_type == BaseAction.ActionType.MOVE and unit.state.walk_block_reason() == "":
 		focus_view_on(unit)
 		select_unit(unit, unit.movement.cell)
 		begin_move_planning(unit)

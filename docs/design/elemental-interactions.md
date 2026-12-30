@@ -8,7 +8,7 @@
 
 **Tags:** ★ strong candidate · ⚗ experimental · ⚗⚗ far-future / gate-hard · ◆ from the wiki (de-randomized) · 🔗 wants the tile-state or EoT layer first *(both exist now: tile states since 2026-06-28, the end-of-turn pass in `TurnBoundary`; only a unit damage-over-time still needs its own tick, [elemental-system.md](elemental-system.md) → *Deferred layers*)*.
 
-**Canon checked through #1339 (2026-10-20); #1335's smoke folded in 2026-10-22; #1332's blown gas the same day; #1423's meltwater the same day; #1331's scald the same day; #1427's heat haze folded in 2026-10-23; #1509's drawn weather ruled and #1508's locked Dry Field folded in 2026-10-27, and #1509 built the same day; #1506's ice ring folded in 2026-11-07; #1621 slice 1's Blow Dry recipe folded in 2026-11-11; #1660's sky strike and Blizzard's chill the same day; #1653's start-of-battle soak folded in 2026-11-11; #1660 slice 2's wind (gas drifts, a shove leans) folded in 2026-11-12; #1701's snow lying from before turn one folded in 2026-12-06; #1308's ball lightning (a look) folded in 2026-12-26; #113's first three attack-given conditions folded in 2026-12-29.** *Thermal batch shipped 2026-08-12 (dev picks in chat): FIRE×WET QuickDry, ICE→CHILLED (−1 DEX, paired StatEffect clock), ICE×WET Deep Chill, FIRE×CHILLED Temperature Shock, the Blow Dry utility carving, WATER douses fire tiles (BURNING/BLAZE then; #890 retired BLAZE, and one douse now covers a fire on any ground), FIRE ignites GRASS (and TALL_GRASS since #891, which spreads to corners as well as sides), and `Terrain.Kind.DIRT` as the non-flammable ground. Rows below tagged **[BUILT]** where the shipped form differs, the note says how.*
+**Canon checked through #1339 (2026-10-20); #1335's smoke folded in 2026-10-22; #1332's blown gas the same day; #1423's meltwater the same day; #1331's scald the same day; #1427's heat haze folded in 2026-10-23; #1509's drawn weather ruled and #1508's locked Dry Field folded in 2026-10-27, and #1509 built the same day; #1506's ice ring folded in 2026-11-07; #1621 slice 1's Blow Dry recipe folded in 2026-11-11; #1660's sky strike and Blizzard's chill the same day; #1653's start-of-battle soak folded in 2026-11-11; #1660 slice 2's wind (gas drifts, a shove leans) folded in 2026-11-12; #1701's snow lying from before turn one folded in 2026-12-06; #1308's ball lightning (a look) folded in 2026-12-26; #113's first three attack-given conditions folded in 2026-12-29; #113 slice 2 (Rooted and Staggered) the same day.** *Thermal batch shipped 2026-08-12 (dev picks in chat): FIRE×WET QuickDry, ICE→CHILLED (−1 DEX, paired StatEffect clock), ICE×WET Deep Chill, FIRE×CHILLED Temperature Shock, the Blow Dry utility carving, WATER douses fire tiles (BURNING/BLAZE then; #890 retired BLAZE, and one douse now covers a fire on any ground), FIRE ignites GRASS (and TALL_GRASS since #891, which spreads to corners as well as sides), and `Terrain.Kind.DIRT` as the non-flammable ground. Rows below tagged **[BUILT]** where the shipped form differs, the note says how.*
 
 ---
 
@@ -31,7 +31,7 @@ Distilled from playtesting-the-imagination. New ideas get checked against these.
 - **Vitriol** as the single corrosion+toxin element (absorbs the old POISON/ACID — see Rework). **PARTLY BUILT 2026-09-06 (#97): `Elemental.Element.CORROSION` exists and a Vial of Vitriol is authored, but both are INERT — no reaction, no paired State, no terrain source. It arrived because the Chemical Spitter needed an element to be tagged with, not because the toxin design landed; the absorb-POISON/ACID half is still this bank entry.**
 - **Motion & repositioning**: magnetism hauling armor-wearers, gusts blasting units back, **Telesma** (renamed force) for kinetic shoves. Positioning payoff.
 - **Vision / command-range denial**: smokescreen that cuts a leader's cohesion (COH) range and shreds squad cohesion.
-- **Counter-denial (gated)**: STAGGERED (big SOUND), FROZEN, or shocking conductive-armor → can't counter.
+- **Counter-denial (gated)**: STAGGERED (big SOUND; built from an AIR burst, [#113](https://github.com/Phaazoid/Godoiosis/issues/113)), FROZEN, or shocking conductive-armor → can't counter.
 - **AIRBORNE** — and it's applied by *weapons* too (the kinetic mace), not just elements. Combos with AIR/EARTH.
 - **Aether** as a versatile medium: a *status-cleaner* (a prestidigitation cantrip) **and** action-at-a-distance combo carrier.
 - **Azoth** & **Galvanic** revive — *pick up a downed unit at a heavy Will cost* *(Will retired by #1174 — the cost needs a new currency)* (alchemic vs mechanist flavors).
@@ -121,8 +121,8 @@ Deterministic only. `S` setup · `P` payoff/control · `i` instant · `e` EoT �
 | BRITTLE | P,i | +EARTH/SOUND/impact; can shatter (esp. vs FROZEN) |
 | CORRODED | P,e🔗 | armor/aura/flesh stripped — +all damage + lingering decay. *Set by VITRIOL.* Universal amplifier — watch power |
 | BLEEDING | P,e🔗 | loses HP, extra if it moved (punishes repositioning) |
-| STAGGERED | P,i | **can't counter this chain** — the gated combo-enabler. Set by big SOUND / heavy impact |
-| ROOTED | P,i | can't move next activation (EARTH/PLANT/mud). *Planned with STAGGERED as the next slice of [#113](https://github.com/Phaazoid/Godoiosis/issues/113), from an attack; neither is built* |
+| ★ STAGGERED | P,i | **[BUILT 2026-12-29, [#113](https://github.com/Phaazoid/Godoiosis/issues/113), as a carving's condition]** can't counter, until its next turn starts. Thunderclap gives it to everyone within a tile of the caster, allies and the caster included, for no damage. Only the one holding it is stopped; its squadmates still counter. *The other sources (big SOUND, heavy impact, Overload) are still ideas* |
+| ★ ROOTED | P,i | **[BUILT 2026-12-29, [#113](https://github.com/Phaazoid/Godoiosis/issues/113), as a carving's condition]** can't walk, until the end of its next turn or until a hit that deals damage; it still attacks and counters, and a shove moves it without freeing it. Stone Shackles gives it to one adjacent unit, for no damage. *PLANT, mud and a trap that roots are still ideas* |
 | BLINDED / SMOKED | P,i/e | −attack range **and −leader cohesion (COH) range** — wrecks squad cohesion, not a dodge stat. *(For smoke the dev ruled one payload only, [#508](https://github.com/Phaazoid/Godoiosis/issues/508) ruling 6, 2026-09-29: a leader in thick smoke loses COH range — not a line-of-sight block, not counter denial.)* *(BUILT [#1335](https://github.com/Phaazoid/Godoiosis/issues/1335), 2026-10-22, with the threshold moved to MEDIUM: a unit standing in medium or thick smoke holds Smoked, −2 COH, for as long as it stands there, so a leader in the cloud holds its squad closer. deep-alchemy.md → What is built.)* |
 | GROUNDED | P,i | **immune to SHOCK reactions** — the designed shock counter. **[BUILT as an ability, not a state — #89 2026-07-25, #90 2026-07-29]:** Shock Insulation (`Abilities.Id.INSULATED_SHOCK`, worn via the Insulated Weave) erases SHOCK from any hit on its holder, so no shock reaction fires; the damage still lands and DEF answers it (#424) |
 | MAGNETIZED / FERROUS | S,i | metal — attracts shock/magnet; haulable; splashes adjacent metal |
@@ -134,7 +134,7 @@ Deterministic only. `S` setup · `P` payoff/control · `i` instant · `e` EoT �
 | REVEALED / DRY | P | anti-smoke (can't hide) / anti-WET (blocks one soak) |
 | 🤔 SCALDED · CALCINED · PUTREFIED · MESMERIZED | — | steam-burn / burnt-brittle-dry / rotting DoT / hypnotized (acts last, no counter). *(The steam-burn shipped as end-of-turn damage, not a state, [#1331](https://github.com/Phaazoid/Godoiosis/issues/1331).)* |
 
-### Conditions an attack gives *([#113](https://github.com/Phaazoid/Godoiosis/issues/113), first slice 2026-12-29)*
+### Conditions an attack gives *([#113](https://github.com/Phaazoid/Godoiosis/issues/113), two slices, 2026-12-29)*
 
 An attack may name a state to put on whoever it hits (`AttackData.applies_state`), beside whatever its element does. The numbers are the dev's to tune on the Air & gas page, one file per state. The rules they share:
 
@@ -143,6 +143,10 @@ An attack may name a state to put on whoever it hits (`AttackData.applies_state`
 - **A source keeps it up.** Stone Armor and Aqua Ring go back to full turns when the holder walks on or beside a source of earth or water, at any step of the walk, and don't count down on a turn that starts beside one. "A source" is the same question that empowers a cast.
 - **What breaks a condition is a hit that deals damage by its kind,** even if Defence takes all of it. The condition still counts against that hit.
 - **A friendly condition is cast on allies or yourself**, and it does not break its target's Overwatch ([standing-reactions.md](standing-reactions.md)).
+- **A bad one is an attack like any other**: it lands on friend or enemy, and breaks a watch it hits.
+- **Rooted beats every movement bonus.** Movement reads 0, below the usual floor of 1, and the holder's Wind Walker waits unspent. A Group Move leaves a Rooted member where it stands, still bound by the leader's reach; a Rooted leader can't lead one.
+- **Staggered is judged on the plan**, so a Thunderclap earlier in the queue already stops the counters it caught.
+- **When each ends:** a clock runs out as the holder's turn starts, so Staggered lasts through the enemy's whole turn when you catch yourself. Rooted's runs out as that turn ENDS (`StateRules.ends_with_turn`), or the holder would be free before it could miss a walk.
 
 ---
 

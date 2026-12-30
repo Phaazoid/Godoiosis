@@ -106,6 +106,20 @@ func test_a_queue_row_click_opens_the_ring_beside_the_unit() -> void:
 	await _assert_ring_beside(unit, "a queue-row click")
 
 
+# A Hold's row re-plans the move, except for a unit that can't walk, which has none to plan (#113).
+func test_a_rooted_unit_s_hold_row_opens_its_ring_and_no_move_mode() -> void:
+	var unit := _spawn(Vector2i(1, 0))
+	var foe := _spawn(Vector2i(1, 1), Team.Faction.ENEMY)
+	unit.add_element_state(Elemental.State.ROOTED)
+	game.squad_manager.active_squad = unit.squad
+	assert_bool(game.squad_manager.queue_action(unit.squad, H.stamped_attack(unit, foe))).is_true()
+	var hold := MoveAction.new()
+	hold.init_hold_position(unit, null)
+	game._on_queue_row_clicked(hold)
+	assert_int(game.game_state).is_not_equal(game.GameState.CHOOSING_MOVE)
+	await _assert_ring_beside(unit, "a rooted unit's Hold row")
+
+
 func test_clicking_a_unit_yourself_still_opens_the_ring_at_the_pointer() -> void:
 	var unit := _spawn(Vector2i(1, 0))
 	var pointer := Vector2(500, 300)

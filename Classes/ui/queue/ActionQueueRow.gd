@@ -40,11 +40,13 @@ const BADGE_INSULATED := "Shrug"
 const BADGE_IMMUNE := BADGE_INSULATED   # #113: no damage of this kind. "Immune" is a pixel too wide
 const BADGE_STATE_BROKEN := "Broken"   # #113: a good condition this hit ends...
 const BADGE_STATE_SPENT := "Spent"     # ...and one this walk uses up
+const BADGE_STATE_FREED := "Freed"     # a bad one a hit ends
 # A state's chip is its name, unless the dock is too narrow for it: these are the short spellings (#113).
 const BADGE_STATES: Dictionary[Elemental.State, String] = {
 	Elemental.State.STONE_ARMOR: "Armor",
 	Elemental.State.AQUA_RING: "Ring",
 	Elemental.State.WIND_WALKER: "Walker",
+	Elemental.State.STAGGERED: "Stagger",
 }
 const BADGE_VIAL := "Vial"
 const BADGE_TANK := "Tank"

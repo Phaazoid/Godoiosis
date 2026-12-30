@@ -1,0 +1,9 @@
+[gd_resource type="Resource" script_class="StateRules" format=3 uid="uid://c4jkywnh641j6"]
+
+[ext_resource type="Script" uid="uid://cvb0yaet33jqd" path="res://Classes/elemental/StateRules.gd" id="1_pkjt2"]
+
+[resource]
+script = ExtResource("1_pkjt2")
+broken_by = Array[int]([0, 1, 2, 3, 4, 5, 6])
+cannot_walk = true
+ends_with_turn = true

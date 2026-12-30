@@ -953,6 +953,9 @@ func queue_move(handle: String, dest: Vector2i) -> Dictionary:
 		return gate
 	if dest == unit.movement.cell:
 		return {"ok": false, "error": "%s is already at %s" % [handle, str(dest)]}
+	var stopped := unit.state.walk_block_reason()   # the ring's greyed Move row (#113)
+	if stopped != "":
+		return {"ok": false, "error": stopped}
 	var range_info := RulesService.compute_move_range(unit, _board())
 	if not range_info.reachable.has(dest):
 		var hint := " (reachable but outside leader range)" if range_info.squad_unreachable.has(dest) else ""
@@ -988,6 +991,9 @@ func group_move(handle: String, dest: Vector2i) -> Dictionary:
 			return {"ok": false, "error": "%s has a main action queued, and a move must come before it" % handle_for(member)}
 	if dest == unit.movement.cell:
 		return {"ok": false, "error": "%s is already at %s" % [handle, str(dest)]}
+	var stopped := unit.state.walk_block_reason()   # the leader's alone: a member who can't walk stays put
+	if stopped != "":
+		return {"ok": false, "error": stopped}
 	if not RulesService.compute_move_range(unit, _board()).reachable.has(dest):
 		return {"ok": false, "error": "%s cannot reach %s" % [handle, str(dest)]}
 	var one: Array[Vector2i] = [dest]

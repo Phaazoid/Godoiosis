@@ -2,7 +2,7 @@
 
 **Status: WORKING DESIGN (agreed direction, open forks flagged).** Decided 2026-06-20 with the developer + co-dev in a dedicated stats session. Replaces the *placeholder* stance the `Stats.gd` enum (`MHP/STR/LDR/WIL`) was standing in for — STR was a cliche we never actually chose; this doc derives the roster from what the game needs. Supersedes the wiki's `Stats Overview.docx` (random level-up growth — dead under Law #1) and the scattered Spd/Skill/CON assumptions in old data/tests. Pairs with [progression.md](progression.md) (where growth lives) and [philosophy.md](philosophy.md) (the axioms).
 
-**Canon checked through #1377 (2026-10-21); #1455 (a severing hit lands before its strip) folded in 2026-10-24; #1480 stage 3 (the pass threads a copy of each target) folded in 2026-10-24; #1480 stage 4 (the actor reads its copy too) folded in 2026-10-25; #1480 stage 5 (paired states land on the copy, readouts after the pass read it) folded in 2026-10-25; #1534 (a paired state's numbers move to `StateRules` files) folded in 2026-11-05; #113 slice 1 (a condition can add Defence or movement) folded in 2026-12-29.**
+**Canon checked through #1377 (2026-10-21); #1455 (a severing hit lands before its strip) folded in 2026-10-24; #1480 stage 3 (the pass threads a copy of each target) folded in 2026-10-24; #1480 stage 4 (the actor reads its copy too) folded in 2026-10-25; #1480 stage 5 (paired states land on the copy, readouts after the pass read it) folded in 2026-10-25; #1534 (a paired state's numbers move to `StateRules` files) folded in 2026-11-05; #113 slice 1 (a condition can add Defence or movement) folded in 2026-12-29; #113 slice 2 (one can take movement to 0) the same day.**
 
 ## Core stance
 
@@ -207,6 +207,10 @@ side-channel verb — so a buff applied by any order cannot raise a mover's MOV 
 hasn't happened yet when the move runs. Don't file that as a bug; it's the phase order working.
 Wind Walker is built on it: the movement is for the holder's NEXT turn, so it has no clock and lasts
 until a walk uses it.
+
+**A condition can also stop walking outright** (Rooted, [#113](https://github.com/Phaazoid/Godoiosis/issues/113), 2026-12-29). `get_mov` then answers 0,
+under the floor of 1 and over every bonus, and the move order refuses with a reason. That refusal reads
+the held state, not a stat.
 
 ### Per-stat job
 

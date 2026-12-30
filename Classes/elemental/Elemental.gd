@@ -37,9 +37,11 @@ enum State {
 	WET,
 	CHILLED,  # cold-slowed: carries a paired StatEffect (see the pairing block below)
 	SMOKED,   # can't see: a shorter leash. HELD while standing in smoke (GasRules.while_standing), #1335
-	STONE_ARMOR,   # #113, the three below: an attack gives them (AttackData.applies_state). More Defence
+	STONE_ARMOR,   # #113, this and all below: an attack gives them (AttackData.applies_state). More Defence
 	AQUA_RING,     # no slash damage
 	WIND_WALKER,   # more movement, until the next walk
+	ROOTED,        # can't walk, until a damaging hit or the end of its turn
+	STAGGERED,     # can't counter
 }
 
 # The five base elements: the only Sigils, the only aura carriers. Exotics (ICE, SHOCK,
@@ -99,7 +101,8 @@ static func state_display_name(s: State) -> String:
 # question every such reader asks. Never infer it from stat_mods: Aqua Ring moves no stat.
 static func carries_effect(s: State) -> bool:
 	match s:
-		State.CHILLED, State.SMOKED, State.STONE_ARMOR, State.AQUA_RING, State.WIND_WALKER:
+		State.CHILLED, State.SMOKED, State.STONE_ARMOR, State.AQUA_RING, State.WIND_WALKER, \
+		State.ROOTED, State.STAGGERED:
 			return true
 	return false
 
@@ -138,6 +141,10 @@ static func effect_text(s: State, amount := 0, turns := 0) -> String:
 		parts.append("%+d movement" % given)
 	for kind: AttackData.Kind in rules.immune_kinds:
 		parts.append("no %s damage" % AttackData.kind_name(kind))
+	if rules.cannot_walk:
+		parts.append("can't walk")
+	if rules.cannot_counter:
+		parts.append("can't counter")
 	if parts.is_empty():
 		return ""
 	if rules.spent_by_move:
@@ -145,8 +152,21 @@ static func effect_text(s: State, amount := 0, turns := 0) -> String:
 	else:
 		var clock := turns if turns > 0 else rules.turns
 		if clock > 0:
-			parts.append("%d turn%s" % [clock, "" if clock == 1 else "s"])
+			parts.append(_clock_text(rules, clock))
 	return ", ".join(parts)
+
+
+# A clock in the holder's own turns. The last one ends as its next turn starts, or, for a state that
+# ends with the turn, as that turn does.
+static func _clock_text(rules: StateRules, clock: int) -> String:
+	if not rules.ends_with_turn:
+		return "until its next turn" if clock == 1 else "%d turns" % clock
+	match clock:
+		1:
+			return "until the end of this turn"
+		2:
+			return "until the end of its next turn"
+	return "%d turns" % (clock - 1)
 
 
 # A paired state's file. A missing one is a fault, not a design: the state would hold no clock.

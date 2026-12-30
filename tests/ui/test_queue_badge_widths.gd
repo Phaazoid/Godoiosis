@@ -138,6 +138,7 @@ func test_every_world_event_badge_fits_the_dock() -> void:
 		ActionQueueRow.BADGE_IMMUNE,
 		ActionQueueRow.BADGE_STATE_BROKEN,
 		ActionQueueRow.BADGE_STATE_SPENT,
+		ActionQueueRow.BADGE_STATE_FREED,
 		ActionQueueRow.BADGE_VIAL,
 		ActionQueueRow.BADGE_TANK,
 		ActionQueueRow.BADGE_SPLIT,

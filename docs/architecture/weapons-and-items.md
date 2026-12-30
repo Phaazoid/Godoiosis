@@ -75,4 +75,10 @@ Moved verbatim out of [`CLAUDE.md`](../../CLAUDE.md) on 2026-10-20, when that fi
 
 **Immunity to a kind is asked in the resolver, before Defence** (`UnitState.is_immune_to_kind`), which is why it beats an attack that ignores Defence. A fall has no kind and is not asked. **What breaks a condition is asked after the damage is worked out**, from the delivered kind of an attack that deals damage, so the armor counts against the hit that breaks it.
 
+**Rooted and Staggered (slice 2, the same day) are three more fields**: `cannot_walk`, `cannot_counter`, `ends_with_turn`.
+
+- `UnitState.walk_block_reason()` is the one reason a body can't walk. `MoveAction.actor_block_reason`, the ring's Move and Group Move rows and both Play API verbs say it. `_with_state_mov` answers 0 for the same fact, so `get_mov` and `previewed_mov` agree. A Hold is not a walk, and is allowed.
+- `UnitState.attack_source_can_counter` asks `is_counter_stopped()`. It sits there and not in `SquadManager.can_counter` because the pass, the AI and `ThreatField` all reach a counter through it, each with the body its own plan produced. Reading the live unit instead lets a unit staggered earlier in the queue counter anyway (`test_a_burst_earlier_in_the_queue_stops_only_the_counters_it_caught`).
+- `ends_with_turn` needs a second moment. The ordinary tick runs as the holder's turn starts, so a clock of 1 is over before it acts. `TurnBoundary.turn_start_ticks` therefore lapses such a state for every unit NOT of the side starting: their turn is over. Both hosts already call it.
+
 **`AttackData.is_helpful_cast()`** is a no-damage attack whose condition `helps`. It refuses an enemy as a victim and skips `_break_watch_on`.

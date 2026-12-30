@@ -88,7 +88,8 @@ func actor_block_reason() -> String:
 	# resolve from the final position — no attack-then-flee).
 	if actor.has_main_action_queued():
 		return "%s already has a main action queued, and a move must come before it." % actor.get_unit_name()
-	return ""
+	# A Hold walks nowhere, so a unit that can't walk may still take one (#113).
+	return "" if is_hold_position else actor.state.walk_block_reason()
 
 func is_reorderable() -> bool:
 	# A hold is a filler nobody ordered and crosses nothing — resequencing it means nothing (#412).

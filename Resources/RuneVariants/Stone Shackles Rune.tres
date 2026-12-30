@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="RuneData" format=3 uid="uid://dnqisy0bpgym0"]
+
+[ext_resource type="Script" uid="uid://bgbidu2bbf33l" path="res://Classes/alchemy/TransmutationData.gd" id="1_5e5rx"]
+[ext_resource type="Resource" uid="uid://7xnwohd1pocl" path="res://Resources/TransmutationData/stone_shackles.tres" id="2_ytafp"]
+[ext_resource type="Script" uid="uid://ckrp1phgirys0" path="res://Classes/alchemy/RuneData.gd" id="3_48323"]
+
+[resource]
+script = ExtResource("3_48323")
+size = 1
+inscriptions = Array[ExtResource("1_5e5rx")]([ExtResource("2_ytafp")])
+temper = 5
+display_name = "Stone Shackles Rune"
+weight = 1

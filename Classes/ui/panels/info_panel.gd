@@ -161,6 +161,10 @@ func _refresh_stats():
 		_add_stat(Stats.Stat.keys()[stat], str(eff), Glossary.term_for_stat(stat),
 			stat_tooltip(inst.get_base_stat(stat), eff, _stat_sources(stat)), stat_color)
 	var mov_states := _state_lines(unit.state.state_mov_terms())
+	var stopped_by := unit.state.state_stopping_walks()
+	if stopped_by != Elemental.State.NONE:   # last, since it beats every line above it (UnitState._with_state_mov)
+		mov_states.append("%s: 0, %s" % [Elemental.state_display_name(stopped_by),
+			Elemental.effect_text(stopped_by, 0, unit.state.effect_of(stopped_by).turns_remaining)])
 	_add_stat("MOV", str(unit.get_mov()), Glossary.Term.MOV, mov_tooltip(
 		UnitInstance.JOBLESS_MOV_BASE,
 		Stats.dex_mov_band(unit.get_effective_stat(Stats.Stat.DEX)),

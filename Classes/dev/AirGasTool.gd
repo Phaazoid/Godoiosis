@@ -219,8 +219,11 @@ func _fill_state(state: Elemental.State) -> void:
 	if rules == null:
 		return
 	var said := Elemental.state_display_name(state)
-	_note("%s, a condition a unit holds. An attack may give it with a strength of its own (State "
-		% said + "Amount in the Attack Editor), which stands in for the number here.")
+	var told := "%s, a condition a unit holds." % said
+	if rules.own_amount() != 0:
+		told += " An attack may give it with a strength of its own (State Amount in the Attack Editor), " \
+			+ "which stands in for the number here."
+	_note(told)
 	DevWidgets.add_heading(_rows, "What it does")
 	_fill_stat_changes(said, rules)
 	for row: Array in [["def_bonus", "Defence"], ["mov_bonus", "Movement"]]:
@@ -233,11 +236,21 @@ func _fill_state(state: Elemental.State) -> void:
 	_fill_kinds("No damage from", rules, "immune_kinds",
 		"A hit of this kind does nothing to the holder. Not Defence, so an attack that ignores Defence is "
 		+ "stopped as well. A fall still hurts.")
+	DevWidgets.add_knob_row(_rows, {"label": "Can't walk"}, rules.cannot_walk,
+		func(on: Variant) -> void: _write_flag(rules, "cannot_walk", on),
+		DevWidgets.wrap_tooltip("The holder's movement is 0, whatever else it holds. A shove still moves it."))
+	DevWidgets.add_knob_row(_rows, {"label": "Can't counter"}, rules.cannot_counter,
+		func(on: Variant) -> void: _write_flag(rules, "cannot_counter", on),
+		DevWidgets.wrap_tooltip("The holder answers no blow. The rest of its squad still can."))
 	DevWidgets.add_heading(_rows, "How it ends")
 	DevWidgets.add_knob_row(_rows, {"label": "Turns", "min": 0, "max": 9, "step": 1}, rules.turns,
 		func(value: Variant) -> void: _write(rules, "turns", int(value)),
 		DevWidgets.wrap_tooltip("How many of the holder's own turns it lasts. 0 = no clock: it stays until "
 			+ "something else on this page ends it. A unit already holding it keeps the clock it has."))
+	DevWidgets.add_knob_row(_rows, {"label": "Ends with its turn"}, rules.ends_with_turn,
+		func(on: Variant) -> void: _write_flag(rules, "ends_with_turn", on),
+		DevWidgets.wrap_tooltip("On: the last turn runs out as the holder's turn ends, so 2 turns lasts to the "
+			+ "end of its next turn. Off: it runs out as a turn starts, so 1 turn is over before the holder acts."))
 	var elements: Array = []
 	for key: String in Elemental.Element.keys():
 		elements.append(key.capitalize())

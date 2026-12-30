@@ -448,6 +448,12 @@ func tick_stat_effects(standing: Array[Elemental.State] = []) -> void:
 	_sync_paired_states()
 	_settle_stat_change()
 
+# This unit's turn has ended (TurnBoundary.turn_start_ticks, as the next side's starts): a state that
+# lasts to the end of its turn goes with it (#113).
+func lapse_turn_end_states() -> void:
+	for held in state.states_ending_with_turn():
+		remove_element_state(held)
+
 # A paired state's clock expiring ends the state itself — and self-heals any marker left without
 # its effect, whatever the cause.
 func _sync_paired_states() -> void:

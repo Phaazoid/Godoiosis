@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="TransmutationData" format=3 uid="uid://0slgs0044cao"]
+
+[ext_resource type="Resource" uid="uid://b57ohrdfbj4kf" path="res://Resources/AttackShapes/Square 3.tres" id="1_v45lm"]
+[ext_resource type="Script" uid="uid://dle5ob08qngde" path="res://Classes/presentation/EffectLook.gd" id="2_p6x8j"]
+[ext_resource type="Script" uid="uid://bgbidu2bbf33l" path="res://Classes/alchemy/TransmutationData.gd" id="3_eqoy7"]
+
+[resource]
+script = ExtResource("3_eqoy7")
+recipe = "Focus(A2) + Spread(A2)"
+display_name = "Thunderclap"
+min_range = 0
+max_range = 0
+attack_shape = ExtResource("1_v45lm")
+can_counter = false
+hits_allies = true
+hits_self = true
+deals_no_damage = true
+applies_state = 8

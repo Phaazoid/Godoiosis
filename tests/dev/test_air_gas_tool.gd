@@ -325,6 +325,13 @@ func test_a_condition_s_rows_move_what_its_holder_reads() -> void:
 		var broken := holder.state.states_broken_by(kind).has(state)
 		_check_after(page, "Used up by a walk").button_pressed = not disk.spent_by_move
 		var spent := holder.state.states_spent_by_a_walk().has(state)
+		_check_after(page, "Can't walk").button_pressed = not disk.cannot_walk
+		var stopped := holder.state.state_stopping_walks() == state
+		_check_after(page, "Can't counter").button_pressed = not disk.cannot_counter
+		var silenced := holder.state.is_counter_stopped()
+		holder.state.effect_of(state).turns_remaining = 1
+		_check_after(page, "Ends with its turn").button_pressed = not disk.ends_with_turn
+		var ending := holder.state.states_ending_with_turn().has(state)
 		var picker := _option_after(page, "Kept up by")
 		picker.select(int(Elemental.Element.FIRE))
 		picker.item_selected.emit(int(Elemental.Element.FIRE))
@@ -339,10 +346,14 @@ func test_a_condition_s_rows_move_what_its_holder_reads() -> void:
 		assert_bool(immune).override_failure_message("%s: No damage from" % said).is_equal(not disk.immune_kinds.has(kind))
 		assert_bool(broken).override_failure_message("%s: Broken by" % said).is_equal(not disk.broken_by.has(kind))
 		assert_bool(spent).override_failure_message("%s: Used up by a walk" % said).is_equal(not disk.spent_by_move)
+		assert_bool(stopped).override_failure_message("%s: Can't walk" % said).is_equal(not disk.cannot_walk)
+		assert_bool(silenced).override_failure_message("%s: Can't counter" % said).is_equal(not disk.cannot_counter)
+		assert_bool(ending).override_failure_message("%s: Ends with its turn" % said).is_equal(not disk.ends_with_turn)
 		assert_int(kept).override_failure_message("%s: Kept up by" % said).is_equal(Elemental.Element.FIRE)
 		assert_bool(helps).override_failure_message("%s: Good for its holder" % said).is_equal(not disk.helps)
 		assert_bool(marked).is_true()
-		for prop in ["turns", "def_bonus", "mov_bonus", "immune_kinds", "broken_by", "refreshed_by", "spent_by_move", "helps"]:
+		for prop in ["turns", "def_bonus", "mov_bonus", "immune_kinds", "broken_by", "refreshed_by", "spent_by_move", "helps",
+				"cannot_walk", "cannot_counter", "ends_with_turn"]:
 			assert_that(rules.get(prop)).override_failure_message("%s: Reset left %s" % [said, prop]).is_equal(disk.get(prop))
 
 

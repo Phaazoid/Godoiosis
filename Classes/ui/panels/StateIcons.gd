@@ -13,6 +13,8 @@ const ICONS := {
 	Elemental.State.STONE_ARMOR: preload("res://Art/Icons/ElementIcons/Earth.png"),
 	Elemental.State.AQUA_RING: preload("res://Art/Icons/ElementIcons/Water.png"),
 	Elemental.State.WIND_WALKER: preload("res://Art/Icons/ElementIcons/Air.png"),
+	Elemental.State.ROOTED: preload("res://Art/Icons/ElementIcons/Earth.png"),
+	Elemental.State.STAGGERED: preload("res://Art/Icons/ElementIcons/Air.png"),
 }
 # PLACEHOLDER (#1335): a state with no art of its own wears the puff of the gas that gives it, the plan
 # preview's own icon for that gas, until a 16px icon exists. Generated, so it cannot sit in ICONS.

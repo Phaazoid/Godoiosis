@@ -1151,11 +1151,13 @@ func test_a_condition_given_lost_or_met_is_a_fact_of_the_hit() -> void:
 	assert_str(given[0].tip).contains("+7 Defence")
 
 	outcome = ResolvedOutcome.new()
-	outcome.states_removed = [Elemental.State.STONE_ARMOR, Elemental.State.WIND_WALKER, Elemental.State.WET] as Array[Elemental.State]
+	outcome.states_removed = [Elemental.State.STONE_ARMOR, Elemental.State.WIND_WALKER, Elemental.State.ROOTED,
+			Elemental.State.WET, Elemental.State.CHILLED] as Array[Elemental.State]
 	var badges: Array[String] = []
 	for fact in OutcomeFacts.of(outcome):
 		badges.append(fact.badge)
-	assert_array(badges).is_equal([ActionQueueRow.BADGE_STATE_BROKEN, ActionQueueRow.BADGE_STATE_SPENT])
+	assert_array(badges).is_equal([ActionQueueRow.BADGE_STATE_BROKEN, ActionQueueRow.BADGE_STATE_SPENT,
+			ActionQueueRow.BADGE_STATE_FREED])
 
 	outcome = ResolvedOutcome.new()
 	outcome.kind = AttackData.Kind.SLASH

@@ -15,6 +15,8 @@ const ENEMY := Team.Faction.ENEMY
 const ARMOR := Elemental.State.STONE_ARMOR
 const RING := Elemental.State.AQUA_RING
 const WIND := Elemental.State.WIND_WALKER
+const ROOTED := Elemental.State.ROOTED
+const STAGGERED := Elemental.State.STAGGERED
 
 var _main: Node
 var game: Node2D
@@ -234,6 +236,164 @@ func test_a_fall_still_hurts_a_ringed_unit() -> void:
 	assert_int(hit.damage).is_equal(hit.fall_damage)
 
 
+# --- can't walk (Rooted) -----------------------------------------------------------------------------
+
+func _ticks(faction: Team.Faction) -> void:
+	var units: Array[Unit] = game._all_units()
+	TurnBoundary.turn_start_ticks(units, faction, game._board())
+
+
+func _walks_queued(squad: Squad) -> Array[Unit]:
+	var walkers: Array[Unit] = []
+	for action in squad.action_queue:
+		if action is MoveAction and not (action as MoveAction).is_hold_position:
+			walkers.append(action.actor)
+	return walkers
+
+
+func _row(unit: Unit, id: int) -> Dictionary:
+	return game.main_action_menu._verb_node(id, game.main_action_menu._verb_block_reason(unit, id))
+
+
+func test_rooted_is_no_movement_at_all_whatever_else_is_held() -> void:
+	var unit := _spawn(PLAYER, Vector2i(3, 2))
+	unit.add_element_state(WIND, 0, 5)
+	unit.add_element_state(ROOTED)
+	assert_int(unit.get_mov()).is_equal(0)
+	assert_int(unit.previewed_mov(H.make_weapon(), true)).is_equal(0)
+	assert_array(RulesService.compute_move_range(unit, game._board()).reachable.keys()).is_empty()
+	unit.remove_element_state(ROOTED)
+	assert_int(unit.get_mov()).is_greater(5)
+
+
+# The order, the ring's row and the reason both give; a Hold is no walk, so the pass can still have one.
+func test_a_rooted_unit_is_refused_a_walk_and_keeps_its_attack_and_its_wind() -> void:
+	var unit := _spawn(PLAYER, Vector2i(1, 1), _gives(ARMOR))
+	var ally := _spawn(PLAYER, Vector2i(2, 1))
+	var route := RulesService.route_to(unit, RulesService.compute_move_range(unit, game._board()), Vector2i(1, 2), game._board())
+	unit.add_element_state(WIND)
+	assert_str(String(_row(unit, MainActionMenu.MOVE).get("tooltip", ""))).not_contains("can't walk")
+	unit.add_element_state(ROOTED)
+	var walk := MoveAction.new()
+	walk.init(unit, route, null)
+	assert_str(walk.actor_block_reason()).is_equal(unit.state.walk_block_reason())
+	assert_bool(game.squad_manager.queue_action(unit.squad, walk)).is_false()
+	var hold := MoveAction.new()
+	hold.init_hold_position(unit, null)
+	assert_str(hold.actor_block_reason()).is_empty()
+	assert_array(game.main_action_menu.populate(unit)).contains([MainActionMenu.MOVE, MainActionMenu.ATTACK])
+	assert_bool(_row(unit, MainActionMenu.MOVE).get("disabled", false)).is_true()
+	await _strike(unit, Vector2i(2, 1))
+	assert_bool(ally.element_states.has(ARMOR)).override_failure_message("a rooted unit could not act").is_true()
+	assert_bool(unit.element_states.has(WIND)).override_failure_message("standing still spent its wind").is_true()
+
+
+# THE PLAYER'S CLOCK: rooted on our turn, an enemy loses exactly its next turn's walk.
+func test_an_enemy_rooted_on_our_turn_loses_exactly_its_next_turn() -> void:
+	var foe := _spawn(ENEMY, Vector2i(5, 2))
+	foe.add_element_state(ROOTED)
+	_ticks(ENEMY)
+	assert_int(foe.get_mov()).override_failure_message("it walks on the turn it should lose").is_equal(0)
+	assert_str(Elemental.effect_text(ROOTED, 0, foe.state.effect_of(ROOTED).turns_remaining)).contains("this turn")
+	_ticks(PLAYER)
+	assert_bool(foe.element_states.has(ROOTED)).override_failure_message("still rooted after its turn ended").is_false()
+	assert_int(foe.stat_effects.size()).is_equal(0)
+
+
+func test_one_rooted_on_its_own_side_s_turn_loses_the_next_one_too() -> void:
+	var ally := _spawn(PLAYER, Vector2i(1, 1))
+	ally.add_element_state(ROOTED)
+	_ticks(ENEMY)
+	_ticks(Team.Faction.ALLY)
+	assert_int(ally.get_mov()).is_equal(0)
+	_ticks(PLAYER)
+	assert_int(ally.get_mov()).is_equal(0)
+	_ticks(ENEMY)
+	assert_int(ally.get_mov()).is_greater(0)
+
+
+# THE WIRE: the game's own hand-off ends it.
+func test_the_real_hand_off_ends_a_rooting_whose_turn_is_over() -> void:
+	_spawn(PLAYER, Vector2i(1, 1))
+	var foe := _spawn(ENEMY, Vector2i(8, 3))
+	foe.add_element_state(ROOTED)
+	foe.tick_stat_effects()
+	game._on_turn_started(PLAYER)
+	await await_idle_frame()
+	assert_bool(foe.element_states.has(ROOTED)).is_false()
+
+
+# A member who can't walk is left where it stands and the formation still goes; a leader's row greys.
+func test_group_move_leaves_a_rooted_member_and_is_refused_a_rooted_leader() -> void:
+	var leader := _spawn(PLAYER, Vector2i(3, 2))
+	var member := _spawn(PLAYER, Vector2i(3, 3))
+	var other := _spawn(PLAYER, Vector2i(2, 2))
+	game.squad_manager.join_squad(member, leader.squad)
+	game.squad_manager.join_squad(other, leader.squad)
+	game.turn_manager.set_active_faction(PLAYER)
+	member.add_element_state(ROOTED)
+	assert_array(game.main_action_menu.populate(leader)).contains([MainActionMenu.GROUP_MOVE])
+	assert_bool(_row(leader, MainActionMenu.GROUP_MOVE).get("disabled", false)).is_false()
+	assert_bool(game.squad_manager.queue_group_move(leader.squad, Vector2i(4, 2), game._board())).is_true()
+	assert_array(_walks_queued(leader.squad)).contains([leader]).not_contains([member])
+	assert_that(member.get_projected_destination()).is_equal(Vector2i(3, 3))
+	# It still counts for the leash: nowhere it could not stay in contact with is offered.
+	var far: Array[Vector2i] = [Vector2i(9, 0)]
+	assert_array(GroupMoveSolver.stranding(leader.squad, game._board(), far)[Vector2i(9, 0)]).contains([member])
+
+	game.squad_manager.cancel_squad_moves(leader.squad)
+	member.remove_element_state(ROOTED)
+	leader.add_element_state(ROOTED)
+	assert_array(game.main_action_menu.populate(leader)).contains([MainActionMenu.GROUP_MOVE])
+	assert_bool(_row(leader, MainActionMenu.GROUP_MOVE).get("disabled", false)).is_true()
+
+
+# The AI goes through the same door: it hits what is beside it and queues no walk at what is not.
+func test_a_rooted_enemy_fights_from_where_it_stands_and_never_walks() -> void:
+	var blow := WeaponAttackData.new()
+	blow.power = 5
+	_spawn(PLAYER, Vector2i(6, 2))
+	var beside := _spawn(ENEMY, Vector2i(5, 2), blow)
+	var away := _spawn(ENEMY, Vector2i(1, 2), blow)
+	var free := _spawn(ENEMY, Vector2i(1, 4), blow)
+	for foe: Unit in [beside, away]:
+		foe.add_element_state(ROOTED)
+	for foe: Unit in [beside, away, free]:
+		RushdownArchetype.take_squad_turn(foe.squad, game._board(), game.squad_manager)
+	assert_array(_walks_queued(free.squad)).override_failure_message("fixture: nobody walks at all").is_equal([free])
+	for foe: Unit in [beside, away]:
+		assert_array(_walks_queued(foe.squad)).is_empty()
+	assert_bool(away.has_action_type_queued(BaseAction.ActionType.ATTACK)).is_false()
+	assert_bool(beside.has_action_type_queued(BaseAction.ActionType.ATTACK)).override_failure_message(
+			"a rooted enemy did not hit the unit beside it").is_true()
+
+
+# Bad for its holder, so it is a hit like any other: it takes enemies and it breaks a watch.
+func test_a_rooting_cast_breaks_a_watch() -> void:
+	var lane := WeaponAttackData.new()
+	lane.can_overwatch = true
+	var caster := _spawn(PLAYER, Vector2i(1, 1), _gives(ROOTED))
+	var watcher := _spawn(ENEMY, Vector2i(2, 1), lane)
+	watcher.arm_watch(watcher.movement.cell, Vector2i(3, 1), [Vector2i(3, 1)] as Array[Vector2i], lane)
+	assert_bool(watcher.watch.is_armed()).is_true()
+	await _strike(caster, Vector2i(2, 1))
+	assert_bool(watcher.element_states.has(ROOTED)).is_true()
+	assert_bool(watcher.watch == null or not watcher.watch.is_armed()).override_failure_message("the watch still stands").is_true()
+
+
+# --- can't counter (Staggered) ------------------------------------------------------------------------
+
+# Open through every other side's turn, over as its own starts.
+func test_a_staggered_caster_is_open_until_its_own_next_turn() -> void:
+	var caster := _spawn(PLAYER, Vector2i(1, 1), WeaponAttackData.new())
+	assert_bool(caster.attack_source_can_counter()).override_failure_message("fixture: it never counters").is_true()
+	caster.add_element_state(STAGGERED)
+	_ticks(ENEMY)
+	assert_bool(caster.attack_source_can_counter()).is_false()
+	_ticks(PLAYER)
+	assert_bool(caster.attack_source_can_counter()).is_true()
+
+
 # --- the carving's empowered form ------------------------------------------------------------------
 
 # An empowered cast's strength is the form's, at the same door every other delta goes through.
@@ -258,6 +418,7 @@ func test_a_save_keeps_the_clock_and_the_strength() -> void:
 	var unit := _spawn(PLAYER, Vector2i(1, 1))
 	unit.add_element_state(ARMOR, 0, 7)
 	unit.add_element_state(WIND, 0, 3)
+	unit.add_element_state(STAGGERED, 3)
 	unit.tick_stat_effects()
 	var left := unit.state.effect_of(ARMOR).turns_remaining
 	var mov := unit.get_mov()
@@ -266,7 +427,22 @@ func test_a_save_keeps_the_clock_and_the_strength() -> void:
 	await await_idle_frame()
 	var back: Unit = game._all_units()[0]
 	assert_object(back).is_not_same(unit)
+	assert_bool(back.state.is_counter_stopped()).is_true()
+	assert_int(back.state.effect_of(STAGGERED).turns_remaining).is_equal(2)
 	assert_int(back.state.get_state_def()).is_equal(7)
 	assert_int(back.state.effect_of(ARMOR).turns_remaining).is_equal(left)
 	assert_int(back.state.effect_of(WIND).turns_remaining).is_equal(StatEffect.PERMANENT)
 	assert_int(back.get_mov()).is_equal(mov)
+
+
+func test_a_save_keeps_a_rooting_and_when_it_ends() -> void:
+	var foe := _spawn(ENEMY, Vector2i(1, 1))
+	foe.add_element_state(ROOTED)
+	_ticks(ENEMY)
+	var saved: ScenarioData = game.scenario_manager.capture_scenario("rooted")
+	await game.scenario_manager.apply_scenario(saved)
+	await await_idle_frame()
+	var back: Unit = game._all_units()[0]
+	assert_int(back.get_mov()).is_equal(0)
+	_ticks(PLAYER)
+	assert_int(back.get_mov()).is_greater(0)

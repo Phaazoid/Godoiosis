@@ -7,7 +7,7 @@ roster, no objectives. File: `Scenarios/fixtures/RuneBench.tres`.
 
 **Since 2026-12-07 (later the same day), `woosh.tres` is retired**: it was a third copy of Gust. Noemie's copy is now named Wind Rune, so the bench holds 19 rune files' carvings. The tables below were measured with it named `woosh`; nothing it does changed.
 
-**Since 2026-12-29 ([#113](https://github.com/Phaazoid/Godoiosis/issues/113)) the south-west corner tries conditions**: three new runes on your side and two enemies to test them against. See *The conditions corner*. The measured tables below are from before it, and it was not re-measured; its three runes are not in the enemy's hands.
+**Since 2026-12-29 ([#113](https://github.com/Phaazoid/Godoiosis/issues/113)) the south-west corner tries conditions**: five new runes on your side and three enemies to test them against. See *The conditions corner*. The measured tables below are from before it, and it was not re-measured; its five runes are not in the enemy's hands.
 
 ## What it is for
 
@@ -63,7 +63,7 @@ never fizzled in six rounds. By round 6 every essence cell was thin.
 
 ## The conditions corner
 
-A second squad of yours, "Conditions", stands on the grass west of the pool. All five units here have 60 max HP.
+A second squad of yours, "Conditions", stands on the grass west of the pool. A third, "Shackles and Thunder", stands on the stone north of the two sparring enemies. Every unit in these tables has 60 max HP.
 
 | Unit | At | Holds | Casts |
 |---|---|---|---|
@@ -76,6 +76,23 @@ A second squad of yours, "Conditions", stands on the grass west of the pool. All
 **The sources.** Rock: the west wall, x 0, so stand at x 1. Water: the pool, so stand at (5,10) or (5,11). Air: a vein at (3,12).
 
 **Stone Armor needs earth it can break where the caster stands.** Grass, tall grass, mud and limestone work. On bare stone floors, sand, clay, chalk and water it fizzles.
+
+**Shackles and Thunder**
+
+| Unit | At | Holds | Casts |
+|---|---|---|---|
+| Isaac (leader) | (3,3) | Thunderclap Rune | Thunderclap: Staggered on everyone within a tile, himself and allies too. Aim it any way; the burst is the same |
+| Rebecca | (4,3) | Chainsword | the blow that draws counters |
+| Sophia | (5,4) | Stone Shackles Rune | Stone Shackles: Rooted on one unit beside her |
+| Aster ("Sparring Rifle"), enemy, Rushdown | (7,4) | Carbine | shoots at exactly 2 tiles, so she has to walk |
+
+**An enemy that can't reach you.** Walk Sophia to (6,4) and shackle the Sparring Rifle. On the enemy's turn it stays at (7,4) and has nobody at 2 tiles, so it does nothing. The enemies further east can still reach Sophia.
+
+**A Rooted squadmate.** Walk Sophia to (5,3), shackle Rebecca and end the turn. Next turn her Move row is greyed, and Isaac's Group Move leaves her behind.
+
+**Counters, with and without the clap.** Walk Rebecca to (3,5) and hit the Sparring Blade: Blade and Mace both counter. Undo, walk Isaac to (1,4), clap, then the same hit: only the Mace counters. **Keep the clap away from Rebecca's own counters**: anyone it catches can't counter through the whole enemy turn, Isaac included.
+
+**Stone Shackles needs the same earth as Stone Armor**, under the caster or one tile away. It works on the stone's edge, beside the grass, and fizzles further in. **Thunderclap works on every ground.**
 
 ## The cast, and why
 
