@@ -31,7 +31,9 @@ unit_states = Dictionary[int, PackedStringArray]({
 3: PackedStringArray("smoke"),
 4: PackedStringArray(),
 5: PackedStringArray(),
-6: PackedStringArray()
+6: PackedStringArray(),
+7: PackedStringArray(),
+8: PackedStringArray()
 })
 veins = Dictionary[int, PackedStringArray]({
 1: PackedStringArray("sulfur"),

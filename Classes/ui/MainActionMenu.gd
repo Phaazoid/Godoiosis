@@ -238,8 +238,11 @@ func _verb_node(id: int, blocked_reason := "") -> Dictionary:
 # Why a plain verb is listed GREYED, or "". populate() leaves out a verb that does not apply; this is
 # for one that applies and is refused, which the row must explain (#1456: Undeploy on a roster VIP).
 func _verb_block_reason(unit: Unit, id: int) -> String:
-	if id == UNDEPLOY:
-		return game.mission_controller.undeploy_block_reason(unit)
+	match id:
+		UNDEPLOY:
+			return game.mission_controller.undeploy_block_reason(unit)
+		MOVE, GROUP_MOVE:   # the leader's own: a member who can't walk is left where it stands (#113)
+			return unit.state.walk_block_reason()
 	return ""
 
 

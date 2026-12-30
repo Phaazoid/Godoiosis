@@ -78,7 +78,7 @@ static func color_for_state(state: Elemental.State) -> Color:
 		Elemental.State.WET: return ELEMENT_WATER
 		Elemental.State.CHILLED: return ELEMENT_ICE
 		Elemental.State.SMOKED: return ELEMENT_FIRE   # a fire's smoke (#1335)
-		Elemental.State.STONE_ARMOR: return ELEMENT_EARTH
+		Elemental.State.STONE_ARMOR, Elemental.State.ROOTED: return ELEMENT_EARTH
 		Elemental.State.AQUA_RING: return ELEMENT_WATER
-		Elemental.State.WIND_WALKER: return ELEMENT_AIR
+		Elemental.State.WIND_WALKER, Elemental.State.STAGGERED: return ELEMENT_AIR
 	return NEUTRAL

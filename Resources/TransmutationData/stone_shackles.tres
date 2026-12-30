@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="TransmutationData" format=3 uid="uid://7xnwohd1pocl"]
+
+[ext_resource type="Script" uid="uid://dle5ob08qngde" path="res://Classes/presentation/EffectLook.gd" id="1_nf32h"]
+[ext_resource type="Script" uid="uid://bgbidu2bbf33l" path="res://Classes/alchemy/TransmutationData.gd" id="2_bumub"]
+
+[resource]
+script = ExtResource("2_bumub")
+recipe = "Break(A, E) + Bind(E, E)"
+display_name = "Stone Shackles"
+can_counter = false
+hits_allies = true
+deals_no_damage = true
+applies_state = 7

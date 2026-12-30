@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="RuneData" format=3 uid="uid://c2ivjy1wadxu1"]
+
+[ext_resource type="Script" uid="uid://bgbidu2bbf33l" path="res://Classes/alchemy/TransmutationData.gd" id="1_gojw2"]
+[ext_resource type="Resource" uid="uid://0slgs0044cao" path="res://Resources/TransmutationData/thunderclap.tres" id="2_tmuak"]
+[ext_resource type="Script" uid="uid://ckrp1phgirys0" path="res://Classes/alchemy/RuneData.gd" id="3_uvdkg"]
+
+[resource]
+script = ExtResource("3_uvdkg")
+size = 1
+inscriptions = Array[ExtResource("1_gojw2")]([ExtResource("2_tmuak")])
+temper = 6
+display_name = "Thunderclap Rune"
+weight = 1

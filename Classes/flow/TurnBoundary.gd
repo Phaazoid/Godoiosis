@@ -100,9 +100,11 @@ static func opening_strike(board: BoardContext, gas: GasField, states: TerrainSt
 # weapon rev, …). One pass; each tick self-guards, so no per-effect pre-filter. Add a new
 # turn-start tick as one line here — both stacks call this, so it reaches each at once. `board` is the
 # ground the turn starts on: a state beside a source of its element does not count down (#113).
+# Everyone else's turn is over, which is where a state that ends with its holder's turn goes.
 static func turn_start_ticks(units: Array[Unit], faction: Team.Faction, board: BoardContext) -> void:
 	for unit in units:
 		if unit.get_faction() != faction:
+			unit.lapse_turn_end_states()
 			continue
 		unit.tick_downed_countdown()
 		unit.tick_stat_effects(Materia.states_kept_at(unit.state, unit.movement.cell, board))   # BEFORE the surge below: an effect applied this turn must not tick this turn

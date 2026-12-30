@@ -308,6 +308,40 @@ func states_spent_by_a_walk() -> Array[Elemental.State]:
 			spent.append(held)
 	return spent
 
+# The held state that stops this body walking, or NONE.
+func state_stopping_walks() -> Elemental.State:
+	for held in element_states:
+		var rules := Elemental.rules_of(held)
+		if rules != null and rules.cannot_walk:
+			return held
+	return Elemental.State.NONE
+
+# Why this body can't take a walk of its own, "" when it can. The order, the ring's rows and the Play API
+# all say this one.
+func walk_block_reason() -> String:
+	var held := state_stopping_walks()
+	if held == Elemental.State.NONE:
+		return ""
+	return "%s is %s and can't walk." % [unit.get_unit_name() if unit != null else "It", Elemental.state_display_name(held)]
+
+# Does a held state stop this body countering?
+func is_counter_stopped() -> bool:
+	for held in element_states:
+		var rules := Elemental.rules_of(held)
+		if rules != null and rules.cannot_counter:
+			return true
+	return false
+
+# The held states whose clock runs out with the turn that is ending.
+func states_ending_with_turn() -> Array[Elemental.State]:
+	var ending: Array[Elemental.State] = []
+	for held in element_states:
+		var rules := Elemental.rules_of(held)
+		var effect := effect_of(held)
+		if rules != null and rules.ends_with_turn and effect != null and effect.turns_remaining == 1:
+			ending.append(held)
+	return ending
+
 # Gear you no longer qualify for comes OFF (#112). It stays in inventory — you're carrying it, just
 # not wearing it. Triggered by a buff lapsing, a debuff, or a maim. Two parallel clauses that can't
 # cascade: armor's gate reads body stats, a rune's reads aura+affinity (#157) — neither reads gear.
@@ -438,7 +472,10 @@ func get_mov() -> int:
 	return _with_state_mov(instance.get_mov(get_effective_stat(Stats.Stat.DEX), get_weight()))
 
 # What the held states add (#113), after the leg throttle: a granted tile is a whole tile, on one leg too.
+# One that stops walking beats every bonus and the floor of 1.
 func _with_state_mov(mov: int) -> int:
+	if state_stopping_walks() != Elemental.State.NONE:
+		return 0
 	return maxi(1, mov + get_state_mov())
 
 # The body plus everything carried (#120). BLD is read EFFECTIVE so a job or a temporary effect can
@@ -641,8 +678,11 @@ func attack_can_overwatch(attack: AttackData) -> bool:
 	return equipped_weapon.effective_can_overwatch(self, attack)
 
 # Does the counter this source would fire count at all? It must exist, be a kind that ever counters
-# (a heal, a map-only attack and a watch never do, #1135, #1440), and be fireable (#84).
+# (a heal, a map-only attack and a watch never do, #1135, #1440), and be fireable (#84). And no held
+# state may stop it (#113): asked here, so the pass, the AI and the threat field cannot disagree.
 func attack_source_can_counter(live_pick: AttackData) -> bool:
+	if is_counter_stopped():
+		return false
 	var atk := counter_attack(live_pick)
 	return atk != null and atk.can_ever_counter(attack_can_overwatch(atk)) and is_attack_fireable(atk)
 

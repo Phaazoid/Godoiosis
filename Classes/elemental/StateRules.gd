@@ -31,6 +31,12 @@ const FOLDER := "res://Resources/StateRules/"
 @export var refreshed_by: Elemental.Element = Elemental.Element.NONE
 # The holder's next real walk ends the state.
 @export var spent_by_move := false
+# What the holder can't do: take a walk of its own (a shove or a haul still moves it), or counter.
+@export var cannot_walk := false
+@export var cannot_counter := false
+# The clock's last turn ends as the holder's turn does, not as its next one starts (TurnBoundary), so
+# `turns` 2 is up to the end of its next turn.
+@export var ends_with_turn := false
 
 
 # The number an attack may replace: whichever of the two bonuses this state authors, 0 for neither.

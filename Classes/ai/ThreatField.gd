@@ -302,7 +302,7 @@ static func _fizzles(unit: Unit, attack: AttackData, origin: Vector2i, board: Bo
 # matters.
 static func _add_counter_reach(unit: Unit, board: BoardContext, origins: Array[Vector2i], by_attack: Dictionary,
 		memo: TraceMemo, fizzled: Dictionary, bodies: Dictionary) -> void:
-	if not unit.attack_source_can_counter():
+	if not PlanResolver.state_of(unit, bodies).attack_source_can_counter(unit.active_attack):
 		return
 	var counter := unit.get_counter_attack()
 	for origin in origins:

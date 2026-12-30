@@ -1413,6 +1413,8 @@ func test_a_fire_wall_on_ground_that_is_not_fuel() -> void:
 const ARMOR := Elemental.State.STONE_ARMOR
 const RING := Elemental.State.AQUA_RING
 const WIND := Elemental.State.WIND_WALKER
+const ROOTED := Elemental.State.ROOTED
+const STAGGERED := Elemental.State.STAGGERED
 const GIVER_AT := Vector2i(1, 1)   # ...and the walker, in the walking cases
 const HOLDER_AT := Vector2i(2, 1)
 
@@ -1579,6 +1581,98 @@ func test_a_shot_mid_walk_lands_before_the_walks_end() -> void:
 		if not broken:
 			assert_int(walker.state.effect_of(ARMOR).turns_remaining).is_equal(Elemental.default_turns(ARMOR))
 		assert_bool(walker.element_states.has(WIND)).is_false()
+		_assert_hosts_agree(ran)
+		sm.clear_board()
+		await await_idle_frame()
+
+
+func test_a_rooting_lands_with_its_whole_clock_and_no_damage() -> void:
+	var path := _author("rooted_cast", func() -> void:
+		_arm(_spawn(PLAYER, GIVER_AT), _gives(ROOTED, 0))
+		_spawn(ENEMY, HOLDER_AT))
+	var ran: Dictionary = await _run(path, [{"verb": "attack", "from": GIVER_AT, "at": HOLDER_AT}])
+	assert_int(_hit_on(ran, HOLDER_AT).damage).is_equal(0)
+	for host: String in ["game", "play"]:
+		var held := ran[host][HOLDER_AT] as Unit
+		assert_int(held.get_mov()).is_equal(0)
+		assert_int(held.state.effect_of(ROOTED).turns_remaining).is_equal(Elemental.default_turns(ROOTED))
+	_assert_hosts_agree(ran)
+
+
+# Whatever its kind, and whether or not anything got through.
+func test_a_damaging_hit_frees_a_rooted_unit() -> void:
+	for case: Array in [[AttackData.Kind.SLASH, 9], [AttackData.Kind.FIRE, 9], [AttackData.Kind.PIERCE, -20]]:
+		var ran: Dictionary = await _struck_holding("rooted_hit_%d" % case[0], ROOTED, case[0], case[1])
+		assert_bool(_hit_on(ran, HOLDER_AT).states_removed.has(ROOTED)).is_true()
+		if int(case[1]) < 0:
+			assert_int(_hit_on(ran, HOLDER_AT).damage).override_failure_message("fixture: something got through").is_equal(0)
+		assert_bool((ran.game[HOLDER_AT] as Unit).element_states.has(ROOTED)).is_false()
+		_assert_hosts_agree(ran)
+		sm.clear_board()
+		await await_idle_frame()
+
+
+func test_a_shove_moves_a_rooted_unit_and_does_not_free_it() -> void:
+	var path := _author("rooted_shove", func() -> void:
+		var gust := _blow(0)
+		gust.deals_no_damage = true
+		gust.knockback = 2
+		_arm(_spawn(PLAYER, GIVER_AT), gust)
+		_spawn(ENEMY, HOLDER_AT))
+	var ran: Dictionary = await _run(path, [{"verb": "attack", "from": GIVER_AT, "at": HOLDER_AT}],
+			func(units: Dictionary) -> void: (units[HOLDER_AT] as Unit).add_element_state(ROOTED))
+	var shoved := ran.game[HOLDER_AT] as Unit
+	assert_that(shoved.movement.cell).override_failure_message("fixture: nothing was shoved").is_not_equal(HOLDER_AT)
+	assert_bool(shoved.element_states.has(ROOTED)).is_true()
+	_assert_hosts_agree(ran)
+
+
+# THE PLANNED BOARD: a burst earlier in the queue stops the counter of whoever it caught, itself included,
+# and nobody else's. The striker stands beside both defenders; the clapper beside one of them.
+func test_a_burst_earlier_in_the_queue_stops_only_the_counters_it_caught() -> void:
+	var clapper_at := Vector2i(1, 1)
+	var caught_at := Vector2i(2, 1)
+	var striker_at := Vector2i(3, 1)
+	var outside_at := Vector2i(4, 1)
+	for clapped: bool in [false, true]:
+		var path := _author("burst_%s" % clapped, func() -> void:
+			var burst := _gives(STAGGERED, 0)
+			burst.hits_self = true
+			burst.can_counter = false
+			var around: Array[Vector2i] = []
+			for x in [-1, 0, 1]:
+				for y in [-1, 0, 1]:
+					around.append(Vector2i(x, y))
+			P.stamped(burst, 0, around, 0)
+			burst.swing = false
+			var clapper := _spawn(PLAYER, clapper_at)
+			_arm(clapper, burst)
+			var striker := _spawn(PLAYER, striker_at)
+			_arm(striker, _blow(5))
+			game.squad_manager.join_squad(striker, clapper.squad)
+			var caught := _spawn(ENEMY, caught_at)
+			_arm(caught, _blow(5))
+			var outside := _spawn(ENEMY, outside_at)
+			_arm(outside, _blow(5))
+			game.squad_manager.join_squad(outside, caught.squad))
+		var orders: Array[Dictionary] = []
+		if clapped:
+			orders.append({"verb": "attack", "from": clapper_at, "at": clapper_at + Vector2i.UP})
+		orders.append({"verb": "attack", "from": striker_at, "at": caught_at})
+
+		var ran: Dictionary = await _run(path, orders)
+
+		var answered: Array[Unit] = []
+		for counter in (ran.plan as ResolvedPlan).counters:
+			answered.append(counter.actor)
+		var want: Array[Unit] = [ran.game[outside_at]]
+		if not clapped:
+			want.push_front(ran.game[caught_at])
+		assert_array(answered).override_failure_message("clapped %s: the wrong units counter" % clapped) \
+			.contains_exactly_in_any_order(want)
+		for at: Vector2i in [clapper_at, caught_at]:
+			assert_bool((ran.game[at] as Unit).element_states.has(STAGGERED)).is_equal(clapped)
+		assert_bool((ran.game[striker_at] as Unit).element_states.has(STAGGERED)).is_false()
 		_assert_hosts_agree(ran)
 		sm.clear_board()
 		await await_idle_frame()

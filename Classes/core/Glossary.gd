@@ -39,7 +39,7 @@ enum Term {
 	# Elemental -- affinity then aura, in the order a reader needs them: which elements you can touch
 	# at all, then how hard you hit with one (#930 put both on screen for the first time).
 	ELEMENTS, AFFINITY, AURA, WET, CHILLED, SMOKED,
-	STONE_ARMOR, AQUA_RING, WIND_WALKER, REACTIONS, ATMOSPHERE, SOURCE, EMPOWERED,
+	STONE_ARMOR, AQUA_RING, WIND_WALKER, ROOTED, STAGGERED, REACTIONS, ATMOSPHERE, SOURCE, EMPOWERED,
 	# Terrain
 	TERRAIN_KINDS, WATER_TILE, SHALLOW_WATER, BURNING, SCORCHED, FROZEN, COVER, QUICKLIME, BRICK,
 	THUNDERSTONE, GYPSUM, QUICKSILVER, HELD, QUICKENED,
@@ -148,6 +148,8 @@ static func term_for_element_state(state: Elemental.State) -> Term:
 		Elemental.State.STONE_ARMOR: Term.STONE_ARMOR,
 		Elemental.State.AQUA_RING: Term.AQUA_RING,
 		Elemental.State.WIND_WALKER: Term.WIND_WALKER,
+		Elemental.State.ROOTED: Term.ROOTED,
+		Elemental.State.STAGGERED: Term.STAGGERED,
 	}
 	return MAP[state]
 
@@ -622,6 +624,18 @@ static func _build_entries() -> Dictionary:
 		"long": "The wind carries the unit's next move: %s, more from an empowered cast. It waits "
 			% Elemental.effect_text(Elemental.State.WIND_WALKER)
 			+ "for that move however long it takes. Holding still or being shoved doesn't use it up."}
+	e[Term.ROOTED] = {"category": Category.ELEMENTAL, "title": "Rooted",
+		"short": "Stone has it by the feet. It can still attack and counter.",
+		"long": "Stone holds the unit where it stands: %s. It can still attack, counter and use anything "
+			% Elemental.effect_text(Elemental.State.ROOTED)
+			+ "it carries. Any hit that deals damage frees it, even one its Defence soaks up whole. A shove "
+			+ "moves it without freeing it. A Group Move leaves it behind, and it still has to be in reach "
+			+ "of its leader."}
+	e[Term.STAGGERED] = {"category": Category.ELEMENTAL, "title": "Staggered",
+		"short": "Reeling. It can still move and act.",
+		"long": "The unit can't hit back: %s. It can still move and act on its own turn. Someone else in "
+			% Elemental.effect_text(Elemental.State.STAGGERED)
+			+ "its squad who isn't Staggered still counters."}
 	e[Term.REACTIONS] = {"category": Category.ELEMENTAL, "title": "Reactions",
 		"short": "Element meets state, always the same way: reactions are fixed rules, never chance.",
 		"long": "When an attack's element meets a state the target holds, the reaction changes "

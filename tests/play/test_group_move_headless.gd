@@ -245,3 +245,22 @@ func test_status_counts_the_orders_given_not_the_hold_fillers() -> void:
 
 	assert_int(int(session.status().queued)).override_failure_message(
 		"status counted the hold fillers as orders").is_equal(1)
+
+
+# A unit that can't walk (#113): its own move and a formation it leads are refused in the game's words;
+# as a member it is left where it stands.
+func test_a_rooted_unit_is_refused_and_a_rooted_member_left_behind() -> void:
+	var session = _squad({}, {})
+	var leader: Unit = session.unit_by_handle("A")
+	var member: Unit = session.unit_by_handle("B")
+	var cell := Vector2i(1, 0)
+	leader.add_element_state(Elemental.State.ROOTED)
+	for res: Dictionary in [session.queue_move("A", cell), session.group_move("A", cell)]:
+		assert_bool(res.ok).is_false()
+		assert_str(res.error).is_equal(leader.state.walk_block_reason())
+	leader.remove_element_state(Elemental.State.ROOTED)
+	member.add_element_state(Elemental.State.ROOTED)
+	var led: Dictionary = session.group_move("A", cell)
+	assert_bool(led.ok).override_failure_message(str(led.get("error", ""))).is_true()
+	assert_that(leader.get_projected_destination()).is_equal(cell)
+	assert_that(member.get_projected_destination()).is_equal(member.movement.cell)

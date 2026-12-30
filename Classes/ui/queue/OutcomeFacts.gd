@@ -44,17 +44,22 @@ static func of(outcome: ResolvedOutcome, fired: AttackData = null) -> Array[Fact
 				UiText.wrap("%s -- %s%s" % [name, Glossary.short(Glossary.term_for_element_state(state)),
 						"" if gives == "" else "\n" + gives]),
 				StateIcons.texture_of(state)))
-	# A good condition this ended (#113), broken by the hit or spent by the walk. Only those: a reaction
-	# clearing Wet is already told by the reaction.
+	# A condition this ended (#113), broken by the hit or spent by the walk. Only those: a reaction
+	# clearing Wet or Chilled is already told by the reaction.
 	for state in outcome.states_removed:
 		var rules := Elemental.rules_of(state)
-		if rules == null or not rules.helps:
+		if rules == null or not (rules.helps or not rules.broken_by.is_empty()):
 			continue
-		var spent := rules.spent_by_move
-		var word := ("%s is used up" if spent else "%s breaks") % Elemental.state_display_name(state)
-		facts.append(Fact.new(QueueStyle.state_ink(state),
-				ActionQueueRow.BADGE_STATE_SPENT if spent else ActionQueueRow.BADGE_STATE_BROKEN,
-				word, UiText.wrap(word), StateIcons.texture_of(state)))
+		var badge := ActionQueueRow.BADGE_STATE_BROKEN
+		var said := "%s breaks"
+		if rules.spent_by_move:
+			badge = ActionQueueRow.BADGE_STATE_SPENT
+			said = "%s is used up"
+		elif not rules.helps:
+			badge = ActionQueueRow.BADGE_STATE_FREED
+			said = "No longer %s"
+		var word := said % Elemental.state_display_name(state)
+		facts.append(Fact.new(QueueStyle.state_ink(state), badge, word, UiText.wrap(word), StateIcons.texture_of(state)))
 
 	# The guard asks the ACCESSOR whether there is a word, not the raw popup.
 	for reaction: ElementalReaction in outcome.fired_reactions:
